@@ -2,7 +2,7 @@
 from collections import deque
 
 from copy import deepcopy
-from urllib.parse import urlencode
+from urllib.parse import unquote, urlencode
 
 from django.apps import apps
 from django.conf import settings
@@ -17,6 +17,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from django.utils.encoding import iri_to_uri
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.timezone import datetime
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
@@ -730,13 +732,22 @@ def update_media_score(request, media_type, instance_id):
 @require_POST
 def sync_metadata(request, source, media_type, media_id, season_number=None):
     """Refresh the metadata for a media item."""
+    is_htmx = request.headers.get("HX-Request") == "true"
+    return_url = request.POST.get("return_url")
+    if return_url is None:
+        # Older pages URL-encoded the entire destination before form submission.
+        return_url = unquote(request.POST.get("next", "")) if is_htmx else request.GET.get("next", "")
+    if not return_url.startswith("/") or not url_has_allowed_host_and_scheme(return_url, None):
+        return_url = reverse("home")
+    return_url = iri_to_uri(return_url)
+
     if source in [Sources.MANUAL.value, Sources.YOUTUBE.value]:
         msg = "Manual and YouTube items cannot be synced."
         messages.error(request, msg)
         return HttpResponse(
             msg,
             status=400,
-            headers={"HX-Redirect": request.POST.get("next", "/")},
+            headers={"HX-Redirect": return_url},
         )
 
     cache_key = f"{source}_{media_type}_{media_id}"
@@ -832,14 +843,9 @@ def sync_metadata(request, source, media_type, media_id, season_number=None):
         msg = f"{title} was synced to {Sources(source).label} successfully."
         messages.success(request, msg)
 
-    if request.headers.get("HX-Request"):
-        return HttpResponse(
-            status=204,
-            headers={
-                "HX-Redirect": request.POST["next"],
-            },
-        )
-    return helpers.redirect_back(request)
+    if is_htmx:
+        return HttpResponse(status=204, headers={"HX-Redirect": return_url})
+    return redirect(return_url)
 
 
 @require_GET

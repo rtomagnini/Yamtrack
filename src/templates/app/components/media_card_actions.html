@@ -71,21 +71,20 @@
           <span>Play sessions</span>
         </a>
       {% endif %}
-      <button type="button"
-              class="filter-option disabled:opacity-75"
-              hx-post="{% media_view_url 'sync_metadata' item %}"
-              hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-              hx-vals='{"next": "{{ request.get_full_path|urlencode }}"}'
-              hx-target="body"
-              hx-swap="none"
-              hx-disabled-elt="this">
-        <span class="media-card-menu-icon" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 12a9 9 0 0 1 15-6.7L21 8m0-5v5h-5M21 12a9 9 0 0 1-15 6.7L3 16m0 5v-5h5"/>
-          </svg>
-        </span>
-        <span>Sync metadata</span>
-      </button>
+      {% media_view_url 'sync_metadata' item as sync_url %}
+      <form method="post" action="{{ sync_url }}"
+            hx-post="{{ sync_url }}" hx-swap="none" hx-disabled-elt="find button">
+        {% csrf_token %}
+        <input type="hidden" name="return_url" value="{{ request.get_full_path }}">
+        <button type="submit" class="filter-option disabled:opacity-75">
+          <span class="media-card-menu-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 0 1 15-6.7L21 8m0-5v5h-5M21 12a9 9 0 0 1-15 6.7L3 16m0 5v-5h5"/>
+            </svg>
+          </span>
+          <span>Sync metadata</span>
+        </button>
+      </form>
     {% endif %}
   </div>
 </div>

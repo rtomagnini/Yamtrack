@@ -2,6 +2,7 @@
 
 from datetime import date, time, timedelta
 from unittest.mock import patch
+from urllib.parse import quote
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -399,6 +400,40 @@ def test_season_tracking_modal_saves_personal_poster_and_status(client, user, po
         "return_url": "/", "instance_id": season.pk,
     })
     assert response.context["form"]["poster_url"].value() == correction.image
+
+
+@pytest.mark.parametrize("return_field", ["return_url", "next"])
+def test_sync_metadata_keeps_season_filters_in_redirect(client, user, provider, return_field):
+    client.force_login(user)
+    season_page = reverse("season_details", args=["tmdb", "31342", "a-fazenda", 18])
+    destination = season_page + "?sort=desc&filter=unwatched"
+    metadata = {
+        "source": "tmdb", "media_type": "season", "media_id": "31342",
+        "season_number": 18, "title": "A Fazenda", "season_title": "Season 18",
+        "image": "https://example.com/season.jpg", "episodes": [],
+    }
+
+    with patch("app.views.tmdb.process_episodes", return_value=[]):
+        provider.return_value = {"season/18": metadata}
+        page = client.get(destination)
+        assert page.status_code == 200
+        assert f'name="return_url" value="{season_page}?sort=desc&amp;filter=unwatched"'.encode() in page.content
+
+        provider.return_value = metadata
+        encoded = quote(destination) if return_field == "next" else destination
+        with patch("app.views.cache.ttl", return_value=0), patch.object(Item, "fetch_releases"):
+            response = client.post(
+                reverse("sync_metadata", args=["tmdb", "season", "31342", 18]),
+                {return_field: encoded},
+                HTTP_HX_REQUEST="true",
+            )
+        assert response.status_code == 204
+        assert response["HX-Redirect"] == destination
+        provider.return_value = {"season/18": metadata}
+        redirected = client.get(response["HX-Redirect"])
+        assert redirected.status_code == 200
+        assert redirected.context["current_sort"] == "desc"
+        assert redirected.context["current_filter"] == "unwatched"
 
 
 def test_tracking_poster_survives_season_sync_and_renders_in_series_and_season(
