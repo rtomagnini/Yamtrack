@@ -1,5 +1,4 @@
 from datetime import UTC, datetime, timedelta
-from datetime import timezone as utc
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -18,6 +17,7 @@ from app.models import (
     Movie,
     Season,
 )
+from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
 from app.wrapped import generate_wrapped
 
@@ -123,6 +123,117 @@ def test_snapshot_counts_dated_activity_and_freezes_at_publication(django_user_m
         ]
         GameSession.objects.filter(game=game).delete()
         assert generate_wrapped(user, 2026, preview=True).data == official.data
+
+
+def test_youtube_categories_count_replays_and_keep_only_top_five(django_user_model):
+    user = django_user_model.objects.create_user(username="videos")
+    channel_item = Item.objects.create(
+        source="youtube",
+        media_type="youtube",
+        media_id="1",
+        title="Channel",
+    )
+    season_item = Item.objects.create(
+        source="youtube",
+        media_type="season",
+        media_id="1",
+        season_number=2026,
+        title="2026",
+    )
+    channel = TV.objects.bulk_create([TV(user=user, item=channel_item)])[0]
+    season = Season.objects.bulk_create(
+        [
+            Season(user=user, item=season_item, related_tv=channel),
+        ]
+    )[0]
+    videos = Item.objects.bulk_create(
+        [
+            Item(
+                source="youtube",
+                media_type="episode",
+                media_id="1",
+                season_number=2026,
+                episode_number=number,
+                runtime=number,
+                title=f"Video {number}",
+                youtube_video_id=f"video00000{number}" if number < 6 else None,
+                image="https://i.ytimg.com/vi/video000006/hqdefault.jpg"
+                if number == 6
+                else "",
+            )
+            for number in range(1, 8)
+        ]
+    )
+    viewed = datetime(2026, 12, 1, tzinfo=MADRID)
+    Episode.objects.bulk_create(
+        [
+            Episode(related_season=season, item=item, end_date=viewed)
+            for item in [*videos, videos[0]]
+        ]
+    )
+    ItemMetadataOverride.objects.create(user=user, item=videos[0], runtime=10)
+    with (
+        timezone.override(MADRID),
+        patch.object(timezone, "now", return_value=CUTOFF.astimezone(UTC)),
+        patch(
+            "app.wrapped.video_categories",
+            return_value={f"video00000{number}": "Gaming" for number in range(1, 7)},
+        ) as categories,
+    ):
+        recap = generate_wrapped(user, 2026)
+    categories.assert_called_once_with(
+        {f"video00000{number}" for number in range(1, 7)}
+    )
+    gaming, other = recap.data["youtube_categories"]
+    assert (
+        gaming["label"],
+        gaming["distinct"],
+        gaming["count"],
+        gaming["minutes"],
+    ) == (
+        "Gaming",
+        6,
+        7,
+        40,
+    )
+    assert [row["title"] for row in gaming["top"]] == [
+        "Video 1",
+        "Video 6",
+        "Video 5",
+        "Video 4",
+        "Video 3",
+    ]
+    assert gaming["top"][0]["time"] == "20min"
+    assert (other["label"], other["count"], other["minutes"]) == ("Uncategorized", 1, 7)
+    assert recap.data["youtube_distinct"] == 7
+    assert recap.data["counts"][0]["minutes"] == 47
+
+
+def test_youtube_category_lookup_batches_and_reuses_resolved_videos(settings):
+    settings.YOUTUBE_API_KEY = "test-key"
+    ids = {f"wrapped_test_{number}" for number in range(51)}
+
+    def items(resource, batch, fields, **parameters):
+        if resource == "videos":
+            return [
+                {"id": video_id, "snippet": {"categoryId": "20"}} for video_id in batch
+            ]
+        assert resource == "videoCategories"
+        return [{"id": "20", "snippet": {"title": "Gaming"}}]
+
+    with patch("app.providers.youtube._category_items", side_effect=items) as lookup:
+        expected = dict.fromkeys(ids, "Gaming")
+        assert video_categories(ids) == expected
+        assert [
+            (call.args[0], len(call.args[1])) for call in lookup.call_args_list
+        ] == [
+            ("videos", 50),
+            ("videos", 1),
+            ("videoCategories", 1),
+        ]
+        lookup.reset_mock()
+        assert video_categories(ids) == expected
+        lookup.assert_not_called()
 
 
 def test_wrapped_is_private_and_serves_saved_snapshots(client, django_user_model):

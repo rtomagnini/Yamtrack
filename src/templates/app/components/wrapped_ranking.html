@@ -1,0 +1,29 @@
+{% load humanize l10n %}
+
+<details class="wrapped-group" {% if expanded %}open{% endif %}>
+  <summary>
+    <span>
+      <strong>{% if not youtube %}{{ group.count|intcomma }} {% endif %}{{ group.label }}</strong>
+      {% if youtube %}
+        <small>{{ group.distinct|intcomma }} video{{ group.distinct|pluralize }} · {{ group.count|intcomma }} view{{ group.count|pluralize }}</small>
+        <span class="wrapped-category-share" style="--share: {{ group.share|unlocalize }}%" aria-hidden="true"></span>
+      {% endif %}
+    </span>
+    <span class="wrapped-group-time">{{ group.time|default:"—" }}</span>
+  </summary>
+  <div class="wrapped-ranking">
+    <h3>{{ ranking_label }}</h3>
+    <ol>
+      {% for row in group.top %}
+        <li>
+          <span aria-hidden="true">{{ forloop.counter }}</span>
+          <strong>{{ row.title }}</strong>
+          <small>
+            {% if youtube %}{{ row.count|intcomma }} view{{ row.count|pluralize }}{% else %}×{{ row.count|intcomma }}{% endif %}
+            {% if row.time %}<span>{{ row.time }}</span>{% endif %}
+          </small>
+        </li>
+      {% endfor %}
+    </ol>
+  </div>
+</details>

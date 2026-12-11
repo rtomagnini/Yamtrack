@@ -1,6 +1,7 @@
-"""Build and persist annual recaps without contacting metadata providers."""
+"""Build annual recaps ahead of time and persist them for instant display."""
 
-from collections import Counter
+from collections import Counter, defaultdict
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 from django.utils import timezone
@@ -13,9 +14,11 @@ from app.models import (
     ComicSession,
     Episode,
     GameSession,
+    Item,
     MangaSession,
     Movie,
 )
+from app.providers.youtube import video_categories, video_id_from_thumbnail
 from app.statistics import calculate_streaks, get_consumption_querysets
 
 
@@ -58,24 +61,82 @@ def _activity(user, year, end):
             yield event, model, day
 
 
+@dataclass
+class _TitleActivity:
+    item: Item
+    count: int = 0
+    minutes: int = 0
+
+    def add(self, count, minutes):
+        self.count += count
+        self.minutes += minutes or 0
+
+
+def _record(titles, key, item, count, minutes):
+    if key not in titles:
+        titles[key] = _TitleActivity(item)
+    titles[key].add(count, minutes)
+
+
+def _ranked_group(user, label, titles, *, by_time=False):
+    def ranking(activity):
+        primary = (
+            (activity.minutes, activity.count)
+            if by_time
+            else (activity.count, activity.minutes)
+        )
+        return (*primary, -activity.item.pk)
+
+    ordered = sorted(titles.values(), key=ranking, reverse=True)
+    minutes = sum(activity.minutes for activity in ordered)
+    return {
+        "label": label,
+        "count": sum(activity.count for activity in ordered),
+        "distinct": len(ordered),
+        "minutes": minutes,
+        "time": minutes_to_hhmm(minutes) if minutes else "",
+        "top": [
+            {
+                "title": display_metadata(activity.item, user).title,
+                "count": activity.count,
+                "time": minutes_to_hhmm(activity.minutes) if activity.minutes else "",
+            }
+            for activity in ordered[:5]
+        ],
+    }
+
+
+def _youtube_breakdown(user, videos):
+    categories = video_categories({key for key in videos if isinstance(key, str)})
+    grouped = defaultdict(dict)
+    for key, activity in videos.items():
+        grouped[categories.get(key)][key] = activity
+    breakdown = [
+        _ranked_group(user, name, titles) for name, titles in grouped.items() if name
+    ]
+    breakdown.sort(
+        key=lambda group: (
+            -group["count"],
+            -group["minutes"],
+            group["label"].casefold(),
+        ),
+    )
+    if None in grouped:
+        breakdown.append(_ranked_group(user, "Uncategorized", grouped[None]))
+    views = sum(group["count"] for group in breakdown)
+    if views:
+        for group in breakdown:
+            group["share"] = round(100 * group["count"] / views)
+    return breakdown
+
+
 def _build_summary(user, year, end):
     reading_types = {
         ComicSession: ("comic", "Comic issues read"),
         MangaSession: ("manga", "Manga chapters read"),
         BookSession: ("book", "Book reading sessions"),
     }
-    counts = dict.fromkeys(
-        (
-            "Episodes watched",
-            "Movies watched",
-            "YouTube videos watched",
-            "Play sessions",
-            "Comic issues read",
-            "Manga chapters read",
-            "Book reading sessions",
-        ),
-        0,
-    )
+    activity_titles = defaultdict(dict)
     rankings = {"series": Counter(), "channel": Counter(), "game": Counter()}
     ranking_items = {}
     ratings = {}
@@ -84,30 +145,37 @@ def _build_summary(user, year, end):
 
     for event, model, day in _activity(user, year, end):
         days[day] += 1
+        is_youtube = model is Episode and event.item.source == "youtube"
+        if model in (Episode, Movie):
+            minutes = event.wrapped_runtime
+            estimated += minutes or 0
+        else:
+            minutes = event.minutes
+            recorded += minutes
         if model is Episode:
-            is_youtube = event.item.source == "youtube"
             label = "YouTube videos watched" if is_youtube else "Episodes watched"
             group = "channel" if is_youtube else "series"
             media = event.related_season.related_tv or event.related_season
             rankings[group][media.item_id] += 1
             ranking_items[media.item_id] = media.item
-            estimated += event.wrapped_runtime or 0
         elif model is Movie:
             label = "Movies watched"
             media = event
-            estimated += event.wrapped_runtime or 0
         elif model is GameSession:
             label = "Play sessions"
             media = event.game
             rankings["game"][media.item_id] += event.minutes
             ranking_items[media.item_id] = media.item
-            recorded += event.minutes
         else:
             relation, label = reading_types[model]
             media = getattr(event, relation)
-            recorded += event.minutes
 
-        counts[label] += event.issues_read if model is ComicSession else 1
+        count = event.issues_read if model is ComicSession else 1
+        title = event.item if is_youtube else media.item
+        key = title.pk
+        if is_youtube:
+            key = title.youtube_video_id or video_id_from_thumbnail(title.image) or key
+        _record(activity_titles[label], key, title, count, minutes)
         if media.score is not None:
             previous = ratings.get(media.item_id)
             if previous is None or media.score > previous[0]:
@@ -121,13 +189,19 @@ def _build_summary(user, year, end):
     )
     peak_value = monthly[peak_month] if peak_month else 0
     _, longest_streak = calculate_streaks(days, end.date())
+    counts = [
+        _ranked_group(user, label, titles, by_time=label == "Play sessions")
+        for label, titles in sorted(activity_titles.items())
+    ]
+    videos = activity_titles["YouTube videos watched"]
+    youtube_categories = _youtube_breakdown(user, videos)
     return {
         "activity_count": sum(days.values()),
         "active_days": len(days),
         "longest_streak": longest_streak,
-        "counts": [
-            {"label": label, "count": count} for label, count in counts.items() if count
-        ],
+        "counts": counts,
+        "youtube_categories": youtube_categories,
+        "youtube_distinct": len(videos),
         "estimated_time": minutes_to_hhmm(estimated),
         "recorded_time": minutes_to_hhmm(recorded),
         "estimated_minutes": estimated,

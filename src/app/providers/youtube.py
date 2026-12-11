@@ -1,14 +1,89 @@
 """YouTube provider for episode metadata extraction."""
 
-import re
-import requests
 import logging
+import re
 from datetime import datetime
+from itertools import batched
+from urllib.parse import urlsplit
+
+import requests
 from django.conf import settings
-from app.providers import services
+from django.core.cache import cache
+
 from app.models import Sources
+from app.providers import services
 
 logger = logging.getLogger(__name__)
+
+
+def video_id_from_thumbnail(url):
+    """Recover a video ID from a legacy YouTube thumbnail."""
+    try:
+        thumbnail = urlsplit(url)
+        if thumbnail.hostname in {"i.ytimg.com", "img.youtube.com"}:
+            match = re.match(r"^/vi(?:_webp)?/([A-Za-z0-9_-]{11})/", thumbnail.path)
+            if match:
+                return match[1]
+    except ValueError:
+        pass
+    return None
+
+
+def video_categories(video_ids):
+    """Resolve public video IDs to category names in batches, outside page requests."""
+    if not settings.YOUTUBE_API_KEY or not video_ids:
+        return {}
+
+    cache_keys = {video_id: f"youtube_video_category:{video_id}" for video_id in video_ids}
+    cached = cache.get_many(cache_keys.values())
+    categories = {
+        video_id: cached[key] for video_id, key in cache_keys.items() if key in cached
+    }
+    fetched = {}
+    try:
+        for batch in batched(sorted(cache_keys.keys() - categories.keys()), 50):
+            videos = _category_items("videos", batch, "items(id,snippet(categoryId))")
+            fetched.update(
+                (video["id"], video.get("snippet", {}).get("categoryId"))
+                for video in videos
+            )
+        category_ids = sorted({category for category in fetched.values() if category})
+        names = {}
+        for batch in batched(category_ids, 50):
+            rows = _category_items(
+                "videoCategories", batch, "items(id,snippet(title))", hl="en",
+            )
+            names.update((row["id"], row["snippet"]["title"]) for row in rows)
+    except (requests.RequestException, ValueError):
+        logger.warning("Could not load YouTube categories for Wrapped.")
+        return categories
+
+    resolved = {
+        video_id: names[category]
+        for video_id, category in fetched.items()
+        if category in names
+    }
+    cache.set_many(
+        {cache_keys[video_id]: name for video_id, name in resolved.items()},
+        timeout=86400,
+    )
+    return categories | resolved
+
+
+def _category_items(resource, ids, fields, **parameters):
+    response = requests.get(
+        f"https://www.googleapis.com/youtube/v3/{resource}",
+        headers={"X-Goog-Api-Key": settings.YOUTUBE_API_KEY},
+        params={
+            "part": "snippet",
+            "id": ",".join(ids),
+            "fields": fields,
+            **parameters,
+        },
+        timeout=5,
+    )
+    response.raise_for_status()
+    return response.json().get("items", [])
 
 
 def extract_video_id(youtube_url):
