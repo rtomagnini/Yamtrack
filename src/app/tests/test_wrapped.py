@@ -1,0 +1,184 @@
+from datetime import UTC, datetime, timedelta
+from datetime import timezone as utc
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from app.models import (
+    TV,
+    AnnualWrapped,
+    Episode,
+    Game,
+    GameSession,
+    Item,
+    ItemMetadataOverride,
+    Movie,
+    Season,
+)
+from app.tasks import queue_annual_wrapped
+from app.wrapped import generate_wrapped
+
+pytestmark = pytest.mark.django_db
+
+MADRID = ZoneInfo("Europe/Madrid")
+CUTOFF = datetime(2026, 12, 28, tzinfo=MADRID)
+
+
+def test_snapshot_counts_dated_activity_and_freezes_at_publication(django_user_model):
+    user = django_user_model.objects.create_user(username="wrapped")
+    show_item = Item.objects.create(
+        source="tmdb", media_type="tv", media_id="1", title="Series"
+    )
+    season_item = Item.objects.create(
+        source="tmdb",
+        media_type="season",
+        media_id="1",
+        season_number=1,
+        title="Season",
+    )
+    episode_item = Item.objects.create(
+        source="tmdb",
+        media_type="episode",
+        media_id="1",
+        season_number=1,
+        episode_number=1,
+        title="Episode",
+        runtime=40,
+    )
+    film_item = Item.objects.create(
+        source="tmdb", media_id="2", title="Movie", runtime=100
+    )
+    game_item = Item.objects.create(
+        source="igdb", media_type="game", media_id="3", title="Game"
+    )
+    show = TV.objects.bulk_create([TV(user=user, item=show_item)])[0]
+    season = Season.objects.bulk_create(
+        [Season(user=user, item=season_item, related_tv=show)]
+    )[0]
+    game = Game.objects.bulk_create([Game(user=user, item=game_item, score=9)])[0]
+    ItemMetadataOverride.objects.create(user=user, item=episode_item, runtime=35)
+    start = datetime(2026, 1, 1, tzinfo=MADRID)
+    Episode.objects.bulk_create(
+        [
+            Episode(
+                related_season=season,
+                item=episode_item,
+                end_date=start - timedelta(seconds=1),
+            ),
+            Episode(related_season=season, item=episode_item, end_date=start),
+            Episode(
+                related_season=season,
+                item=episode_item,
+                end_date=start + timedelta(days=1),
+            ),
+            Episode(related_season=season, item=episode_item, end_date=CUTOFF),
+            Episode(related_season=season, end_date=start),
+        ]
+    )
+    Movie.objects.bulk_create(
+        [Movie(user=user, item=film_item, end_date=CUTOFF - timedelta(seconds=1))]
+    )
+    GameSession.objects.bulk_create(
+        [
+            GameSession(game=game, minutes=30, session_date=start + timedelta(hours=5)),
+            GameSession(game=game, minutes=20, session_date=CUTOFF),
+        ]
+    )
+
+    with (
+        timezone.override(MADRID),
+        patch.object(
+            timezone, "now", return_value=(CUTOFF - timedelta(days=5)).astimezone(UTC)
+        ),
+    ):
+        with pytest.raises(ValueError, match="before its cutoff"):
+            generate_wrapped(user, 2026)
+        preview = generate_wrapped(user, 2026, preview=True)
+    assert preview.is_preview
+    assert preview.data["activity_count"] == 3
+
+    with (
+        timezone.override(MADRID),
+        patch.object(timezone, "now", return_value=CUTOFF.astimezone(UTC)),
+    ):
+        official = generate_wrapped(user, 2026)
+        assert official.pk == preview.pk
+        assert not official.is_preview
+        assert official.period_end.isoformat() == "2026-12-27"
+        assert official.data["activity_count"] == 4
+        assert official.data["active_days"] == 3
+        assert official.data["longest_streak"] == 2
+        assert official.data["estimated_minutes"] == 170
+        assert official.data["recorded_minutes"] == 30
+        assert [month["count"] for month in official.data["months"]] == [3] + [
+            0
+        ] * 10 + [1]
+        assert [favorite["title"] for favorite in official.data["favorites"]] == [
+            "Series",
+            "Game",
+            "Game",
+        ]
+        GameSession.objects.filter(game=game).delete()
+        assert generate_wrapped(user, 2026, preview=True).data == official.data
+
+
+def test_wrapped_is_private_and_serves_saved_snapshots(client, django_user_model):
+    user = django_user_model.objects.create_user(username="owner")
+    other = django_user_model.objects.create_user(username="other")
+    AnnualWrapped.objects.create(
+        user=user,
+        year=2025,
+        period_end=CUTOFF.date(),
+        data={
+            "activity_count": 1,
+            "active_days": 1,
+            "counts": [{"label": "Private marker", "count": 1}],
+        },
+    )
+    url = reverse("wrapped_year", args=[2025])
+    assert client.get(url).status_code == 302
+    client.force_login(other)
+    assert client.get(url).status_code == 404
+    client.force_login(user)
+    with patch(
+        "app.wrapped._build_summary",
+        side_effect=AssertionError("aggregated during request"),
+    ):
+        response = client.get(url)
+    assert response.status_code == 200
+    assert "private" in response.headers["Cache-Control"]
+    assert b"Private marker" in response.content
+
+
+def test_queue_resumes_missing_snapshots_without_regenerating_published_ones(
+    django_user_model,
+):
+    joined = datetime(2026, 1, 1, tzinfo=MADRID)
+    eligible = django_user_model.objects.create_user(
+        username="eligible", date_joined=joined
+    )
+    published = django_user_model.objects.create_user(
+        username="published", date_joined=joined
+    )
+    django_user_model.objects.create_user(username="late", date_joined=CUTOFF)
+    django_user_model.objects.create_user(
+        username="demo", date_joined=joined, is_demo=True
+    )
+    for user in (eligible, published):
+        AnnualWrapped.objects.create(
+            user=user,
+            year=2026,
+            period_end=(CUTOFF - timedelta(days=1)).date(),
+            is_preview=user == eligible,
+            data={},
+        )
+    with (
+        timezone.override(MADRID),
+        patch.object(timezone, "now", return_value=CUTOFF.astimezone(UTC)),
+        patch("app.tasks.generate_annual_wrapped.delay") as enqueue,
+    ):
+        queue_annual_wrapped()
+        enqueue.assert_called_once_with(eligible.pk, 2026)

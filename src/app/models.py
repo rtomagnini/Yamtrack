@@ -2304,3 +2304,19 @@ class BookSession(models.Model):
 
     def __str__(self):
         return f"{self.book} session ({self.minutes}m on {self.session_date:%Y-%m-%d %H:%M})"
+
+
+class AnnualWrapped(models.Model):
+    """Private, precomputed annual recap."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    year = models.PositiveSmallIntegerField()
+    period_end = models.DateField()
+    generated_at = models.DateTimeField(default=timezone.now)
+    is_preview = models.BooleanField(default=False)
+    data = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "year"], name="unique_annual_wrapped_user_year"),
+        ]

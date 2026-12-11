@@ -532,6 +532,10 @@ DAILY_DIGEST_HOUR = config(
     cast=int,
 )
 CELERY_BEAT_SCHEDULE = {
+    "queue_annual_wrapped": {
+        "task": "Queue annual Wrapped",
+        "schedule": crontab(hour=3, minute=15),
+    },
     "retry_youtube_watched": {
         "task": "Retry YouTube watched status",
         "schedule": 30,
