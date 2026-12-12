@@ -554,3 +554,17 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   .home-progress-controls { gap:0; }
   .home-progress-controls > div { font-size:.68rem; }
 }
+
+.media-overview { position:relative; }
+.media-overview:has(.detail-backdrop) { padding:clamp(1rem, 3vw, 2rem); background:#171820; border-radius:1.25rem; }
+.detail-backdrop {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; opacity:.42;
+  mask-image:linear-gradient(115deg, transparent 10%, #0005 55%, #000); border-radius:inherit;
+}
+.media-overview-heading,.media-overview-description,.media-overview-poster { position:relative; min-width:0; }
+.detail-actions { float:right; margin:0 0 .4rem .6rem; }
+.media-overview-heading h1 { font-size:clamp(1.45rem, 3vw, 2.4rem); line-height:1.15; font-weight:750; }
+.media-overview-description > .flex:first-child span { background:#ffffff10; }
+.media-overview-poster img { border-radius:1rem; box-shadow:0 14px 36px #0005; }
+.media-overview-description .w-\[120px\] { width:auto; min-width:6rem; padding:.7rem; }
+.media-overview-description p { max-width:76ch; }

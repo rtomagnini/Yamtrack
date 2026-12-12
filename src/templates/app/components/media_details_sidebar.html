@@ -2,12 +2,6 @@
 
 {% include "app/components/media_tracking_history.html" %}
 
-<div class="flex items-center justify-between mb-6" x-data="mediaCardActions">
-  <h2 class="text-xl font-bold">Actions</h2>
-  {% include "app/components/media_card_actions.html" with item=media title=media.title inline_actions=True detail_actions=True %}
-  {% include "app/components/media_card_dialogs.html" with item=media detail_actions=True %}
-</div>
-
 {# Media Details #}
 <h2 class="text-xl font-bold mb-4">Details</h2>
 <div class="theme-surface p-4 rounded-lg text-center md:text-start">

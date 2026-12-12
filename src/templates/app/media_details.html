@@ -61,7 +61,15 @@
 
 {% block content %}
   <div class="media-overview mb-8{% if media.media_type == MediaTypes.SEASON.value %} media-overview-season{% elif media_type == MediaTypes.GAME.value %} media-overview-game{% endif %}">
+    {% if media.backdrop %}<img class="detail-backdrop" alt="" src="https://image.tmdb.org/t/p/w1280{{ media.backdrop }}" decoding="async">{% endif %}
     <div class="media-overview-heading">
+      <div class="detail-actions" x-data="mediaCardActions">
+
+  {% include "app/components/media_card_actions.html" with item=media title=media.title inline_actions=True detail_actions=True %}
+  {% include "app/components/media_card_dialogs.html" with item=media detail_actions=True %}
+</div>
+
+
       {% if media.media_type == MediaTypes.SEASON.value %}
         <a class="text-sm font-semibold hover:text-indigo-400 text-gray-400"
            href="{% url 'media_details' source=media.source media_type=MediaTypes.TV.value media_id=media.media_id title=media.title|slug %}">{{ media.title }}</a>

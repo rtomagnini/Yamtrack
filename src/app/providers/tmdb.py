@@ -152,6 +152,7 @@ def movie(media_id):
             "title": response["title"],
             "max_progress": 1,
             "image": get_image_url(response["poster_path"]),
+            "backdrop": response.get("backdrop_path"),
             "synopsis": get_synopsis(response["overview"]),
             "genres": get_genres(response["genres"]),
             "score": get_score(response["vote_average"]),
@@ -263,6 +264,7 @@ def tv_with_seasons(media_id, season_numbers):
             season_data["title"] = data["title"]
             season_data["tvdb_id"] = data["tvdb_id"]
             season_data["genres"] = data["genres"]
+            season_data["backdrop"] = data.get("backdrop")
             season_data["original_language"] = data.get("original_language", "en")
             if season_data["synopsis"] == "No synopsis available.":
                 season_data["synopsis"] = data["synopsis"]
@@ -316,6 +318,7 @@ def process_tv(response):
         "title": response["name"],
         "max_progress": num_episodes,
         "image": get_image_url(response["poster_path"]),
+        "backdrop": response.get("backdrop_path"),
         "synopsis": get_synopsis(response["overview"]),
         "genres": get_genres(response["genres"]),
         "score": get_score(response["vote_average"]),
