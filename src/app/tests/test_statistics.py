@@ -218,58 +218,42 @@ class StatisticsDateFilteringTests(TestCase):
 
     def test_all_time_filtering(self):
         """Test when no date filtering is applied (All Time)."""
-        _, media_count = statistics.get_user_media(
+        _, media_count, consumed, _ = statistics.get_user_media(
             self.user,
             None,
             None,
         )
 
-        # Should include all media
-        self.assertEqual(media_count["total"], 10)  # TV, Season, and 8 Movies
-        self.assertEqual(media_count[MediaTypes.TV.value], 1)
-        self.assertEqual(media_count[MediaTypes.SEASON.value], 1)
-        self.assertEqual(media_count[MediaTypes.MOVIE.value], 8)
+        # Statistics counts individual watches, with no extra row for the season.
+        self.assertEqual(media_count[MediaTypes.TV.value], 2)
+        self.assertEqual(media_count[MediaTypes.MOVIE.value], 6)
+        self.assertEqual(media_count["total"], 8)
+        self.assertEqual(consumed, 8)
 
     def test_date_range_filtering(self):
         """Test filtering with a specific date range."""
         start_date = datetime.datetime(2025, 2, 1, 0, 0, tzinfo=datetime.UTC)
         end_date = datetime.datetime(2025, 2, 28, 0, 0, tzinfo=datetime.UTC)
 
-        user_media, media_count = statistics.get_user_media(
+        user_media, media_count, consumed, _ = statistics.get_user_media(
             self.user,
             start_date,
             end_date,
         )
 
-        # Should include:
-        # - movie1 (both dates in range)
-        # - movie2 (start date in range)
-        # - movie3 (end date in range)
-        # - movie7 (overlaps with range - starts before, ends in range)
-        # - movie8 (overlaps with range - starts in range, ends after)
-        # Should exclude:
-        # - TV and Season (January episodes)
-        # - movie4 (no dates)
-        # - movie5 (both dates before range)
-        # - movie6 (both dates after range)
-
+        # Use the same watch dates as the timeline and the activity calendar.
         self.assertEqual(media_count[MediaTypes.TV.value], 0)
-        self.assertEqual(media_count[MediaTypes.SEASON.value], 0)
-        self.assertEqual(media_count[MediaTypes.MOVIE.value], 5)
-        self.assertEqual(media_count["total"], 5)
-
-        # Verify the specific movies included
-        movie_ids = [m.item.id for m in user_media[MediaTypes.MOVIE.value]]
-        self.assertIn(self.movie1_item.id, movie_ids)
-        self.assertIn(self.movie2_item.id, movie_ids)
-        self.assertIn(self.movie3_item.id, movie_ids)
-        self.assertIn(self.movie7_item.id, movie_ids)
-        self.assertIn(self.movie8_item.id, movie_ids)
-
-        # Verify the excluded movies
-        self.assertNotIn(self.movie4_item.id, movie_ids)
-        self.assertNotIn(self.movie5_item.id, movie_ids)
-        self.assertNotIn(self.movie6_item.id, movie_ids)
+        self.assertEqual(media_count[MediaTypes.MOVIE.value], 3)
+        self.assertEqual(media_count["total"], 3)
+        self.assertEqual(consumed, 3)
+        activity = statistics.get_activity_data(self.user, start_date, end_date)
+        self.assertEqual(activity["active_days"], 3)
+        self.assertEqual(activity["previous"], 2)
+        self.assertEqual(activity["difference"], 1)
+        self.assertCountEqual(
+            user_media[MediaTypes.MOVIE.value].values_list("item_id", flat=True),
+            [self.movie1_item.id, self.movie3_item.id, self.movie7_item.id],
+        )
 
     def test_both_dates_filtering(self):
         """Test filtering for media with both start and end dates."""
@@ -277,7 +261,7 @@ class StatisticsDateFilteringTests(TestCase):
         start_date = datetime.datetime(2025, 2, 5, 0, 0, tzinfo=datetime.UTC)
         end_date = datetime.datetime(2025, 2, 15, 0, 0, tzinfo=datetime.UTC)
 
-        user_media, _ = statistics.get_user_media(
+        user_media, _, _, _ = statistics.get_user_media(
             self.user,
             start_date,
             end_date,
@@ -298,7 +282,7 @@ class StatisticsDateFilteringTests(TestCase):
         start_date = datetime.datetime(2025, 2, 10, 0, 0, tzinfo=datetime.UTC)
         end_date = datetime.datetime(2025, 2, 20, 0, 0, tzinfo=datetime.UTC)
 
-        user_media, _ = statistics.get_user_media(
+        user_media, _, _, _ = statistics.get_user_media(
             self.user,
             start_date,
             end_date,
@@ -306,8 +290,8 @@ class StatisticsDateFilteringTests(TestCase):
 
         movie_ids = [m.item.id for m in user_media[MediaTypes.MOVIE.value]]
 
-        # Should include movie2 (start date in range)
-        self.assertIn(self.movie2_item.id, movie_ids)
+        # Starting a movie does not register a watch.
+        self.assertNotIn(self.movie2_item.id, movie_ids)
 
         # Create a movie with start date outside range
         outside_item = Item.objects.create(
@@ -326,7 +310,7 @@ class StatisticsDateFilteringTests(TestCase):
         )
 
         # Re-run the query
-        user_media, _ = statistics.get_user_media(
+        user_media, _, _, _ = statistics.get_user_media(
             self.user,
             start_date,
             end_date,
@@ -342,7 +326,7 @@ class StatisticsDateFilteringTests(TestCase):
         start_date = datetime.datetime(2025, 2, 10, 0, 0, tzinfo=datetime.UTC)
         end_date = datetime.datetime(2025, 2, 20, 0, 0, tzinfo=datetime.UTC)
 
-        user_media, _ = statistics.get_user_media(
+        user_media, _, _, _ = statistics.get_user_media(
             self.user,
             start_date,
             end_date,
@@ -370,7 +354,7 @@ class StatisticsDateFilteringTests(TestCase):
         )
 
         # Re-run the query
-        user_media, _ = statistics.get_user_media(
+        user_media, _, _, _ = statistics.get_user_media(
             self.user,
             start_date,
             end_date,
@@ -386,7 +370,7 @@ class StatisticsDateFilteringTests(TestCase):
         start_date = datetime.datetime(2025, 2, 1, 0, 0, tzinfo=datetime.UTC)
         end_date = datetime.datetime(2025, 2, 28, 0, 0, tzinfo=datetime.UTC)
 
-        user_media, _ = statistics.get_user_media(
+        user_media, _, _, _ = statistics.get_user_media(
             self.user,
             start_date,
             end_date,
@@ -397,22 +381,22 @@ class StatisticsDateFilteringTests(TestCase):
         # Should exclude movie4 (no dates)
         self.assertNotIn(self.movie4_item.id, movie_ids)
 
-        # But should be included in "All Time" results
-        user_media, _ = statistics.get_user_media(
+        # A planned movie has no watch even in All Time.
+        user_media, _, _, _ = statistics.get_user_media(
             self.user,
             None,
             None,
         )
 
         movie_ids = [m.item.id for m in user_media[MediaTypes.MOVIE.value]]
-        self.assertIn(self.movie4_item.id, movie_ids)
+        self.assertNotIn(self.movie4_item.id, movie_ids)
 
     def test_overlapping_ranges(self):
         """Test media with date ranges that overlap with the filter range."""
         start_date = datetime.datetime(2025, 2, 1, 0, 0, tzinfo=datetime.UTC)
         end_date = datetime.datetime(2025, 2, 28, 0, 0, tzinfo=datetime.UTC)
 
-        user_media, _ = statistics.get_user_media(
+        user_media, _, _, _ = statistics.get_user_media(
             self.user,
             start_date,
             end_date,
@@ -423,8 +407,8 @@ class StatisticsDateFilteringTests(TestCase):
         # Should include movie7 (starts before range, ends in range)
         self.assertIn(self.movie7_item.id, movie_ids)
 
-        # Should include movie8 (starts in range, ends after range)
-        self.assertIn(self.movie8_item.id, movie_ids)
+        # Movie 8 was finished after the interval.
+        self.assertNotIn(self.movie8_item.id, movie_ids)
 
         # Create a movie that completely spans the range
         spanning_item = Item.objects.create(
@@ -443,7 +427,7 @@ class StatisticsDateFilteringTests(TestCase):
         )
 
         # Re-run the query
-        user_media, _ = statistics.get_user_media(
+        user_media, _, _, _ = statistics.get_user_media(
             self.user,
             start_date,
             end_date,
@@ -451,8 +435,8 @@ class StatisticsDateFilteringTests(TestCase):
 
         movie_ids = [m.item.id for m in user_media[MediaTypes.MOVIE.value]]
 
-        # Should include the spanning movie
-        self.assertIn(spanning_item.id, movie_ids)
+        # Spanning the interval does not record a watch within it.
+        self.assertNotIn(spanning_item.id, movie_ids)
 
 
 class StatisticsTests(TestCase):
