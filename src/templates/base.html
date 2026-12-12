@@ -132,7 +132,7 @@
 
   </head>
 
-  <body>
+  <body data-account="{{ request.user.pk }}">
     {% block body %}
       {# Main container for the layout #}
       <div class="flex min-h-screen theme-canvas text-gray-100"
@@ -259,7 +259,7 @@
         </aside>
 
         {# Main content #}
-        <div class="flex-1 flex flex-col min-h-screen">
+        <div class="app-workspace flex-1 flex flex-col min-h-screen">
           {# Top bar #}
           <div class="sticky top-0 z-10 theme-chrome border-b theme-divider shadow-md">
             <div class="container mx-auto px-4">

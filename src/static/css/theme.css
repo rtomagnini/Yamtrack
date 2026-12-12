@@ -1,16 +1,16 @@
 :root {
-  --theme-canvas: #191b21;
-  --theme-chrome: #21232b;
-  --theme-surface: #272a34;
-  --theme-raised: #30343f;
-  --theme-field: #373b47;
-  --theme-hover: #414654;
-  --theme-outline: #3d424f;
-  --theme-primary: #5850ce;
-  --theme-primary-hover: #4740b4;
-  --theme-selected: #37345d;
+  --theme-canvas: #101117;
+  --theme-chrome: #171820;
+  --theme-surface: #20222e;
+  --theme-raised: #292c39;
+  --theme-field: #303343;
+  --theme-hover: #3c4053;
+  --theme-outline: #383c4e;
+  --theme-primary: #6551d9;
+  --theme-primary-hover: #5541c4;
+  --theme-selected: #342e58;
   --theme-on-selected: #e3dfff;
-  --theme-focus: #a6a4ff;
+  --theme-focus: #bab0ff;
 
   --color-indigo-400: var(--theme-focus);
   --color-indigo-600: var(--theme-primary);
@@ -470,4 +470,34 @@
     display: block;
     font-size: .75rem;
   }
+}
+
+@font-face {
+  font-family: Inter;
+  src: url('../fonts/inter-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+body { font-family: Inter, "Roboto Flex", system-ui, sans-serif; }
+.app-workspace, main, main > .container { min-width: 0; }
+main :is(h1,h2,h3) { letter-spacing: -.025em; }
+main :is(.theme-surface,.theme-raised).rounded-lg { border-radius: .9rem; }
+.theme-dialog { border: 1px solid var(--theme-outline); box-shadow: 0 24px 80px #0006; }
+:where(button,a,input,textarea,select,summary):focus-visible {
+  outline: 2px solid var(--theme-focus); outline-offset: 3px;
+}
+:where(button,a,input,textarea,select) { transition: background-color .16s, color .16s, border-color .16s; }
+:is(button,a).bg-indigo-600 { border-radius: .7rem; font-weight: 600; }
+:where(main,.theme-dialog) :is(input,textarea,select).theme-field {
+  background: var(--theme-chrome); border: 1px solid var(--theme-outline); border-radius: .7rem;
+}
+main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
+@media (max-width: 47.99rem) {
+  main > .container { padding: 1.5rem 1rem 4rem; }
+  main :is(h1,h2).text-3xl { font-size: 1.55rem; }
+  input:not([type=checkbox],[type=radio]), textarea { font-size: 1rem; }
+  main .filter-control, main form button[type=submit] { min-height: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
