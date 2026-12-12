@@ -154,8 +154,9 @@
 
   <div class="p-3">
     <a href="{{ item|media_url }}"
-       class="text-sm font-semibold text-white hover:text-indigo-400 transition duration-300 line-clamp-1"
+       class="text-sm font-semibold text-white hover:text-indigo-400 transition duration-300 line-clamp-2"
        title="{{ title }}">{{ title }}</a>
+    {% include "app/components/search_meta.html" %}
   </div>
 
   {% include "app/components/media_card_dialogs.html" %}

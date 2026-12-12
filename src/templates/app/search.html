@@ -13,7 +13,7 @@
       <div class="filter-segments" role="group" aria-label="Source">
         {% with source_options=media_type|sources %}
           {% for source in source_options %}
-            <a href="{% url 'search' %}?q={{ request.GET.q }}&media_type={{ media_type }}&source={{ source.value }}&layout={{ layout }}"
+            <a href="{% url 'search' %}?q={{ request.GET.q|urlencode }}&media_type={{ media_type }}&source={{ source.value }}&layout={{ layout }}"
                {% if request.GET.source == source.value or source_options|length == 1 %}aria-current="true"{% endif %}>
               {{ source.label }}
             </a>
@@ -21,7 +21,7 @@
         {% endwith %}
       </div>
       <div class="filter-segments filter-layout" role="group" aria-label="View layout">
-        <a href="?q={{ request.GET.q }}&media_type={{ media_type }}{% if source %}&source={{ source }}{% endif %}&layout=grid"
+        <a href="?q={{ request.GET.q|urlencode }}&media_type={{ media_type }}{% if source %}&source={{ source }}{% endif %}&layout=grid"
            {% if layout == 'grid' %}aria-current="true"{% endif %}
            title="Grid View">
           <svg xmlns="http://www.w3.org/2000/svg"
@@ -37,7 +37,7 @@
             <rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect>
           </svg>
         </a>
-        <a href="?q={{ request.GET.q }}&media_type={{ media_type }}{% if source %}&source={{ source }}{% endif %}&layout=list"
+        <a href="?q={{ request.GET.q|urlencode }}&media_type={{ media_type }}{% if source %}&source={{ source }}{% endif %}&layout=list"
            {% if layout == 'list' %}aria-current="true"{% endif %}
            title="List View">
           <svg xmlns="http://www.w3.org/2000/svg"
@@ -59,7 +59,7 @@
 
   {% if data.results %}
     <div {% if layout == 'grid' %}
-         class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4">
+         class="search-results grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4">
       {% for item in data.results %}
         {% include "app/components/media_card.html" with item=item title=item.title %}
       {% endfor %}
@@ -75,7 +75,7 @@
     <div class="flex flex-wrap justify-center items-center mt-8 gap-x-2 gap-y-3">
       {# Previous button #}
       {% if data.page > 1 %}
-        <a href="?q={{ request.GET.q }}&media_type={{ media_type }}{% if source %}&source={{ source }}{% endif %}&page={{ data.page|add:'-1' }}&layout={{ layout }}"
+        <a href="?q={{ request.GET.q|urlencode }}&media_type={{ media_type }}{% if source %}&source={{ source }}{% endif %}&page={{ data.page|add:'-1' }}&layout={{ layout }}"
            class="p-2 rounded-md theme-surface text-white theme-hover-field">
           <svg xmlns="http://www.w3.org/2000/svg"
                width="24"
@@ -112,7 +112,7 @@
       {% get_pagination_range data.page data.total_pages 2 as pages %}
       {% for page_num in pages %}
         {% if page_num %}
-          <a href="?q={{ request.GET.q }}&media_type={{ media_type }}{% if source %}&source={{ source }}{% endif %}&page={{ page_num }}&layout={{ layout }}"
+          <a href="?q={{ request.GET.q|urlencode }}&media_type={{ media_type }}{% if source %}&source={{ source }}{% endif %}&page={{ page_num }}&layout={{ layout }}"
              class="w-10 h-10 rounded-md {% if data.page == page_num %}bg-indigo-600{% else %}theme-surface theme-hover-field{% endif %} text-white flex items-center justify-center">
             {{ page_num }}
           </a>
@@ -139,7 +139,7 @@
 
       {# Next button #}
       {% if data.page < data.total_pages %}
-        <a href="?q={{ request.GET.q }}&media_type={{ media_type }}{% if source %}&source={{ source }}{% endif %}&page={{ data.page|add:'1' }}&layout={{ layout }}"
+        <a href="?q={{ request.GET.q|urlencode }}&media_type={{ media_type }}{% if source %}&source={{ source }}{% endif %}&page={{ data.page|add:'1' }}&layout={{ layout }}"
            class="p-2 rounded-md theme-surface text-white theme-hover-field">
           <svg xmlns="http://www.w3.org/2000/svg"
                width="24"

@@ -74,6 +74,7 @@ def search(media_type, query, page):
                 "source": Sources.TMDB.value,
                 "media_type": media_type,
                 "title": get_title(media),
+                "year": (media.get("release_date") or media.get("first_air_date") or "")[:4],
                 "image": get_image_url(media["poster_path"]),
             }
             for media in response["results"]

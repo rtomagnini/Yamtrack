@@ -150,3 +150,22 @@ if (mobileAgenda && matchMedia('(max-width: 47.99rem)').matches) {
     panel.showModal();
   });
 }
+
+const libraryGrid = document.querySelector('.media-grid, .search-results');
+if (libraryGrid) {
+  const density = document.createElement('button');
+  density.type = 'button';
+  density.className = 'filter-control density-toggle';
+  density.textContent = 'Compact';
+  function setDensity(compact) {
+    density.setAttribute('aria-pressed', String(compact));
+    libraryGrid.classList.toggle('compact-grid', compact);
+  }
+  setDensity(preference('compactGrid', false));
+  density.onclick = () => {
+    const compact = !libraryGrid.classList.contains('compact-grid');
+    remember('compactGrid', compact);
+    setDensity(compact);
+  };
+  document.querySelector('main .filter-layout')?.before(density);
+}

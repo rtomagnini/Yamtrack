@@ -9,7 +9,7 @@
 {% block content %}
   <h1 class="text-3xl font-bold mb-6">{{ media_type|media_type_readable_plural }}</h1>
 
-  <div x-data="{ sort: '{{ current_sort }}', status: '{{ current_status }}', layout: '{{ current_layout }}', search: '{{ request.GET.search|default:'' }}', statusLabels: {
+  <div x-data="{ sort: '{{ current_sort }}', status: '{{ current_status }}', layout: '{{ current_layout }}', search: '{{ request.GET.search|default:''|escapejs }}', statusLabels: {
     {% for value, label in status_choices %}
       '{{ value }}': '{{ label }}'
       {% if not forloop.last %},{% endif %}
@@ -31,7 +31,7 @@
       <input type="hidden" name="layout" x-model="layout">
     </form>
 
-    <div class="filter-toolbar mb-6">
+    <div class="filter-toolbar library-toolbar mb-6" x-data="{ expanded:false }" :class="{ 'is-expanded': expanded }" {% if not media_list and current_status == "All" and not request.GET.search %}hx-target="#empty_list"{% else %}hx-target="{{ layout_class }}"{% endif %} hx-replace-url="true" hx-sync="this:replace">
       <!-- Search -->
       <div class="filter-search">
         <input placeholder="Search {{ media_type_plural }} in your list..."
@@ -40,7 +40,7 @@
                x-model="search"
                hx-get="{% url 'medialist' media_type %}"
                hx-trigger="keyup changed delay:300ms, search"
-               {% if media_list %} hx-target="{{ layout_class }}" {% else %} hx-target="#empty_list" {% endif %}
+              
                hx-include="#filter-form"
                hx-indicator="#search-indicator">
         <svg xmlns="http://www.w3.org/2000/svg"
@@ -62,6 +62,9 @@
         </div>
       </div>
 
+      <button type="button" class="filter-control filter-toggle" @click="expanded=!expanded" :aria-expanded="expanded">
+        Filters<span x-show="status !== 'All'" x-text="statusLabels[status] || status"></span>
+      </button>
       <div class="filter-actions">
         <!-- Filter by Status -->
         <div class="relative" x-data="{ open: false }">
@@ -108,7 +111,7 @@
                x-transition:leave-end="transform opacity-0 scale-95">
             {% for value, label in status_choices %}
               <button hx-get="{% url 'medialist' media_type %}"
-                      {% if media_list %} hx-target="{{ layout_class }}" {% else %} hx-target="#empty_list" {% endif %}
+                     
                       hx-include="#filter-form"
                       hx-indicator="#loading-indicator"
                       class="filter-option"
@@ -168,7 +171,7 @@
             {% for value, label in sort_choices %}
               {% if media_type != MediaTypes.MOVIE.value or value != 'progress' %}
                 <button hx-get="{% url 'medialist' media_type %}"
-                        {% if media_list %} hx-target="{{ layout_class }}" {% else %} hx-target="#empty_list" {% endif %}
+                       
                         hx-include="#filter-form"
                         hx-indicator="#loading-indicator"
                         class="filter-option"
@@ -223,7 +226,11 @@
       </div>
     </div>
 
-    {% if not media_list %}
+    <div class="filter-summary" x-cloak x-show="status !== 'All' || search">
+      <a x-show="status !== 'All'" :href="'?status=All&search='+encodeURIComponent(search)" aria-label="Clear status filter"><span x-text="statusLabels[status] || status"></span> &times;</a>
+      <a x-show="search" :href="'?status='+encodeURIComponent(status)" aria-label="Clear search"><span x-text="search"></span> &times;</a>
+    </div>
+    {% if not media_list and current_status == "All" and not request.GET.search %}
       <div id="empty_list"
            class="flex flex-col items-center justify-center py-16 theme-surface rounded-lg">
         <div class="text-center max-w-md mx-auto p-6">

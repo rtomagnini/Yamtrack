@@ -555,6 +555,21 @@ def media_search(request):
     source = request.GET.get("source")
 
     data = services.search(media_type, query, page, source)
+    if data.get("results") and media_type in {"movie", "tv", "game", "anime", "manga", "book", "comic", "youtube"}:
+        from django.apps import apps
+
+        model = apps.get_model("app", "tv" if media_type == "youtube" else media_type)
+        statuses = {}
+        for provider, identifier, status in model.objects.filter(
+            user=request.user, item__media_type=media_type,
+            item__media_id__in=[entry["media_id"] for entry in data["results"]],
+        ).order_by("-pk").values_list("item__source", "item__media_id", "status"):
+            statuses.setdefault((provider, str(identifier)), status)
+        # Keep user-specific tracking out of shared provider caches.
+        data = {**data, "results": [
+            {**entry, "tracked_status": statuses.get((entry.get("source"), str(entry["media_id"])))}
+            for entry in data["results"]
+        ]}
 
     context = {
         "data": data,

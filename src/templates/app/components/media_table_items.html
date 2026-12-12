@@ -133,4 +133,6 @@
     {% endif %}
   </tr>
 {% endwith %}
+{% empty %}
+  <tr><td colspan="8" class="p-4 text-gray-400">No matches. Try clearing a filter.</td></tr>
 {% endfor %}

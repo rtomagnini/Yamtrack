@@ -1,0 +1,6 @@
+{% if item.year or item.tracked_status %}
+  <div class="result-meta">
+    {% if item.year %}<span>{{ item.year }}</span>{% endif %}
+    {% if item.tracked_status %}<span title="In your library">&#10003; {{ item.tracked_status }}</span>{% endif %}
+  </div>
+{% endif %}
