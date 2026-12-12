@@ -243,7 +243,12 @@ def sidebar(request):
 @require_GET
 def integrations(request):
     """Render the integrations settings page."""
-    return render(request, "users/integrations.html")
+    services = {
+        "TubeArchivist": bool(settings.TUBEARCHIVIST_URL and settings.TUBEARCHIVIST_TOKEN),
+        "Plex": bool(settings.PLEX_SERVER_URL and settings.PLEX_TOKEN),
+        "Invidious": bool(settings.INVIDIOUS_URL),
+    }
+    return render(request, "users/integrations.html", {"service_configuration": services})
 
 
 @require_GET

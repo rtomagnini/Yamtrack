@@ -27,7 +27,12 @@
     </div>
     <p class="text-gray-400 mb-5 text-sm">Connect your media servers to automatically track your watching progress.</p>
     <div class="theme-field p-5 rounded-lg mb-6">
-      <h3 class="text-base font-medium mb-3">TubeArchivist, Plex and Invidious</h3>
+      <h3 class="text-base font-medium mb-3">Server configuration</h3>
+      <div class="integration-status">
+        {% for service, configured in service_configuration.items %}
+          <div>{{ service }}<small {% if configured %}class="text-emerald-400"{% endif %}>{% if configured %}Configured{% else %}Not configured{% endif %}</small></div>
+        {% endfor %}
+      </div>
       <p class="text-gray-400 mb-4 text-sm">Review YouTube video deletions and watched synchronization with TubeArchivist, Plex and Invidious, and retry failed operations.</p>
       <a href="{% url 'tubearchivist_status' %}"
          class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors text-sm cursor-pointer">

@@ -43,7 +43,7 @@ def handle_error(error):
 
 def search(media_type, query, page):
     """Search for media on TMDB."""
-    cache_key = f"search_{Sources.TMDB.value}_{media_type}_{query}_{page}"
+    cache_key = f"search_v2_{Sources.TMDB.value}_{media_type}_{query}_{page}"
     data = cache.get(cache_key)
 
     if data is None:

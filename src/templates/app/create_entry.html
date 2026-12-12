@@ -193,7 +193,7 @@
     <input type="hidden" name="media_type" :value="mediaType">
 
     <div class="theme-surface rounded-lg p-6">
-      <div class="grid gap-6">
+      <div class="entry-fields grid gap-6">
         <div x-cloak>
           <label class="block text-sm font-medium mb-2 text-gray-300">Media Type</label>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -225,6 +225,7 @@
           </div>
         </div>
 
+        <h2 class="entry-group">Entry details</h2>
         <!-- Title field (TV, Movie, Anime, Manga, Game, Book) -->
         <div x-show="showField('title')">
           <label class="block text-sm font-medium mb-2 text-gray-300">Title</label>
@@ -485,6 +486,7 @@
           </div>
         </div>
 
+        <h2 x-show="showField('image') || showField('tmdbId')" class="entry-group">Artwork &amp; metadata</h2>
         <!-- Image URL field (All types) -->
         <div x-show="showField('image')">
           <label class="block text-sm font-medium mb-2 text-gray-300">Image URL</label>
@@ -532,6 +534,7 @@
           </p>
         </div>
 
+        <h2 x-show="!['episode', 'youtube_video'].includes(mediaType)" class="entry-group">Tracking</h2>
         <!-- Score field (TV, Movie, Anime, Manga, Game, Book, Season) -->
         <div x-show="showField('score')">
           <label class="block text-sm font-medium mb-2 text-gray-300">Score</label>

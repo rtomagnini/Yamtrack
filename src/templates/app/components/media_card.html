@@ -93,9 +93,9 @@
         {% endif %}
 
         {% if media.end_date is not None %}
-          <span class="text-sm text-white">{{ media.end_date|date:"SHORT_DATE_FORMAT" }}</span>
+          <span class="text-sm text-white">{{ media.end_date|date:"j M Y" }}</span>
         {% elif media.start_date is not None %}
-          <span class="text-sm text-white">{{ media.start_date|date:"SHORT_DATE_FORMAT" }}</span>
+          <span class="text-sm text-white">{{ media.start_date|date:"j M Y" }}</span>
         {% endif %}
       </div>
     {% endif %}

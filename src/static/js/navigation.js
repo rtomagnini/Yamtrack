@@ -169,3 +169,32 @@ if (libraryGrid) {
   };
   document.querySelector('main .filter-layout')?.before(density);
 }
+
+const settingsNav = document.querySelector('.settings-nav');
+if (settingsNav) {
+  const selector = document.createElement('select');
+  selector.className = 'settings-selector theme-field';
+  selector.setAttribute('aria-label', 'Settings section');
+  for (const link of settingsNav.querySelectorAll('a')) {
+    selector.add(new Option(link.textContent.trim(), link.href, false, location.pathname === link.pathname));
+  }
+  selector.onchange = () => location.assign(selector.value);
+  settingsNav.before(selector);
+}
+function imageFallback(img) {
+  if (!(img instanceof HTMLImageElement) || !img.closest('main') || img.classList.contains('lazyload')) return;
+  if (img.matches('.detail-backdrop')) {
+    img.remove();
+    return;
+  }
+  const fallback = document.body.dataset.fallback;
+  if (fallback && img.getAttribute('src') !== fallback) {
+    img.removeAttribute('srcset');
+    img.src = fallback;
+    img.classList.add('artwork-unavailable');
+  }
+}
+document.addEventListener('error', event => imageFallback(event.target), true);
+for (const img of document.querySelectorAll('main img[src]')) {
+  if (img.complete && !img.naturalWidth) imageFallback(img);
+}

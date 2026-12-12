@@ -625,6 +625,8 @@ def season_details(request, source, media_id, title, season_number):  # noqa: AR
         [season_number],
     )
     season_metadata = deepcopy(tv_with_seasons_metadata[f"season/{season_number}"])
+    if not season_metadata.get("backdrop"):
+        season_metadata["backdrop"] = tv_with_seasons_metadata.get("backdrop")
     season_metadata = display_metadata(season_metadata, request.user)
 
     user_medias = BasicMedia.objects.filter_media_prefetch(
