@@ -119,8 +119,11 @@
                 if (refresh && data.saved) {
                   saved = true;
                   this.trackOpen = false;
-                  window.offerWatchUndo(response.headers.get('X-Undo-Watch'));
-                  await window.refreshSeasonWatch(formData.get('episode_number'), refocus);
+                  const number = formData.get('episode_number');
+                  const token = response.headers.get('X-Undo-Watch');
+                  window.offerWatchUndo(null);
+                  await window.refreshSeasonWatch(number, refocus);
+                  window.offerWatchUndo(token, () => window.refreshSeasonWatch(number, true));
                   return;
                 }
                 if (!data.requires_confirmation) throw new Error();

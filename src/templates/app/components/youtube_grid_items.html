@@ -1,5 +1,6 @@
 {% for video in videos %}
   {% include "app/components/youtube_grid_items_card.html" %}
-{% empty %}
-  <div class="col-span-full text-center text-gray-400 py-12">No videos found.</div>
 {% endfor %}
+<div class="video-empty col-span-full text-center text-gray-400 py-12" role="status">
+  {% if current_status == "unwatched" and not search %}You're all caught up.{% else %}No videos found.{% endif %}
+</div>

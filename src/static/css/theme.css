@@ -769,3 +769,8 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
   #youtube-filter-form + .filter-toolbar .filter-control { padding-inline:.55rem; gap:.3rem; font-size:.8rem }
   #youtube-filter-form + .filter-toolbar .filter-control svg:first-child { display:none }
 }
+
+#youtube-grid[data-filter="unwatched"] [data-watched],
+#youtube-grid:has([data-video-card]:not([data-watched])) .video-empty,
+#youtube-grid:not([data-filter="unwatched"]):has([data-video-card]) .video-empty { display:none }
+[data-video-card] .htmx-request { opacity:.55; cursor:progress }

@@ -162,7 +162,11 @@
             }
             if (!response.ok || response.redirected) throw new Error();
 
-            window.offerWatchUndo(response.headers.get('X-Undo-Watch'));
+            window.offerWatchUndo(response.headers.get('X-Undo-Watch'), () => {
+              const sort = homeBrowsing.querySelector('[data-home-sort-option][aria-current=true]');
+              if (!sort || homeBrowsing.dataset.sorting || homeBrowsing.querySelector('[data-progress-busy], [data-loading-more]')) return false;
+              htmx.trigger(sort, 'click');
+            });
             const html = await response.text();
             const progressId = widget.parentElement.id;
             const restoreFocus = hadFocus && (

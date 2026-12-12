@@ -1,5 +1,5 @@
 {% if current_layout == "grid" %}
-  <div id="youtube-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+  <div id="youtube-grid" data-filter="{{ current_status }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
     {% include "app/components/youtube_grid_items.html" %}
   </div>
 {% else %}

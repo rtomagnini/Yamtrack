@@ -206,9 +206,9 @@ for (const img of document.querySelectorAll('main img[src]')) {
   if (img.complete && !img.naturalWidth) imageFallback(img);
 }
 
-window.offerWatchUndo = token => {
-  if (!token) return;
+window.offerWatchUndo = (token, refresh) => {
   document.querySelector('.undo-watch')?.remove();
+  if (!token) return;
   const toast = document.createElement('div');
   toast.className = 'undo-watch theme-raised';
   toast.setAttribute('role', 'status');
@@ -227,15 +227,26 @@ window.offerWatchUndo = token => {
         method: 'POST', body: new URLSearchParams({token, csrfmiddlewaretoken})
       });
       if (response.status !== 204) throw new Error();
-      location.reload();
     } catch {
       toast.textContent = 'Could not undo. Check your history.';
       setTimeout(() => toast.remove(), 5000);
+      return;
+    }
+    toast.remove();
+    try {
+      if (!refresh || await refresh() === false) location.reload();
+    } catch {
+      // Undo succeeded. Reload if we could not update the current view in place.
+      location.reload();
     }
   };
 };
 document.addEventListener('htmx:afterRequest', event => {
-  if (event.detail.successful) window.offerWatchUndo(event.detail.xhr.getResponseHeader('X-Undo-Watch'));
+  if (!event.detail.successful) return;
+  const token = event.detail.xhr.getResponseHeader('X-Undo-Watch');
+  if (!token) return;
+  const filters = document.getElementById('youtube-filter-form');
+  window.offerWatchUndo(token, filters && (() => filters.requestSubmit()));
 });
 
 // Keep native back/forward caching and restore the visible item if the page was rebuilt.
