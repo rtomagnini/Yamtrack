@@ -1939,9 +1939,19 @@ def statistics(request):
         mins = minutes % 60
         return f"{hours}h {mins:02d}m" if hours else f"{mins}m"
 
+    from app.models import AnnualWrapped, GameSession
+    from django.db.models import F, Sum
     from app.statistics import get_top_tv_shows, get_top_youtube_channels
-    top_tv_shows = get_top_tv_shows(request.user, start_date, end_date, limit=6)
-    top_youtube_channels = get_top_youtube_channels(request.user, start_date, end_date, limit=6)
+
+    sessions = GameSession.objects.filter(game__user=request.user)
+    if start_date and end_date:
+        sessions = sessions.filter(session_date__range=(start_date, end_date))
+    top_games = (
+        sessions.values("game__item_id", title=F("game__item__title"))
+        .annotate(count=Sum("minutes")).order_by("-count", "title")[:5]
+    )
+    top_tv_shows = get_top_tv_shows(request.user, start_date, end_date, limit=5)
+    top_youtube_channels = get_top_youtube_channels(request.user, start_date, end_date, limit=5)
 
     context = {
         "start_date": start_date,
@@ -1956,6 +1966,8 @@ def statistics(request):
         "timeline": timeline,
         "items_watched": items_watched,
         "total_watch_time": format_minutes(total_watch_minutes),
+        "wrapped_years": AnnualWrapped.objects.filter(user=request.user).order_by("-year").values_list("year", flat=True),
+        "top_games": top_games,
         "top_tv_shows": top_tv_shows,
         "top_youtube_channels": top_youtube_channels,
     }

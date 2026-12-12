@@ -162,7 +162,7 @@
 
   <div class="space-y-8">
     <!-- Statistics Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+    <div class="stats-kpis grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
       <div class="theme-surface rounded-lg p-6 flex items-center">
         <div class="bg-indigo-600/20 p-4 rounded-full mr-4">
           <svg xmlns="http://www.w3.org/2000/svg"
@@ -180,7 +180,7 @@
           </svg>
         </div>
         <div>
-          <h3 class="text-sm font-medium text-gray-400">Items Watched/Read/Played</h3>
+          <h3 class="text-sm font-medium text-gray-400">Activities</h3>
           <p class="text-2xl font-bold">
             {{ items_watched }}
           </p>
@@ -195,7 +195,7 @@
           </svg>
         </div>
         <div>
-          <h3 class="text-sm font-medium text-gray-400">Total Watch/Read/Play Time</h3>
+          <h3 class="text-sm font-medium text-gray-400">Total time</h3>
           <p class="text-2xl font-bold">
             {{ total_watch_time }}
           </p>
@@ -220,10 +220,10 @@
           </svg>
         </div>
         <div>
-          <h3 class="text-sm font-medium text-gray-400">Most Active Day</h3>
+          <h3 class="text-sm font-medium text-gray-400">Most active weekday</h3>
           {% if activity_data.stats.most_active_day %}
             <p class="text-2xl font-bold">{{ activity_data.stats.most_active_day }}</p>
-            <p class="text-sm text-gray-500">{{ activity_data.stats.most_active_day_percentage }}% of total time</p>
+            <p class="text-sm text-gray-500">{{ activity_data.stats.most_active_day_percentage }}% of time{% if activity_data.extended %} &middot; 28 days ending {{ end_date|date:"M j" }}{% endif %}</p>
           {% else %}
             <p class="text-2xl font-bold text-gray-500">--</p>
           {% endif %}
@@ -260,6 +260,30 @@
         </div>
       </div>
     </div>
+
+    <details class="activity-patterns theme-surface rounded-lg p-6">
+      <summary>Activity patterns &middot; {{ activity_data.active_days }} active day{{ activity_data.active_days|pluralize }}</summary>
+      <div class="pattern-facts">
+        <span>{{ activity_data.average|floatformat:1 }} activities per day</span>
+        {% if activity_data.previous != None %}<span>Previous equivalent period &middot; {{ activity_data.previous }} activities</span>{% endif %}
+        {% if activity_data.peak %}<span>Peak &middot; {{ activity_data.peak|date:"M j, Y" }} ({{ activity_data.peak_count }})</span>{% endif %}
+      </div>
+      {% for heading, bars, maximum in activity_data.patterns %}
+        {% if maximum %}
+          <h3>{{ heading }}</h3>
+          <div class="pattern-bars">
+            {% for label, amount in bars %}
+              <span>{{ amount }}<i style="height: {% widthratio amount maximum 68 %}px"></i>{{ label }}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endfor %}
+    </details>
+    {% if wrapped_years %}
+      <div class="pattern-facts">Wrapped
+        {% for year in wrapped_years %}<a class="filter-control" href="{% url 'wrapped_year' year %}">{{ year }}</a>{% endfor %}
+      </div>
+    {% endif %}
 
     <!-- Activity History Section -->
     <div class="theme-surface rounded-lg p-6 max-w-[calc(100svw-4rem)]">
@@ -416,8 +440,9 @@
       </div>
 
       <section id="most-watched" class="statistics-ranking theme-surface rounded-lg p-6" aria-labelledby="most-watched-title">
-        <h2 id="most-watched-title" class="text-xl font-semibold mb-4">Most Watched Shows</h2>
+        <h2 id="most-watched-title" class="text-xl font-semibold mb-4">Top 5 by category</h2>
         <div class="statistics-ranking-groups">
+          {% include "app/components/statistics_ranking.html" with heading="Games" heading_id="top-games" unit="Minutes" entries=top_games empty_message="No games played" only %}
           {% include "app/components/statistics_ranking.html" with heading="TV Shows" heading_id="top-tv-shows" unit="Episodes" entries=top_tv_shows empty_message="No TV shows watched" only %}
           {% include "app/components/statistics_ranking.html" with heading="YouTube Channels" heading_id="top-youtube-channels" unit="Videos" entries=top_youtube_channels empty_message="No YouTube channels watched" only %}
         </div>

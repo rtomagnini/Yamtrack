@@ -347,7 +347,7 @@ from django.db.models import (
     Prefetch,
     Q,
 )
-from django.db.models.functions import TruncDate
+from django.db.models.functions import ExtractHour, TruncDate
 from django.utils import timezone
 
 from app import media_type_config
@@ -963,13 +963,19 @@ def time_line_sort_key(media):
     return timezone.localdate(media.start_date)
 
 
-def get_daily_consumption(user):
+def get_daily_consumption(user, hours=None, start=None, end=None):
     """Count watched episodes and movies and reading and play sessions by local date."""
     counts = defaultdict(int)
     for queryset, field in get_consumption_querysets(user):
-        days = queryset.order_by().values(day=TruncDate(field)).annotate(count=models.Count("pk"))
+        fields = {"day": TruncDate(field)}
+        if hours is not None:
+            fields["local_hour"] = ExtractHour(field)
+        days = queryset.order_by().values(**fields).annotate(count=models.Count("pk"))
         for day in days:
-            counts[day["day"]] += day["count"]
+            date = day["day"]
+            counts[date] += day["count"]
+            if hours is not None and (not start or date >= start) and date <= end:
+                hours[day["local_hour"]] += day["count"]
     return counts
 
 
@@ -978,12 +984,25 @@ def get_activity_data(user, start_date, end_date):
     today = timezone.localdate()
     end_date = end_date or timezone.localtime()
     end_day = end_date.date()
-    date_counts = get_daily_consumption(user)
+    hours = [0] * 24
+    start = start_date.date() if start_date else None
+    date_counts = get_daily_consumption(user, hours, start, end_day)
 
     if start_date is None:
         first_day = min((day for day in date_counts if day <= min(today, end_day)), default=end_day)
     else:
         first_day = min(start_date.date(), end_day - datetime.timedelta(days=89))
+
+    period_start = start or first_day
+    span = max(1, (end_day - period_start).days + 1)
+    previous_start = period_start - datetime.timedelta(days=span)
+    previous = sum(n for day, n in date_counts.items() if previous_start <= day < period_start)
+    period = {day: n for day, n in date_counts.items() if period_start <= day <= end_day}
+    weekdays = [0] * 7
+    monthly = defaultdict(int)
+    for day, count in sorted(period.items()):
+        weekdays[day.weekday()] += count
+        monthly[day.strftime("%b %Y")] += count
 
     monday = first_day - datetime.timedelta(days=first_day.weekday())
     sunday = end_day + datetime.timedelta(days=6 - end_day.weekday())
@@ -1022,6 +1041,17 @@ def get_activity_data(user, start_date, end_date):
 
     return {
         "calendar_weeks": calendar_weeks,
+        "previous": previous if start else None,
+        "average": sum(period.values()) / span,
+        "active_days": len(period),
+        "peak": max(period, key=period.get, default=None),
+        "peak_count": max(period.values(), default=0),
+        "extended": bool(start_date and active_day_start < start_date),
+        "patterns": [
+            ("By weekday", list(zip(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), weekdays)), max(weekdays)),
+            ("By hour", [(f"{h:02d}", n) for h, n in enumerate(hours)], max(hours)),
+            ("By month", list(monthly.items()), max(monthly.values(), default=0)),
+        ],
         "months": months,
         "max_items": positive_counts[-1] if positive_counts else 0,
         "legend_levels": sorted(set(levels.values())),

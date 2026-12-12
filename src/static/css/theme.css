@@ -642,3 +642,17 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   .tracking-footer { padding-bottom:max(1rem,env(safe-area-inset-bottom)); }
   .score-choices button { min-height:44px; }
 }
+
+.activity-patterns summary { cursor:pointer; font-weight:650 }
+.pattern-facts { display:flex; flex-wrap:wrap; gap:1rem; align-items:center; margin:1rem 0; color:#c2c7dc; font-size:.875rem }
+.pattern-bars { display:flex; gap:6px; overflow:auto; margin:1rem 0; align-items:end }
+.pattern-bars span { flex:1 0 auto; min-width:28px; text-align:center; font-size:.75rem; color:#c2c7dc }
+.pattern-bars i { display:block; margin:6px auto; width:80%; max-width:56px; background:linear-gradient(#a99aff,#655be1); border-radius:5px }
+@media(min-width:1200px) { .statistics-ranking .statistics-ranking-groups { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+@media(max-width:767px) {
+  .stats-kpis.grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+  .stats-kpis > div,.activity-patterns { padding:14px; min-width:0 }
+  .stats-kpis .rounded-full { display:none }
+  .stats-kpis .text-2xl { font-size:1.16rem; overflow-wrap:anywhere }
+  .stats-kpis .text-sm { font-size:.78rem }
+}
