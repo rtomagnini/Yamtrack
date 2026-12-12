@@ -12,6 +12,7 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db import models
 from django.db.models.functions import Greatest
+from django.views.decorators.cache import never_cache
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -2338,3 +2339,27 @@ def delete_game_session(request, game_id, session_kind, session_id):
     if request.headers.get("HX-Request") == "true":
         return HttpResponse(status=200, headers={"HX-Redirect": destination})
     return redirect(destination)
+
+
+@never_cache
+def library_suggestions(request):
+    """Suggest titles already tracked by this account."""
+    from django.apps import apps
+    from app.templatetags.app_tags import media_url
+    from app.metadata import display_metadata
+
+    kind = request.GET.get("media_type")
+    term = request.GET.get("q", "").strip()[:100]
+    if len(term) < 2 or kind not in {"tv", "season", "movie", "anime", "manga", "game", "book", "comic", "youtube"}:
+        return JsonResponse({"results": []})
+    model = apps.get_model("app", "tv" if kind == "youtube" else kind)
+    matches = model.objects.filter(
+        user=request.user, item__media_type=kind, item__title__icontains=term,
+    ).order_by("item__title").select_related("item")
+    results = {}
+    for match in matches[:24]:
+        item = display_metadata(match.item, request.user)
+        results[item.pk] = {"title": str(item), "image": item.image, "url": media_url(item)}
+        if len(results) == 5:
+            break
+    return JsonResponse({"results": list(results.values())})

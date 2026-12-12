@@ -501,3 +501,32 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+.rail-group { padding: .9rem 1rem .35rem; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: #999fb5; font-weight: 650; }
+.app-rail nav a { border-radius: .75rem; min-height: 2.55rem; }
+.app-rail nav a.theme-selected { box-shadow: inset 3px 0 #aa98ff; }
+.rail-toggle { display: none; }
+@media (min-width: 64rem) {
+  .rail-toggle { display: grid; place-items: center; margin-left: auto; width: 2.5rem; height: 2.5rem; color: #c8c8db; }
+  .app-rail.collapsed { width: 5rem; }
+  .app-rail.collapsed :is(h1, a span, form span,.rail-group) { display:none; }
+  .app-rail.collapsed :is(nav a, form button, a.theme-selected, a[href*="settings"]) { justify-content:center; padding-inline:0; }
+  .app-rail.collapsed svg { margin: 0; }
+}
+.app-header-search { position: relative; }
+.search-suggestions {
+  position: absolute; top: calc(100% + .6rem); left:0; width:100%; max-height: 50dvh;
+  overflow:auto; background:var(--theme-raised); padding:.4rem; border:1px solid var(--theme-outline);
+  border-radius:1rem; box-shadow:0 12px 40px #0006; z-index: 20;
+}
+.search-suggestions :is(button,a) { display:flex; align-items:center; gap:.75rem; text-align:left; width:100%; min-height:44px; padding:.5rem .75rem; border-radius:.6rem; font-size:.875rem; overflow-wrap:anywhere; }
+.search-suggestions :is(button,a):hover { background:var(--theme-hover); }
+.search-suggestions img { width:2rem; height:2.75rem; object-fit:cover; border-radius:.35rem; }
+.search-suggestions button:last-child { color:var(--theme-focus); }
+@media (max-width: 40rem) {
+  .app-workspace .app-header-media-type select { width:6.25rem; padding-left:.5rem; }
+  .app-workspace .app-header-search:has(input:focus) .app-header-media-type { display:none; }
+  .app-workspace .app-header-search:has(input:focus) { grid-template-columns: minmax(0, 1fr); }
+  .app-header-query input { padding-right:.3rem; }
+  .app-workspace .search-suggestions { width: calc(100vw - 2rem); left:-3.25rem; }
+}

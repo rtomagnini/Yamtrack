@@ -12,6 +12,7 @@ urlpatterns = [
     path("youtubes/<int:video_id>/comments", views_youtubes.youtube_comments, name="youtube_comments"),
     path("", views.home, name="home"),
     path("medialist/<media_type:media_type>", views.media_list, name="medialist"),
+    path("search/suggestions", views.library_suggestions, name="library_suggestions"),
     path("search", views.media_search, name="search"),
     path(
         "details/<source:source>/youtube/<str:media_id>/<str:title>",

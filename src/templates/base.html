@@ -101,6 +101,7 @@
     </style>
 
     <script src="{% static 'js/libraries/htmx-2.0.4.min.js' %}"></script>
+    <script defer src="{% static 'js/navigation.js' %}{% get_static_file_mtime 'js/navigation.js' %}"></script>
     <script defer src="{% static 'js/mediaCardActions.js' %}{% get_static_file_mtime 'js/mediaCardActions.js' %}"></script>
     <script defer src="{% static 'js/libraries/alpinejs-3.14.9.min.js' %}"></script>
     <script src="{% static 'js/libraries/lazysizes-5.3.2.min.js' %}" async></script>
@@ -144,10 +145,13 @@
              @click="isMobileMenuOpen = false"></div>
 
         {# Sidebar #}
-        <aside class="fixed top-0 left-0 z-40 h-screen w-64 theme-chrome transform transition-transform duration-300 ease-in-out border-r theme-divider -translate-x-full lg:translate-x-0 lg:sticky flex flex-col"
+        <aside class="app-rail fixed top-0 left-0 z-40 h-screen w-64 theme-chrome transform transition-transform duration-300 ease-in-out border-r theme-divider -translate-x-full lg:translate-x-0 lg:sticky flex flex-col"
                :class="isMobileMenuOpen ? 'translate-x-0' : ''">
           <div class="h-16 border-b theme-divider flex items-center px-6">
             <h1 class="text-2xl font-semibold text-gray-100">Yamtrack</h1>
+            <button type="button" class="rail-toggle" aria-label="Collapse navigation" title="Collapse navigation">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+            </button>
           </div>
           <nav class="p-4 flex-1 overflow-y-auto">
             <ul class="space-y-1 mb-6">
@@ -158,20 +162,22 @@
                   <span>Home</span>
                 </a>
               </li>
+              <li class="rail-group">YouTube</li>
               <li>
                 <a href="{% url 'youtubes' %}"
                    class="flex items-center space-x-3 px-4 py-2 rounded-md transition-colors duration-200 text-sm {% if request.path|str_equals:'/youtubes' %}theme-selected{% else %}text-gray-400 hover:text-white theme-hover-surface{% endif %}">
                   {% icon 'youtube' is_active=request.path|str_equals:'/youtubes' %}
-                  <span>YT Videos</span>
+                  <span>YouTube Videos</span>
                 </a>
               </li>
         {% get_sidebar_media_types user as sidebar_media_types %}
         {% for item in sidebar_media_types %}
+                {% if item.group %}{% ifchanged item.group %}<li class="rail-group">{{ item.group }}</li>{% endifchanged %}{% endif %}
                 <li>
                   <a href="{% url 'medialist' media_type=item.media_type %}"
                      class="flex items-center space-x-3 px-4 py-2 rounded-md transition-colors duration-200 text-sm {% if media_type == item.media_type %}theme-selected{% else %}text-gray-400 hover:text-white theme-hover-surface{% endif %}">
                     {% icon item.media_type is_active=media_type|str_equals:item.media_type %}
-                    <span>{% if item.media_type == 'youtube' %}YT Channels{% else %}{{ item.display_name }}{% endif %}</span>
+                    <span>{% if item.media_type == 'youtube' %}YouTube Channels{% else %}{{ item.display_name }}{% endif %}</span>
                   </a>
                 </li>
         {% endfor %}
@@ -179,6 +185,7 @@
 
             <div class="border-t theme-divider pt-4">
               <ul class="space-y-1">
+                <li class="rail-group">Explore</li>
                 {% url 'create_entry' as create_entry_url %}
                 <li>
                   <a href="{{ create_entry_url }}"
@@ -297,7 +304,7 @@
                   <form method="get"
                         action="{% url 'search' %}"
                         role="search"
-                        class="app-header-search"
+                        class="app-header-search" data-suggestions="{% url 'library_suggestions' %}"
                         x-data="{
                           placeholder: '',
                           updatePlaceholder(select) {
@@ -314,7 +321,7 @@
                         </svg>
                       </button>
                       <input type="search"
-                             name="q"
+                             name="q" autocomplete="off" aria-controls="search-suggestions" aria-keyshortcuts="Control+k Meta+k"
                              class="filter-search-input"
                              aria-label="Search query"
                              value="{{ request.GET.q }}"
@@ -335,6 +342,7 @@
                         <path d="m6 9 6 6 6-6"/>
                       </svg>
                     </div>
+                    <div id="search-suggestions" class="search-suggestions" hidden></div>
                   </form>
                   <button type="button" class="filter-control app-header-icon"
                           title="Recargar página" aria-label="Recargar página"

@@ -209,10 +209,11 @@ def get_sidebar_media_types(user):
     enabled_types = user.get_enabled_media_types()
     # Desired default order for sidebar navigation
     preferred_order = [
+        MediaTypes.YOUTUBE.value,
         MediaTypes.TV.value,
         MediaTypes.SEASON.value,
-        MediaTypes.YOUTUBE.value,
         MediaTypes.MOVIE.value,
+        MediaTypes.ANIME.value,
     ]
 
     # Keep other enabled types in their original order after the preferred ones
@@ -229,6 +230,7 @@ def get_sidebar_media_types(user):
         {
             "media_type": media_type,
             "display_name": media_type_readable_plural(media_type),
+            "group": "" if media_type == "youtube" else ("Library" if media_type in preferred_order else "Games & reading"),
         }
         for media_type in ordered
     ]

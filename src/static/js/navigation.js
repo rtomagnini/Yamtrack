@@ -1,0 +1,114 @@
+
+const rail = document.querySelector('.app-rail');
+const railToggle = rail?.querySelector('.rail-toggle');
+const accountKey = 'yamtrack:' + document.body.dataset.account + ':';
+function preference(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(accountKey + key)) ?? fallback; }
+  catch { return fallback; }
+}
+function remember(key, value) {
+  try { localStorage.setItem(accountKey + key, JSON.stringify(value)); }
+  catch { /* Storage can be disabled. */ }
+}
+
+if (railToggle) {
+  function collapse(value) {
+    rail.classList.toggle('collapsed', value);
+    railToggle.title = value ? 'Expand navigation' : 'Collapse navigation';
+    railToggle.setAttribute('aria-label', railToggle.title);
+  }
+  rail.querySelectorAll('a, form button').forEach(link => {
+    link.title = link.textContent.trim();
+    link.setAttribute('aria-label', link.title);
+  });
+  collapse(preference('collapsed', false));
+  railToggle.onclick = () => {
+    collapse(!rail.classList.contains('collapsed'));
+    remember('collapsed', rail.classList.contains('collapsed'));
+  };
+}
+
+const searchForm = document.querySelector('.app-header-search');
+if (searchForm) {
+  const input = searchForm.elements.q;
+  const type = searchForm.elements.media_type;
+  const popup = document.querySelector('#search-suggestions');
+  const recent = () => preference('search:' + type.value, []);
+  let timer;
+  let controller;
+
+  function closeSearch() {
+    clearTimeout(timer);
+    controller?.abort();
+    popup.hidden = true;
+  }
+  function showSuggestions() {
+    closeSearch();
+    popup.replaceChildren();
+    const term = input.value.trim();
+    if (!term) {
+      recent().forEach(query => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = query;
+        button.onclick = () => { input.value = query; searchForm.requestSubmit(); };
+        popup.append(button);
+      });
+      if (popup.childElementCount) {
+        const clear = document.createElement('button');
+        clear.type = 'button';
+        clear.textContent = 'Clear recent searches';
+        clear.onclick = () => { remember('search:' + type.value, []); closeSearch(); };
+        popup.append(clear);
+        popup.hidden = false;
+      }
+    } else if (term.length >= 2) {
+      timer = setTimeout(async () => {
+        controller = new AbortController();
+        const params = new URLSearchParams({q: term, media_type: type.value});
+        try {
+          const response = await fetch(searchForm.dataset.suggestions + '?' + params, {signal: controller.signal});
+          if (!response.ok) return;
+          const {results} = await response.json();
+          for (const result of results) {
+            const link = document.createElement('a');
+            link.href = result.url;
+            if (result.image) {
+              const image = new Image();
+              image.alt = '';
+              image.src = result.image;
+              link.append(image);
+            }
+            link.append(result.title);
+            popup.append(link);
+          }
+          popup.hidden = !results.length;
+        } catch { /* The full search form still works offline. */ }
+      }, 240);
+    }
+  }
+  searchForm.addEventListener('submit', () => {
+    const term = input.value.trim();
+    if (term) remember('search:' + type.value, [term, ...recent().filter(q => q !== term)].slice(0, 5));
+  });
+  input.addEventListener('input', showSuggestions);
+  input.addEventListener('focus', showSuggestions);
+  type.addEventListener('change', closeSearch);
+  document.addEventListener('pointerdown', event => { if (!searchForm.contains(event.target)) closeSearch(); });
+  searchForm.addEventListener('focusout', event => { if (!searchForm.contains(event.relatedTarget)) closeSearch(); });
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    }
+    if (event.key === 'Escape' && searchForm.contains(event.target)) {
+      closeSearch();
+      document.activeElement.blur();
+    }
+    if (event.key === 'ArrowDown' && event.target === input && !popup.hidden) {
+      event.preventDefault();
+      popup.firstElementChild?.focus();
+    }
+  });
+}
