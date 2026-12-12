@@ -14,8 +14,8 @@ from integrations.tubearchivist import TubeArchivistError
 def with_video_details(videos, user):
     """Add watch dates and channel details for the video cards."""
     watches = Episode.objects.filter(
-        item=OuterRef("pk"), end_date__isnull=False,
-    )
+        item=OuterRef("pk"), related_season__user=user, end_date__isnull=False,
+    ).order_by("-end_date", "-pk")
     channel_seasons = Season.objects.filter(
         item__media_id=OuterRef("media_id"),
         item__source=OuterRef("source"),

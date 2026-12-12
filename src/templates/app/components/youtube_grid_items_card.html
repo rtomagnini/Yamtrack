@@ -23,11 +23,12 @@
             title="{% if not video.end_date_sub %}Mark as watched{% else %}Watched{% endif %}"
             {% if video.end_date_sub %}disabled{% endif %}
             {% if not video.end_date_sub %}
+              hx-disabled-elt="this"
               hx-post="{% url 'episode_save' %}"
               hx-vals='{"media_id": "{{ video.media_id }}", "source": "{{ video.source }}", "season_number": "{{ video.season_number }}", "episode_number": "{{ video.episode_number }}"}'
               hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
               hx-target="closest [data-video-card]"
-              hx-swap="outerHTML swap:0.5s"
+              hx-swap="outerHTML"
             {% endif %}
           >
             {% include "app/components/youtube_watch_icon.html" with watched=video.end_date_sub only %}

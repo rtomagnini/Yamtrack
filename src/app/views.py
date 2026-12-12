@@ -1256,7 +1256,7 @@ def episode_save(request):
         logger.debug("DEBUG: YouTube source detected, skipping TMDB metadata call")
         # For YouTube, we don't need TMDB metadata, just continue with the episode tracking
         season_metadata = {"episodes": []}  # Dummy metadata to avoid errors
-        max_episodes = 999  # High number so YouTube videos don't trigger completion logic
+        max_episodes = None  # A channel has no final episode.
     else:
         logger.debug("DEBUG: Not YouTube source, proceeding with TMDB metadata call")
         tv_with_seasons_metadata = services.get_media_metadata(
@@ -1306,14 +1306,7 @@ def episode_save(request):
             complete_season=bool(skipped and is_last_episode and confirm_completion == "yes"),
         )
         if source == Sources.YOUTUBE.value:
-            from integrations.youtube_watched import queue_watched
-
-            watched_item = Item.objects.filter(
-                media_id=media_id, source=source, media_type=MediaTypes.EPISODE.value,
-                season_number=season_number, episode_number=episode_number,
-            ).first()
-            if watched_item:
-                queue_watched(watched_item, request.user)
+            queue_watched(watch.item, request.user)
 
     if request.headers.get("X-Season-Watch") == "1":
         return _offer_undo(JsonResponse({"saved": True}), watch if undoable else None)
