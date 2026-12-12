@@ -209,7 +209,9 @@
                   <a href="{{ wrapped_url }}"
                      {% if request.resolver_match.url_name == 'wrapped' or request.resolver_match.url_name == 'wrapped_year' %}aria-current="page"{% endif %}
                      class="flex items-center space-x-3 px-4 py-2 rounded-md transition-colors duration-200 text-sm {% if request.resolver_match.url_name == 'wrapped' or request.resolver_match.url_name == 'wrapped_year' %}theme-selected{% else %}text-gray-400 hover:text-white theme-hover-surface{% endif %}">
-                    {% icon 'calendar' is_active=False %}
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C3 9 4 3 7 3c3 0 5 6 5 6Zm0 0c9 0 8-6 5-6-3 0-5 6-5 6Z"/>
+                    </svg>
                     <span>Wrapped</span>
                   </a>
                 </li>

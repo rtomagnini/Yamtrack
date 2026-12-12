@@ -6,12 +6,12 @@
 {% block content %}
 <h1 class="text-3xl font-bold mb-6">YouTube Videos</h1>
 
-<div x-data="{ search: '{{ search|escapejs }}', status: '{{ current_status }}', sort: '{{ current_sort }}', layout: '{{ current_layout|default:'grid' }}', statusLabels: { all: 'All', watched: 'Watched', unwatched: 'Unwatched' }, sortLabels: { title: 'Title', air_date: 'Air date', runtime: 'Runtime', end_date: 'End date' }, openStatus: false, openSort: false }">
+<div x-data="{ search: '{{ search|escapejs }}', status: '{{ current_status|escapejs }}', sort: '{{ current_sort|escapejs }}', layout: '{{ current_layout|default:'grid'|escapejs }}', statusLabels: { all: 'All', watched: 'Watched', unwatched: 'Unwatched' }, sortLabels: { title: 'Title', air_date: 'Air date', runtime: 'Runtime', end_date: 'End date' }, openStatus: false, openSort: false }">
   <form id="youtube-filter-form" x-ref="filterForm" class="hidden"
     hx-get="{% url 'youtubes' %}"
     hx-target="#youtube-content"
     hx-include="#youtube-filter-form"
-    hx-trigger="change, submit">
+    hx-trigger="change, submit" hx-sync="this:replace" hx-replace-url="true">
     <input type="hidden" name="search" x-model="search">
     <input type="hidden" name="status" x-model="status">
     <input type="hidden" name="sort" x-model="sort">
@@ -21,7 +21,7 @@
     <div class="filter-search">
       <input id="search" type="text" name="search" x-model="search" placeholder="Search videos..." autocomplete="on"
         class="filter-search-input"
-        @input="$nextTick(() => $refs.filterForm.requestSubmit())"
+        @input.debounce.250ms="$nextTick(() => $refs.filterForm.requestSubmit())"
         hx-indicator="#youtube-search-indicator">
       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
         <circle cx="11" cy="11" r="8"></circle>
@@ -109,6 +109,11 @@
     </div>
   </div>
 
+  <div class="filter-summary" x-cloak x-show="search">
+    <button type="button" class="filter-control" @click="search=''; $nextTick(() => $refs.filterForm.requestSubmit())" aria-label="Clear video search">
+      <span x-text="search"></span> &times;
+    </button>
+  </div>
   <div id="youtube-content">
     {% include "app/components/youtube_content.html" %}
   </div>

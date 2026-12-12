@@ -11,8 +11,8 @@
     </td>
     <td class="p-2 text-center">{{ video.runtime|default:'—' }}</td>
     <td class="p-2 text-center">{{ video.status|default:'—' }}</td>
-    <td class="p-2 text-center">{{ video.air_date|date:'Y-m-d'|default:'—' }}</td>
-    <td class="p-2 text-center">{% if video.end_date_sub %}{{ video.end_date_sub }}{% else %}—{% endif %}</td>
+    <td class="p-2 text-center">{{ video.air_date|date:'j M Y'|default:'—' }}</td>
+    <td class="p-2 text-center">{% if video.end_date_sub %}{{ video.end_date_sub|date:"j M Y H:i" }}{% else %}—{% endif %}</td>
   </tr>
 {% empty %}
   <tr><td colspan="6" class="text-center text-gray-400 py-12">No videos found.</td></tr>

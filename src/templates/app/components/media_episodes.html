@@ -85,7 +85,7 @@
             </div>
             <div class="py-3 flex-1 flex flex-col">
               <div class="flex-1">
-                <div class="flex justify-between items-start mb-2 px-4 {% if is_youtube_channel %}youtube-episode-header gap-2{% else %}space-x-2{% endif %}">
+                <div class="episode-heading flex justify-between items-start mb-2 px-4 {% if is_youtube_channel %}youtube-episode-header gap-2{% else %}space-x-2{% endif %}">
                   <div class="min-w-0">
                     {# Title with tooltip: show full title on hover (desktop) and on tap/select (mobile) #}
                     <div x-data="{ open: false }" class="relative">
