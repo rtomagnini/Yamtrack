@@ -1,0 +1,64 @@
+{% extends "users/base.html" %}
+
+{% block title %}Appearance - Yamtrack{% endblock title %}
+
+{% block settings_content %}
+  <section id="appearance" aria-labelledby="appearance-heading">
+    <div class="appearance-heading">
+      <h2 id="appearance-heading" class="text-xl font-semibold">Appearance</h2>
+      <button type="button" class="filter-control" id="appearance-reset">Restore defaults</button>
+    </div>
+    <p class="text-sm text-gray-400" role="status">Changes save automatically for this account in this browser.</p>
+    <fieldset>
+      <legend>Theme</legend>
+      <div class="theme-options">
+        <label>
+          <input type="radio" name="theme" value="dark">
+          <span class="theme-preview preview-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+          Dark
+        </label>
+        <label>
+          <input type="radio" name="theme" value="amoled">
+          <span class="theme-preview preview-amoled" aria-hidden="true"><i></i><i></i><i></i></span>
+          AMOLED
+        </label>
+        <label>
+          <input type="radio" name="theme" value="light">
+          <span class="theme-preview preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+          Light
+        </label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Accent color</legend>
+      <div class="accent-options">
+        <label><input type="radio" name="accent" value="#6551d9" aria-label="Violet"><span style="--swatch:#6551d9"></span></label>
+        <label><input type="radio" name="accent" value="#2563eb" aria-label="Blue"><span style="--swatch:#2563eb"></span></label>
+        <label><input type="radio" name="accent" value="#0d9488" aria-label="Teal"><span style="--swatch:#0d9488"></span></label>
+        <label><input type="radio" name="accent" value="#16a34a" aria-label="Green"><span style="--swatch:#16a34a"></span></label>
+        <label><input type="radio" name="accent" value="#ea580c" aria-label="Orange"><span style="--swatch:#ea580c"></span></label>
+        <label><input type="radio" name="accent" value="#e11d48" aria-label="Rose"><span style="--swatch:#e11d48"></span></label>
+        <label class="custom-accent"><input type="color" aria-label="Custom accent color">Custom</label>
+      </div>
+    </fieldset>
+    <fieldset class="appearance-row">
+      <legend>Poster size</legend>
+      <div class="appearance-choices">
+        <label><input type="radio" name="poster" value="small">Small</label>
+        <label><input type="radio" name="poster" value="standard">Default</label>
+        <label><input type="radio" name="poster" value="large">Large</label>
+      </div>
+    </fieldset>
+    <fieldset class="appearance-row">
+      <legend>Spacing</legend>
+      <div class="appearance-choices">
+        <label><input type="radio" name="density" value="comfortable">Comfortable</label>
+        <label><input type="radio" name="density" value="compact">Compact</label>
+      </div>
+    </fieldset>
+    <label class="appearance-row motion-option">
+      <span>Animations<small class="text-gray-400">Follows your device's reduced motion setting.</small></span>
+      <input type="checkbox" name="motion" role="switch">
+    </label>
+  </section>
+{% endblock settings_content %}

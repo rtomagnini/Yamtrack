@@ -207,6 +207,12 @@ def test_notification(request):
     return redirect("notifications")
 
 
+@require_GET
+def appearance(request):
+    """Render device-specific appearance preferences."""
+    return render(request, "users/appearance.html")
+
+
 @require_http_methods(["GET", "POST"])
 def sidebar(request):
     """Render the sidebar settings page."""

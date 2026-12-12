@@ -17,6 +17,7 @@ urlpatterns = [
         name="include_notification_item",
     ),
     path("test_notification", views.test_notification, name="test_notification"),
+    path("settings/appearance", views.appearance, name="appearance"),
     path("settings/sidebar", views.sidebar, name="sidebar"),
     path("settings/integrations", views.integrations, name="integrations"),
     path("settings/import", views.import_data, name="import_data"),

@@ -16,6 +16,10 @@
       {% endblock title %}
     </title>
 
+    <meta name="theme-color" content="#191b21">
+    {% if request.user.is_authenticated %}
+      <script src="{% static 'js/appearance.js' %}{% get_static_file_mtime 'js/appearance.js' %}" data-account="{{ request.user.pk }}"></script>
+    {% endif %}
     {% block extra_head %}
     {% endblock extra_head %}
 
@@ -24,6 +28,8 @@
           href="{% static 'css/main.css' %}{% get_static_file_mtime 'css/main.css' %}">
     <link rel="stylesheet"
           href="{% static 'css/theme.css' %}{% get_static_file_mtime 'css/theme.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'css/appearance.css' %}{% get_static_file_mtime 'css/appearance.css' %}">
     <style>
       .app-header-tools {
         display: flex;
@@ -131,7 +137,7 @@
     <meta name="msapplication-TileColor" content="#191b21">
     <meta name="msapplication-config"
           content="{% static "favicon/browserconfig.xml" %}">
-    <meta name="theme-color" content="#191b21">
+
 
   </head>
 

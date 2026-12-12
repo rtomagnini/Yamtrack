@@ -30,6 +30,16 @@
               <span>Account</span>
             </a>
 
+            {% url 'appearance' as appearance_url %}
+            <a href="{{ appearance_url }}"
+               class="w-full flex items-center space-x-3 px-2 py-2 rounded-md transition-colors text-left border-l-2 cursor-pointer text-sm {% if request.path == appearance_url %}theme-selected border-indigo-500{% else %}text-gray-400 border-transparent theme-hover-field hover:text-white{% endif %}">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 3a9 9 0 1 0 0 18c4 0 0-5 4-5h1a5 5 0 0 0 4-5c0-5-5-8-9-8Z"/>
+                <circle cx="7" cy="12" r="1"/><circle cx="11" cy="8" r="1"/><circle cx="16" cy="9" r="1"/>
+              </svg>
+              <span>Appearance</span>
+            </a>
+
             {% url 'notifications' as notifications_url %}
             <a href="{{ notifications_url }}"
                class="w-full flex items-center space-x-3 px-2 py-2 rounded-md transition-colors text-left border-l-2 cursor-pointer text-sm {% if request.path == notifications_url %}theme-selected border-indigo-500{% else %}text-gray-400 border-transparent theme-hover-field hover:text-white{% endif %}">

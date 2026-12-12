@@ -46,6 +46,37 @@ class IntegrationTest(StaticLiveServerTestCase):
         cls.browser.close()
         cls.playwright.stop()
 
+    def test_appearance_preferences(self):
+        with self.browser.new_context(viewport={"width": 320, "height": 720}) as context:
+            context.add_cookies(self.page.context.cookies())
+            page = context.new_page()
+            url = self.live_server_url + reverse("appearance")
+            page.goto(url)
+            root = page.locator("html")
+            expect(root).to_have_attribute("data-theme", "dark")
+            expect(page.locator("#appearance")).to_be_visible()
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            page.locator(".preview-light").click()
+            page.locator("label").filter(has_text="Large").first.click()
+            page.locator(".appearance-choices label").filter(has_text="Compact").click()
+            page.get_by_role("switch").click()
+            page.locator(".accent-options label").nth(1).click()
+            page.goto(self.live_server_url + reverse("account"))
+            expect(root).to_have_attribute("data-theme", "light")
+            expect(root).to_have_attribute("data-poster", "large")
+            expect(root).to_have_attribute("data-density", "compact")
+            expect(root).to_have_attribute("data-motion", "off")
+            expect(root).to_have_attribute("data-tinted", "")
+            page.goto(url)
+            page.locator(".preview-amoled").click()
+            expect(root).to_have_attribute("data-theme", "amoled")
+            page.get_by_role("button", name="Restore defaults").click()
+            page.reload()
+            expect(root).to_have_attribute("data-theme", "dark")
+            expect(root).to_have_attribute("data-poster", "standard")
+            expect(root).to_have_attribute("data-motion", "auto")
+            expect(root).not_to_have_attribute("data-tinted", "")
+
     def test_header_search_and_reload_on_mobile(self):
         with self.browser.new_context(
             viewport={"width": 320, "height": 720}, is_mobile=True, has_touch=True,

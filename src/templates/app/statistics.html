@@ -334,7 +334,7 @@
                       <div class="w-4 h-4 rounded-sm border border-gray-600 opacity-40"
                            title="{{ day.date }}: Future day"></div>
                     {% else %}
-                      <div class="w-4 h-4 rounded-sm transition-colors duration-200 hover:ring-2 hover:ring-white {% if day.level == 0 %}theme-raised{% elif day.level == 1 %}bg-indigo-700{% elif day.level == 2 %}bg-indigo-600{% elif day.level == 3 %}bg-indigo-500{% elif day.level == 4 %}bg-indigo-400{% endif %}"
+                      <div class="activity-level w-4 h-4 rounded-sm transition-colors duration-200 hover:ring-2 hover:ring-white {% if day.level == 0 %}theme-raised{% elif day.level == 1 %}bg-indigo-700{% elif day.level == 2 %}bg-indigo-600{% elif day.level == 3 %}bg-indigo-500{% elif day.level == 4 %}bg-indigo-400{% endif %}"
                            title="{{ day.date }}: {{ day.count }} item{{ day.count|pluralize }}"></div>
                     {% endif %}
                   {% endfor %}
@@ -351,7 +351,7 @@
           <div class="w-4 h-4 rounded-sm theme-raised"></div>
           {% if activity_data.max_items %}
             {% for level in activity_data.legend_levels %}
-              <div class="w-4 h-4 rounded-sm {% if level == 1 %}bg-indigo-700{% elif level == 2 %}bg-indigo-600{% elif level == 3 %}bg-indigo-500{% elif level == 4 %}bg-indigo-400{% endif %}"></div>
+              <div class="activity-level w-4 h-4 rounded-sm {% if level == 1 %}bg-indigo-700{% elif level == 2 %}bg-indigo-600{% elif level == 3 %}bg-indigo-500{% elif level == 4 %}bg-indigo-400{% endif %}"></div>
             {% endfor %}
             <span>{{ activity_data.max_items }} item{{ activity_data.max_items|pluralize }}</span>
           {% endif %}
