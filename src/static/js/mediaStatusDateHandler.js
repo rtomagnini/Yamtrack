@@ -10,9 +10,6 @@ document.addEventListener("alpine:init", () => {
       const endDateField = this.$el.querySelector('[name="end_date"]');
       const startDateField = this.$el.querySelector('[name="start_date"]');
 
-      // Get the current time in correct format based on input type
-      const now = this.getCurrentDateTime(endDateField);
-
       // Initial load handling
       if (
         statusField &&
@@ -20,7 +17,7 @@ document.addEventListener("alpine:init", () => {
         endDateField &&
         !endDateField.value
       ) {
-        endDateField.value = now;
+        endDateField.value = this.getCurrentDateTime(endDateField);
         this.autoFilled.end_date = true;
       } else if (
         statusField &&
@@ -28,7 +25,7 @@ document.addEventListener("alpine:init", () => {
         startDateField &&
         !startDateField.value
       ) {
-        startDateField.value = now;
+        startDateField.value = this.getCurrentDateTime(startDateField);
         this.autoFilled.start_date = true;
       }
 
@@ -49,14 +46,14 @@ document.addEventListener("alpine:init", () => {
 
           // Set new dates based on new status
           if (status === "Completed" && endDateField && !endDateField.value) {
-            endDateField.value = now;
+            endDateField.value = this.getCurrentDateTime(endDateField);
             this.autoFilled.end_date = true;
           } else if (
             status === "In progress" &&
             startDateField &&
             !startDateField.value
           ) {
-            startDateField.value = now;
+            startDateField.value = this.getCurrentDateTime(startDateField);
             this.autoFilled.start_date = true;
           }
         });
