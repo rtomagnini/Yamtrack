@@ -265,15 +265,25 @@
       <summary>Activity patterns &middot; {{ activity_data.active_days }} active day{{ activity_data.active_days|pluralize }}</summary>
       <div class="pattern-facts">
         <span>{{ activity_data.average|floatformat:1 }} activities per day</span>
-        {% if activity_data.previous != None %}<span>Previous equivalent period &middot; {{ activity_data.previous }} activities</span>{% endif %}
+        {% if activity_data.peak_hour != None %}<span>Peak hour &middot; {{ activity_data.peak_hour|stringformat:"02d" }}:00</span>{% endif %}
         {% if activity_data.peak %}<span>Peak &middot; {{ activity_data.peak|date:"M j, Y" }} ({{ activity_data.peak_count }})</span>{% endif %}
       </div>
+      {% if activity_data.previous != None %}
+        <div class="period-comparison">
+          <div>
+            <strong>Previous period</strong>
+            <small>{{ activity_data.previous_start|date:"j M Y" }}{% if activity_data.previous_end != activity_data.previous_start %} &ndash; {{ activity_data.previous_end|date:"j M Y" }}{% endif %}</small>
+          </div>
+          <div>{{ activity_data.previous }} activit{{ activity_data.previous|pluralize:"y,ies" }}</div>
+          <span>{% if activity_data.difference > 0 %}+{% endif %}{{ activity_data.difference }} this period</span>
+        </div>
+      {% endif %}
       {% for heading, bars, maximum in activity_data.patterns %}
         {% if maximum %}
           <h3>{{ heading }}</h3>
-          <div class="pattern-bars">
+          <div class="pattern-bars{% if heading == 'By hour' %} hourly-bars{% endif %}" tabindex="0" role="group" aria-label="{{ heading }}">
             {% for label, amount in bars %}
-              <span>{{ amount }}<i style="height: {% widthratio amount maximum 68 %}px"></i>{{ label }}</span>
+              <span{% if not amount %} class="quiet-bar"{% endif %}>{{ amount }}<i style="height: {% widthratio amount maximum 68 %}px"></i>{{ label }}</span>
             {% endfor %}
           </div>
         {% endif %}

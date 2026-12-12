@@ -1127,7 +1127,7 @@ class StatisticsViewTests(TestCase):
         self.client.login(**self.credentials)
 
     def test_statistics_view_default_date_range(self):
-        """Test the statistics view with default date range (last year)."""
+        """Test the statistics view with default date range (today)."""
         # Call the view
         response = self.client.get(reverse("statistics"))
 
@@ -1141,7 +1141,8 @@ class StatisticsViewTests(TestCase):
         self.assertIn("media_type_distribution", response.context)
         self.assertIn("score_distribution", response.context)
         self.assertIn("status_distribution", response.context)
-        self.assertIn("status_pie_chart_data", response.context)
+        self.assertIn("watch_time_distribution_pie_chart_data", response.context)
+        self.assertContains(response, 'id="watch_time_distribution"')
         self.assertIn("timeline", response.context)
 
     def test_statistics_view_custom_date_range(self):
@@ -1164,7 +1165,8 @@ class StatisticsViewTests(TestCase):
         self.assertIn("media_type_distribution", response.context)
         self.assertIn("score_distribution", response.context)
         self.assertIn("status_distribution", response.context)
-        self.assertIn("status_pie_chart_data", response.context)
+        self.assertIn("watch_time_distribution_pie_chart_data", response.context)
+        self.assertContains(response, 'id="watch_time_distribution"')
         self.assertIn("timeline", response.context)
 
     def test_statistics_view_invalid_date_format(self):

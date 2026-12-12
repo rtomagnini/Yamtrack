@@ -812,6 +812,24 @@ class StatisticsTests(TestCase):
         self.assertTrue(week[4]["future"])
         self.assertEqual(calendar["stats"]["current_streak"], 4)
 
+    @patch("app.statistics.get_daily_consumption")
+    def test_activity_comparison_includes_empty_months_and_previous_boundaries(self, daily):
+        start = datetime.datetime(2025, 1, 1, tzinfo=datetime.UTC)
+        end = datetime.datetime(2025, 3, 31, 23, 59, tzinfo=datetime.UTC)
+        daily.return_value = {
+            datetime.date(2024, 10, 2): 99,
+            datetime.date(2024, 10, 3): 2,
+            datetime.date(2024, 12, 31): 3,
+            datetime.date(2025, 1, 1): 4,
+            datetime.date(2025, 3, 31): 7,
+            datetime.date(2025, 4, 1): 99,
+        }
+        activity = statistics.get_activity_data(self.user, start, end)
+        self.assertEqual(activity["previous"], 5)
+        self.assertEqual(activity["difference"], 6)
+        self.assertEqual(activity["active_days"], 2)
+        self.assertEqual([n for _, n in activity["patterns"][-1][1]], [4, 0, 7])
+
     def test_calculate_day_of_week_stats(self):
         """Test the calculate_day_of_week_stats function."""
         # Create sample date counts

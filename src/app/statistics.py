@@ -995,14 +995,27 @@ def get_activity_data(user, start_date, end_date):
 
     period_start = start or first_day
     span = max(1, (end_day - period_start).days + 1)
-    previous_start = period_start - datetime.timedelta(days=span)
-    previous = sum(n for day, n in date_counts.items() if previous_start <= day < period_start)
-    period = {day: n for day, n in date_counts.items() if period_start <= day <= end_day}
+    period = {day: n for day, n in date_counts.items() if period_start <= day <= end_day and n}
+    total = sum(period.values())
+    previous = previous_start = previous_end = None
+    if start and start.toordinal() > span:
+        previous_start = start - datetime.timedelta(days=span)
+        previous_end = start - datetime.timedelta(days=1)
+        previous = sum(n for day, n in date_counts.items() if previous_start <= day <= previous_end)
+
     weekdays = [0] * 7
     monthly = defaultdict(int)
-    for day, count in sorted(period.items()):
+    for day, count in period.items():
         weekdays[day.weekday()] += count
-        monthly[day.strftime("%b %Y")] += count
+        monthly[day.replace(day=1)] += count
+    month_bars = []
+    if period:
+        # Keep inactive months visible so gaps do not look like continuous activity.
+        first_month = period_start.replace(day=1)
+        months_in_range = (end_day.year - first_month.year) * 12 + end_day.month - first_month.month + 1
+        for offset in range(months_in_range):
+            month = first_month + relativedelta(months=offset)
+            month_bars.append((month.strftime("%b %Y"), monthly[month]))
 
     monday = first_day - datetime.timedelta(days=first_day.weekday())
     sunday = end_day + datetime.timedelta(days=6 - end_day.weekday())
@@ -1041,8 +1054,12 @@ def get_activity_data(user, start_date, end_date):
 
     return {
         "calendar_weeks": calendar_weeks,
-        "previous": previous if start else None,
-        "average": sum(period.values()) / span,
+        "previous": previous,
+        "previous_start": previous_start,
+        "previous_end": previous_end,
+        "difference": total - previous if previous is not None else None,
+        "average": total / span,
+        "peak_hour": hours.index(max(hours)) if any(hours) else None,
         "active_days": len(period),
         "peak": max(period, key=period.get, default=None),
         "peak_count": max(period.values(), default=0),
@@ -1050,7 +1067,7 @@ def get_activity_data(user, start_date, end_date):
         "patterns": [
             ("By weekday", list(zip(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), weekdays)), max(weekdays)),
             ("By hour", [(f"{h:02d}", n) for h, n in enumerate(hours)], max(hours)),
-            ("By month", list(monthly.items()), max(monthly.values(), default=0)),
+            ("By month", month_bars, max(monthly.values(), default=0)),
         ],
         "months": months,
         "max_items": positive_counts[-1] if positive_counts else 0,
