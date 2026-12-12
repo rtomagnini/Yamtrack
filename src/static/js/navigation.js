@@ -265,3 +265,22 @@ if (document.querySelector('.episode-stream, .library-toolbar, [data-video-card]
     if (row) requestAnimationFrame(() => window.scrollBy(0, row.getBoundingClientRect().top - item.offset));
   });
 }
+
+const mobileNav = document.querySelector('.mobile-nav');
+if (mobileNav) {
+  const smallScreen = matchMedia('(max-width: 63.99rem)');
+  let lastY = 0;
+  function updateNavigation() {
+    if (!smallScreen.matches) return;
+    const y = Math.max(0, window.scrollY);
+    const atBottom = y + window.innerHeight >= document.documentElement.scrollHeight - 2;
+    if (y > 70 && !atBottom && Math.abs(y - lastY) < 14) return;
+    mobileNav.classList.toggle('nav-hidden', y > 70 && !atBottom && y > lastY);
+    lastY = y;
+  }
+  window.addEventListener('scroll', updateNavigation, {passive:true});
+  window.addEventListener('pageshow', () => {
+    lastY = window.scrollY;
+    mobileNav.classList.remove('nav-hidden');
+  });
+}

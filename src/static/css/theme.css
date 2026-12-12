@@ -786,3 +786,25 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
   .pattern-bars.hourly-bars { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:1rem 2px }
   .hourly-bars span { min-width:0; font-size:.7rem; font-variant-numeric:tabular-nums }
 }
+
+.mobile-nav, .rail-close { display:none }
+@media (max-width:63.99rem) {
+  .app-rail { height:100dvh; padding-bottom:env(safe-area-inset-bottom); visibility:hidden; transition:transform .25s, translate .25s, visibility 0s .25s }
+  .app-rail.translate-x-0 { visibility:visible; transition-delay:0s }
+  .app-rail nav { overscroll-behavior:contain }
+  body:has(.app-workspace[inert]) { overflow:hidden }
+  .rail-close { display:grid; place-items:center; width:44px; height:44px; margin-left:auto; color:#c1c5d6 }
+  body:has(.mobile-nav) { --nav-space:calc(66px + env(safe-area-inset-bottom)) }
+  .app-workspace > main { padding-bottom:var(--nav-space) }
+  .mobile-nav {
+    display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); position:fixed; z-index:25;
+    inset:auto 0 0; height:var(--nav-space); padding:5px max(4px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+    background:var(--theme-chrome); border-top:1px solid var(--theme-outline); box-shadow:0 -6px 24px #06071138;
+    transition:transform .2s ease;
+  }
+  .mobile-nav > * { display:grid; place-items:center; align-content:center; gap:4px; color:#acb2c8; font-size:clamp(.65rem,2.9vw,.75rem); font-weight:550; line-height:1.2; position:relative }
+  .mobile-nav svg { width:21px; height:21px; color:inherit }
+  .mobile-nav [aria-current], .mobile-nav > :active { color:#d5caff }
+  .mobile-nav [aria-current]::before, .mobile-nav > :active::before { content:""; position:absolute; z-index:-1; top:3px; width:min(54px,90%); height:29px; border-radius:18px; background:var(--theme-selected) }
+  .mobile-nav.nav-hidden:not(:has(:focus-visible)), .app-workspace:has(:is(input,textarea,[contenteditable=true]):focus) .mobile-nav { transform:translateY(110%) }
+}

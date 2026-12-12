@@ -1,0 +1,23 @@
+{% load app_tags %}
+<nav class="mobile-nav" aria-label="Quick navigation">
+  {% with page=request.resolver_match.url_name %}
+    <a href="{% url 'home' %}" {% if page == 'home' %}aria-current="page"{% endif %}>
+      {% icon 'home' is_active=False %}<span>Home</span>
+    </a>
+    <a href="{% url 'youtubes' %}" {% if page == 'youtubes' %}aria-current="page"{% elif is_youtube_channel or media_type == 'youtube' %}aria-current="location"{% endif %}>
+      {% icon 'youtube' is_active=False %}<span>YouTube</span>
+    </a>
+    <a href="{% url 'calendar' %}" {% if page == 'calendar' %}aria-current="page"{% endif %}>
+      {% icon 'calendar' is_active=False %}<span>Calendar</span>
+    </a>
+    <a href="{% url 'statistics' %}" {% if page == 'statistics' %}aria-current="page"{% endif %}>
+      {% icon 'statistics' is_active=False %}<span>Statistics</span>
+    </a>
+    <button type="button" aria-controls="main-navigation" :aria-expanded="isMobileMenuOpen" @click="openNavigation($el)">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+      </svg>
+      <span>More</span>
+    </button>
+  {% endwith %}
+</nav>
