@@ -839,3 +839,11 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
 @keyframes toast-in { from { opacity:0; transform:translateY(12px) } }
 @keyframes toast-out { to { opacity:0; transform:translateY(8px) } }
 @media(prefers-reduced-motion:reduce) { .app-toast.timed::after { display:none } }
+
+#caught-up { order:999; background:var(--theme-chrome); border:1px solid var(--theme-outline); border-radius:16px; padding:0 16px }
+#caught-up summary { cursor:pointer; padding:16px 0; font-weight:650 }
+#caught-up small { color:#82dbbb; margin-left:6px }
+#caught-up a { display:flex; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--theme-outline); font-size:.875rem }
+#caught-up img { width:36px; height:54px; object-fit:cover; border-radius:6px }
+#caught-up strong { flex:1; font-weight:550; overflow-wrap:anywhere }
+#caught-up span { max-width:42%; text-align:right; color:#bfb5ff; font-size:.8rem }

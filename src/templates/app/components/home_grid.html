@@ -1,4 +1,4 @@
-{% load app_tags %}
+{% load app_tags tz %}
 {% url 'home' as home_url %}
 
 {% for media in media_list.items %}
@@ -60,7 +60,7 @@
               Release
             {% endif %}
 
-            • {{ media.next_event.datetime|natural_day }} {{ media.next_event.display_time }}
+            • {{ media.next_event.datetime|localtime|natural_day }} {{ media.next_event.display_time }}
           </span>
         </div>
       {% endif %}

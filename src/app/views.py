@@ -59,14 +59,17 @@ def home(request):
         media_type: _home_count(request.GET.get(f"shown_{media_type}"))
         for media_type in request.user.get_active_media_types()
     } if sort_fragment else None
+    caught_up = []
     list_by_type = BasicMedia.objects.get_in_progress(
         request.user,
         sort_by,
         HOME_ITEMS_LIMIT,
         section_limits=section_limits,
+        caught_up=caught_up,
     )
     context = {
         "list_by_type": list_by_type,
+        "caught_up": caught_up,
         "current_sort": sort_by,
         "sort_choices": HomeSortChoices.choices,
     }
@@ -253,14 +256,18 @@ def _update_home_episodic_progress(request, media_type, instance_id, operation):
         sort = request.POST.get("sort")
         if sort not in HomeSortChoices.values:
             sort = request.user.home_sort
+        caught_up = []
         media_list = BasicMedia.objects.get_in_progress(
             request.user,
             sort,
             _home_count(request.POST.get("shown")),
             media_type,
             for_section=True,
+            caught_up=caught_up,
         )
         response = render(request, "app/components/home_section.html", {
+            "refresh_caught_up": media_type == MediaTypes.SEASON.value,
+            "caught_up": caught_up,
             "media_type": media_type,
             "media_list": media_list.get(media_type),
             "current_sort": sort,

@@ -1,0 +1,17 @@
+{% load app_tags tz %}
+<div id="caught-up" {% if out_of_band %}hx-swap-oob="outerHTML"{% endif %} {% if not caught_up %}hidden{% endif %}>
+  {% if caught_up %}
+    <details x-data x-init="$el.open = preference('showCaughtUp', false)" @toggle="remember('showCaughtUp', $el.open)">
+      <summary>Up to date <small>{{ caught_up|length }}</small></summary>
+      {% for season in caught_up %}
+        {% with item=season.item|metadata_for:request.user event=season.next_event %}
+          <a href="{{ item|media_url }}">
+            <img src="{{ item.image|default:IMG_NONE }}" alt="" loading="lazy" width="36" height="54">
+            <strong>{{ item }}</strong>
+            <span>{% if event %}E{{ event.content_number }} &middot; {{ event.datetime|localtime|natural_day }} {{ event.display_time }}{% else %}No date yet{% endif %}</span>
+          </a>
+        {% endwith %}
+      {% endfor %}
+    </details>
+  {% endif %}
+</div>

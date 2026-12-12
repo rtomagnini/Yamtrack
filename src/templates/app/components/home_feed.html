@@ -4,9 +4,10 @@
   {% for media_type, media_list in preferred_sections|add:remaining_sections %}
     {% include "app/components/home_section.html" with priority_posters=forloop.first %}
   {% endfor %}
+  {% include "app/components/home_caught_up.html" %}
   <div id="home-empty-state"
        tabindex="-1"
-       {% if preferred_sections or remaining_sections %}hidden{% endif %}>
+       {% if preferred_sections or remaining_sections or caught_up %}hidden{% endif %}>
     <div class="flex flex-col items-center justify-center py-32 px-4 theme-surface rounded-lg">
       <div class="theme-field rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
         <svg xmlns="http://www.w3.org/2000/svg"

@@ -1,6 +1,7 @@
 ﻿import logging
 
 from datetime import datetime
+from types import SimpleNamespace
 from hashlib import blake2s
 
 from django.apps import apps
@@ -546,6 +547,7 @@ class MediaManager(models.Manager):
         for_section=False,
         section_limits=None,
         offset=None,
+        caught_up=None,
     ):
         """Get a media list of in progress media by type."""
         list_by_type = {}
@@ -564,9 +566,20 @@ class MediaManager(models.Manager):
 
             # Annotate with max_progress and next_event
             self.annotate_max_progress(media_list, media_type, local_seasons=True)
-            self._annotate_next_event(media_list)
+            if media_type != MediaTypes.SEASON.value:
+                self._annotate_next_event(media_list)
 
             if media_type == MediaTypes.SEASON.value:
+                if caught_up is not None:
+                    caught_up.extend(
+                        season for season in media_list
+                        if not season.pending_episode_numbers and season.max_progress is not None
+                    )
+                    caught_up.sort(key=lambda season: (
+                        season.next_event is None,
+                        season.next_event.datetime if season.next_event else None,
+                        season.item.title.casefold(),
+                    ))
                 media_list = [
                     media
                     for media in media_list
@@ -809,7 +822,7 @@ class MediaManager(models.Manager):
                 if episode.end_date is not None and episode.item_id is not None
             }
             if local_only:
-                available, catalog = local_releases[season.pk]
+                available, catalog, upcoming = local_releases[season.pk]
             elif season.item.source == Sources.TMDB.value:
                 available, catalog = self._get_tmdb_available_episodes(
                     season, current_datetime,
@@ -821,6 +834,12 @@ class MediaManager(models.Manager):
 
             skipped = season.skipped_episode_numbers - watched
             season.pending_episode_numbers = sorted(available - watched - skipped)
+            if local_only:
+                excluded = watched | skipped
+                season.next_event = min(
+                    (event for event in upcoming if event.content_number not in excluded),
+                    key=lambda event: (event.datetime, event.content_number), default=None,
+                )
             # Keep already registered watches in the total if release data changes.
             season.max_progress = (
                 None if local_only and catalog is None else len((available | watched) - skipped)
@@ -849,14 +868,19 @@ class MediaManager(models.Manager):
                 if event.content_number is not None
             }
             if item.source == Sources.TMDB.value and calendar_episodes:
-                available = {
-                    number
-                    for number, event in calendar_episodes.items()
-                    if self._is_home_release_available(
-                        event, season.broadcast_time, local_now,
-                    )
-                }
-                releases[season.pk] = available, set(calendar_episodes)
+                available, upcoming = set(), []
+                for number, event in calendar_episodes.items():
+                    if event.is_max_datetime:
+                        continue
+                    if event.datetime.year == datetime.min.year:
+                        available.add(number)
+                        continue
+                    release = self._home_release(event, season.broadcast_time)
+                    if release.datetime <= local_now:
+                        available.add(number)
+                    else:
+                        upcoming.append(release)
+                releases[season.pk] = available, set(calendar_episodes), upcoming
             else:
                 missing[season.pk] = key, season.broadcast_time
 
@@ -888,29 +912,32 @@ class MediaManager(models.Manager):
                 if air_date is None or air_date <= latest_available_date
             }
             catalog = None if is_tmdb else set(episode_dates)
-            releases[season_pk] = available, catalog
+            upcoming = [
+                self._scheduled_episode(number, day, broadcast_time if is_tmdb else None)
+                for number, day in episode_dates.items() if day and number not in available
+            ]
+            releases[season_pk] = available, catalog, upcoming
         return releases
 
     @staticmethod
-    def _is_home_release_available(event, broadcast_time, local_now):
-        if event.datetime.year == datetime.min.year:
-            # The calendar stores missing dates as the minimum datetime.
-            return True
-        if event.is_max_datetime:
-            return False
-        if broadcast_time is not None and event.air_date is not None:
-            air_date = event.air_date
-        elif event.is_sentinel_time:
-            air_date = event.datetime.date()
-        elif broadcast_time is not None:
-            air_date = timezone.localtime(event.datetime).date()
-        else:
-            return event.datetime <= local_now
-
-        return air_date < local_now.date() or (
-            air_date == local_now.date()
-            and (broadcast_time is None or broadcast_time <= local_now.time())
+    def _scheduled_episode(number, day, broadcast_time):
+        stamp = timezone.make_aware(datetime.combine(day, broadcast_time or datetime.min.time()))
+        return SimpleNamespace(
+            content_number=number, datetime=stamp,
+            display_time=stamp.strftime("at %H:%M") if broadcast_time else "",
         )
+
+    def _home_release(self, event, broadcast_time):
+        """Use the same local instant for availability, sorting and the Home label."""
+        if broadcast_time is not None and event.air_date is not None:
+            day = event.air_date
+        elif event.is_sentinel_time:
+            day = event.datetime.date()
+        elif broadcast_time is not None:
+            day = timezone.localtime(event.datetime).date()
+        else:
+            return event
+        return self._scheduled_episode(event.content_number, day, broadcast_time)
 
     def _get_local_available_episodes(self, season, current_datetime):
         """Get available episodes from local database (for MANUAL sources)."""

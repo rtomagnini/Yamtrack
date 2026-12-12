@@ -233,6 +233,12 @@ class HomeViewTests(TestCase):
                 response = self.client.get(reverse("home"))
                 items = response.context["list_by_type"][MediaTypes.SEASON.value]["items"]
                 tracked = next((item for item in items if item.pk == season.pk), None)
+                if expected_pending is None:
+                    upcoming = next(item for item in response.context["caught_up"] if item.pk == season.pk)
+                    self.assertEqual(upcoming.next_event.content_number, 2)
+                    self.assertEqual(upcoming.next_event.display_time, "at 23:59")
+                else:
+                    self.assertEqual(tracked.next_event.content_number, 3)
                 self.assertEqual(
                     tracked.pending_episode_numbers if tracked else None,
                     expected_pending,
@@ -375,6 +381,8 @@ class HomeViewTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "home-section-season")
+        self.assertContains(response, "Up to date")
+        self.assertContains(response, "E5 &middot; Tomorrow")
         self.season.refresh_from_db()
         self.assertEqual(self.season.status, Status.IN_PROGRESS.value)
         self.assertFalse(

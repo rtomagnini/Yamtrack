@@ -22,3 +22,4 @@
     </div>
   </section>
 {% endif %}
+{% if refresh_caught_up %}{% include "app/components/home_caught_up.html" with out_of_band=True %}{% endif %}
