@@ -763,3 +763,9 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
   .episode-heading:not(.youtube-episode-header) :is(button,a).rounded-full { min-width:40px; min-height:40px; display:inline-grid; place-items:center }
 }
 #youtube-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,285px),1fr)) }
+
+@media(max-width:389px) {
+  #youtube-filter-form + .filter-toolbar .filter-actions { width:100%; justify-content:space-between; gap:4px }
+  #youtube-filter-form + .filter-toolbar .filter-control { padding-inline:.55rem; gap:.3rem; font-size:.8rem }
+  #youtube-filter-form + .filter-toolbar .filter-control svg:first-child { display:none }
+}
