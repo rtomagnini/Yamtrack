@@ -69,3 +69,19 @@ def test_video_watch_and_undo_are_per_account_even_at_episode_999(client, viewer
         sync.assert_called_with(video, viewer, deleted=True)
     assert list(client.get(url).context["videos"]) == [video]
     assert Episode.objects.get(item=video) == existing
+
+
+def test_undo_skip_does_not_restore_a_later_skip(client, viewer):
+    season = _create_home_season(viewer, "57", [1, 2, 3], watched=(1,))
+    url = reverse("episode_skip", args=[season.pk])
+    skip = {"episode_number": 2, "skip_action": "skip"}
+    first = client.post(url, skip).json()["skip_id"]
+    assert client.post(url, skip).json()["skip_id"] is None
+    restore = {"episode_number": 2, "skip_action": "restore", "skip_id": first}
+    assert client.post(url, restore).status_code == 200
+    assert not season.skipped_episodes.exists()
+    second = client.post(url, skip).json()["skip_id"]
+    assert second != first
+    assert client.post(url, restore).status_code == 409
+    assert season.skipped_episodes.filter(pk=second).exists()
+    assert season.episodes.count() == 1

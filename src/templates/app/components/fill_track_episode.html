@@ -123,7 +123,9 @@
                   const token = response.headers.get('X-Undo-Watch');
                   window.offerWatchUndo(null);
                   await window.refreshSeasonWatch(number, refocus);
-                  window.offerWatchUndo(token, () => window.refreshSeasonWatch(number, true));
+                  const reloadEpisodes = () => window.refreshSeasonWatch(number, true);
+                  if (skipAction) window.reportEpisodeSkip(form.dataset.skipUrl, number, skipAction, data.skip_id, reloadEpisodes);
+                  else window.offerWatchUndo(token, reloadEpisodes);
                   return;
                 }
                 if (!data.requires_confirmation) throw new Error();

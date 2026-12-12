@@ -1095,7 +1095,15 @@ def episode_skip(request, season_id):
         return HttpResponseBadRequest("Invalid episode number.")
 
     if request.POST.get("skip_action") == "restore":
-        season.skipped_episodes.filter(episode_number=number).delete()
+        skips = season.skipped_episodes.filter(episode_number=number)
+        if "skip_id" in request.POST:
+            # Undo must never restore a later skip of the same episode.
+            skip = skips.first()
+            if not skip or str(skip.pk) != request.POST["skip_id"]:
+                return JsonResponse({"saved": False}, status=409)
+            skip.delete()
+        else:
+            skips.delete()
     elif request.POST.get("skip_action") == "skip":
         if season.episodes.filter(item__episode_number=number, end_date__isnull=False).exists():
             return HttpResponseBadRequest("This episode has already been watched.")
@@ -1110,7 +1118,8 @@ def episode_skip(request, season_id):
             episodes = metadata[f"season/{item.season_number}"]["episodes"]
             if not any(episode["episode_number"] == number for episode in episodes):
                 raise Http404
-        SkippedEpisode.objects.get_or_create(season=season, episode_number=number)
+        skip, created = SkippedEpisode.objects.get_or_create(season=season, episode_number=number)
+        return JsonResponse({"saved": True, "skip_id": str(skip.pk) if created else None})
     else:
         return HttpResponseBadRequest("Unknown episode action.")
     return JsonResponse({"saved": True})

@@ -48,27 +48,40 @@
     activate(toast, action ? 10000 : level === 'error' ? 0 : 4000);
   }
 
-  window.offerWatchUndo = (token, refresh) => {
-    stack.querySelector('.undo-watch')?.remove();
-    if (!token) return;
-    notify('Marked watched', 'success', async () => {
+  function offerUndo(message, confirmation, url, fields, refresh) {
+    notify(message, 'success', async () => {
       try {
         const csrfmiddlewaretoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-        const response = await fetch(document.body.dataset.undo, {
-          method: 'POST', body: new URLSearchParams({token, csrfmiddlewaretoken})
+        const response = await fetch(url, {
+          method: 'POST', body: new URLSearchParams({...fields, csrfmiddlewaretoken})
         });
-        if (response.status !== 204) throw new Error();
+        if (!response.ok || response.redirected) throw new Error();
       } catch {
-        notify('Could not undo. Check your history.', 'error');
+        notify('Could not undo. Refresh and check your progress.', 'error');
         return;
       }
-      notify('Watch removed', 'info');
+      notify(confirmation, 'info');
       try {
         if (!refresh || await refresh() === false) location.reload();
       } catch {
         location.reload();
       }
     });
+  }
+
+  window.offerWatchUndo = (token, refresh) => {
+    stack.querySelector('.undo-watch')?.remove();
+    if (token) offerUndo('Marked watched', 'Watch removed', document.body.dataset.undo, {token}, refresh);
+  };
+
+  window.reportEpisodeSkip = (url, number, action, skipId, refresh) => {
+    if (!skipId) {
+      notify(action === 'restore' ? 'Episode restored' : 'Episode already skipped', 'info');
+      return;
+    }
+    offerUndo('Episode ' + number + ' skipped', 'Episode restored', url, {
+      episode_number: number, skip_action: 'restore', skip_id: skipId
+    }, refresh);
   };
 
   document.addEventListener('htmx:afterRequest', event => {
