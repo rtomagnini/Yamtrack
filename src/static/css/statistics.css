@@ -61,3 +61,76 @@
 .statistics-ranking .statistics-bar-fill {
   min-width: 2px;
 }
+
+.stats-heading,.stats-subheading,.stats-period {
+  display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap;
+}
+.stats-heading { margin-bottom:1.5rem }
+.stats-range > div { right:0; max-width:calc(100vw - 2rem); max-height:72dvh; overflow:auto }
+.stats-range > button { border-color:var(--theme-outline); border-radius:.85rem }
+.statistics-dashboard { display:grid; gap:1.25rem; grid-template-columns:minmax(0,1fr) }
+.statistics-dashboard > *, .stats-insights > * { min-width:0 }
+.stats-overview {
+  border-radius:1.25rem;
+  background:radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--theme-primary) 24%, transparent),transparent 65%),var(--theme-surface);
+  border:1px solid color-mix(in srgb,var(--theme-primary) 32%,var(--theme-outline));
+  padding:clamp(1rem,2.1vw,1.8rem);
+}
+.stats-metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem }
+.stats-metrics > div { min-width:0 }
+.stats-metrics h2,.stats-metrics small,.stats-period,.stats-caption,.time-leaders small,#day-summary {
+  font-size:.82rem; color:var(--color-gray-400);
+}
+.stats-metrics h2 { font-weight:550; color:var(--color-gray-300) }
+.stats-metrics strong { display:block; font-size:clamp(1.45rem,2.35vw,2.3rem); line-height:1.25; letter-spacing:-.04em; margin:.35rem 0 }
+.stats-metrics small { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem }
+.stats-metrics b { padding:.1rem .42rem; background:var(--theme-selected); color:var(--theme-on-selected); border-radius:.45rem; font-weight:600 }
+.stats-period { margin-top:1.2rem; padding-top:.85rem; border-top:1px solid var(--theme-outline) }
+.stats-period a { color:var(--theme-focus); font-weight:600; margin-left:auto }
+.stats-insights { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr); gap:1.25rem }
+.stats-insights section { border-radius:1rem; padding:clamp(1rem,1.8vw,1.5rem) }
+.stats-insights h2 { font-weight:650; font-size:1.15rem }
+.stats-trend { display:flex; flex-direction:column; gap:.65rem }
+.trend-plot { flex:1; min-height:220px; position:relative }
+.trend-plot canvas { position:absolute; inset:0 }
+.time-leaders ol { margin-top:.75rem }
+.time-leaders a { padding:.38rem .25rem; display:grid; grid-template-columns:1rem 2rem minmax(0,1fr) auto; gap:.7rem; align-items:center; border-radius:.6rem; font-size:.87rem }
+.time-leaders a:hover { background:var(--theme-field) }
+.time-leaders a > span { font-size:.78rem; color:var(--color-gray-400); text-align:center }
+.time-leaders img { width:2rem; height:3rem; object-fit:cover; border-radius:.38rem; background:var(--theme-field) }
+.time-leaders img.leader-channel { height:2rem; border-radius:50% }
+.time-leaders strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600 }
+.time-leaders small { font-size:.74rem }
+.time-leaders i { display:block; border-radius:1rem; height:3px; margin-top:.25rem; background:var(--theme-focus) }
+.time-leaders b { font-size:.8rem; font-weight:600; font-variant-numeric:tabular-nums }
+#day-summary { width:14rem; max-width:100% }
+.calendar-scroll { overflow-x:auto; padding:.8rem 0; scrollbar-color:var(--theme-outline) transparent }
+.activity-calendar { width:max-content; margin:auto; padding:.35rem }
+.activity-calendar a:is(:hover,:focus-visible) { outline:2px solid var(--theme-focus); outline-offset:1px }
+#media-timeline { scroll-margin-top:5rem }
+#media-timeline .grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr)); gap:1rem }
+@media (max-width:60rem) {
+  .stats-insights { grid-template-columns:minmax(0,1fr) }
+  .stats-metrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media (max-width:40rem) {
+  .stats-range { position:static }
+  .stats-heading { position:relative }
+  .stats-range > div { top:100%; width:100% }
+  .stats-range > button { font-size:.85rem; padding:.6rem }
+  .stats-metrics strong { font-size:1.35rem }
+  .stats-metrics small,.stats-period { font-size:.75rem }
+  .statistics-dashboard,.stats-insights { gap:1rem }
+  .statistics-dashboard .p-6 { padding:1rem }
+  .stats-subheading { gap:.45rem }
+  .stats-subheading .filter-segments button { padding:.4rem .5rem; font-size:.78rem }
+  .time-leaders a { gap:.5rem }
+}
+.statistics-bar-value { white-space:nowrap }
+.stats-range input[type=date] { min-width:0; max-width:100% }
+.stats-range > button { max-width:100% }
+.stats-range { min-width:0 }
+@media (max-width:35rem) {
+  .stats-range .p-4 > .space-y-4 > .grid { grid-template-columns:1fr }
+  .stats-metrics h2 { font-size:.8rem }
+}

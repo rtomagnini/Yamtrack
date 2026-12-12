@@ -77,6 +77,24 @@ class IntegrationTest(StaticLiveServerTestCase):
             expect(root).to_have_attribute("data-motion", "auto")
             expect(root).not_to_have_attribute("data-tinted", "")
 
+    def test_statistics_metric_switch_and_calendar_navigation(self):
+        page = self.page
+        page.goto(self.live_server_url + reverse("statistics"))
+        page.locator("[data-metric=activities]").click()
+        expect(page.locator("#watchTimeChart")).to_have_attribute("aria-label", "Activities over the period")
+        page.locator("[data-metric=time]").click()
+        expect(page.locator("[data-metric=time]")).to_have_attribute("aria-pressed", "true")
+        last = page.locator(".activity-calendar a").last
+        last.focus()
+        page.keyboard.press("ArrowLeft")
+        day = page.locator(".activity-calendar a:focus").get_attribute("data-day")
+        page.keyboard.press("Enter")
+        expect(page).to_have_url(self.live_server_url + reverse("statistics") +
+                                 f"?start-date={day}&end-date={day}#media-timeline")
+        page.locator(".stats-range > button").click()
+        page.get_by_text("All Time", exact=True).click()
+        expect(page).to_have_url(self.live_server_url + reverse("statistics") + "?start-date=all&end-date=all")
+
     def test_global_search_shortcut_and_recents(self):
         _create_home_season(self.user, "55", [1, 2], watched=(1,))
         page = self.page
@@ -391,8 +409,8 @@ class IntegrationTest(StaticLiveServerTestCase):
             [(8, 18), (9, 0)],
         )
         self.page.goto(f"{self.live_server_url}{reverse('statistics')}")
-        count = self.page.get_by_role("heading", name="Items Watched/Read/Played")
-        expect(count.locator("+ p")).to_have_text("2")
+        count = self.page.get_by_role("heading", name="Activities", exact=True)
+        expect(count.locator("+ strong")).to_have_text("2")
         chapter = self.page.get_by_role("heading", name="Reading Manga Chapter 8")
         expect(chapter).to_be_visible()
         expect(self.page.get_by_text("Chapter 9", exact=True)).to_be_visible()

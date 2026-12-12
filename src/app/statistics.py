@@ -151,187 +151,103 @@ def get_top_youtube_channels(user, start_date, end_date, limit=6):
                 'item': tv_obj.item,
             })
     return result
+def _duration(queryset, user):
+    return runtime_expression(user) if queryset.model in (Episode, Movie) else models.F("minutes")
+
+
+def get_time_leaders(user, start_date, end_date, limit=5):
+    """Combine seasons under their show and sessions under their title."""
+    from app.models import Item
+
+    titles = {
+        Episode: "related_season__related_tv__item_id",
+        Movie: "item_id",
+        ComicSession: "comic__item_id",
+        BookSession: "book__item_id",
+        GameSession: "game__item_id",
+        MangaSession: "manga__item_id",
+    }
+    groups = []
+    for rows, field in get_consumption_querysets(user):
+        if start_date and end_date:
+            rows = rows.filter(**{f"{field}__range": (start_date, end_date)})
+        groups.append(
+            rows.order_by().values(title_id=models.F(titles[rows.model]))
+            .annotate(duration=models.Sum(_duration(rows, user))).filter(duration__gt=0)
+        )
+    ranking = list(groups[0].union(*groups[1:], all=True).order_by("-duration", "title_id")[:limit])
+    items = Item.objects.in_bulk(row["title_id"] for row in ranking)
+    return [
+        {"item": display_metadata(items[row["title_id"]], user), "minutes": row["duration"]}
+        for row in ranking if row["title_id"] in items
+    ]
+
+
 def get_watch_time_timeseries(user, start_date, end_date):
-    """
-    Devuelve el tiempo de visionado (runtime de episodios vistos) agrupado por día, semana o mes.
-    - Hasta 30 días: por día
-    - Entre 31 y 180 días: por semana
-    - Más de 180 días: por mes
-    """
-    from app.models import Episode, Movie, ComicSession, GameSession, BookSession
-    from django.db.models import Sum, F
-    from django.utils import timezone
-    import datetime
+    """Aggregate once per local day, including activity without a known duration."""
+    start = timezone.localdate(start_date) if start_date else None
+    end = timezone.localdate(end_date) if end_date else None
+    span = (end - start).days + 1 if start and end else None
+    group = "month" if not span or span > 180 else "week" if span > 30 else "day"
+    chart_start = min(start, end - datetime.timedelta(days=29)) if group == "day" else start
+    previous = previous_start = None
+    query_start = chart_start
+    if span and span > 0 and start.toordinal() > span:
+        previous = 0
+        previous_start = start - datetime.timedelta(days=span)
+        query_start = min(chart_start, previous_start)
 
-    # Extend short selections to a 30-day daily chart.
-    chart_start_date = start_date
-    selected_days = None
-    if start_date and end_date:
-        selected_days = (end_date.date() - start_date.date()).days + 1
-        if selected_days <= 30:
-            chart_start_date = min(
-                start_date,
-                end_date - datetime.timedelta(days=29),
-            )
+    def bucket(day):
+        if group == "month":
+            return day.replace(day=1)
+        if group == "week":
+            return day - datetime.timedelta(days=day.weekday())
+        return day
 
-    # Determinar agrupamiento
-    if not start_date or not end_date:
-        # Si no hay fechas, usar por mes
-        group = 'month'
-    else:
-        days = (end_date - start_date).days
-        if selected_days is not None and selected_days <= 30:
-            group = 'day'
-        elif days <= 30:
-            group = 'day'
-        elif days <= 180:
-            group = 'week'
-        else:
-            group = 'month'
+    minutes = defaultdict(int)
+    activities = defaultdict(int)
+    for rows, field in get_consumption_querysets(user):
+        if query_start:
+            since = timezone.make_aware(datetime.datetime.combine(query_start, datetime.time.min))
+            rows = rows.filter(**{f"{field}__gte": since})
+        if end_date:
+            rows = rows.filter(**{f"{field}__lte": end_date})
+        daily = rows.order_by().values(day=TruncDate(field)).annotate(
+            duration=models.Sum(_duration(rows, user)), count=models.Count("pk"),
+        )
+        for row in daily:
+            day = row["day"]
+            duration = row["duration"] or 0
+            if previous_start and previous_start <= day < start:
+                previous += duration
+            if not chart_start or day >= chart_start:
+                key = bucket(day)
+                minutes[key] += duration
+                activities[key] += row["count"]
 
-    # Query de episodios vistos por el usuario en el rango
-    episode_filters = {
-        'end_date__isnull': False,
-        'item__isnull': False,
-        'item__media_type': 'episode',
-        'related_season__user': user,
-    }
-    if chart_start_date:
-        episode_filters['end_date__gte'] = chart_start_date
-    if end_date:
-        episode_filters['end_date__lte'] = end_date
-    episodes = Episode.objects.filter(**episode_filters).annotate(metadata_runtime=runtime_expression(user)).filter(metadata_runtime__isnull=False)
-
-    # Query de películas vistas por el usuario en el rango
-    movie_filters = {
-        'end_date__isnull': False,
-        'user': user,
-    }
-    if chart_start_date:
-        movie_filters['end_date__gte'] = chart_start_date
-    if end_date:
-        movie_filters['end_date__lte'] = end_date
-    movies = Movie.objects.filter(**movie_filters).annotate(metadata_runtime=runtime_expression(user)).filter(metadata_runtime__isnull=False).select_related('item')
-
-    # Query de ComicSession por usuario en el rango
-    comic_session_filters = {'comic__user': user}
-    if chart_start_date:
-        comic_session_filters['session_date__gte'] = chart_start_date
-    if end_date:
-        comic_session_filters['session_date__lte'] = end_date
-    comic_sessions = ComicSession.objects.filter(**comic_session_filters)
-
-    # Query de GameSession por usuario en el rango
-    game_session_filters = {'game__user': user}
-    if chart_start_date:
-        game_session_filters['session_date__gte'] = chart_start_date
-    if end_date:
-        game_session_filters['session_date__lte'] = end_date
-    game_sessions = GameSession.objects.filter(**game_session_filters)
-
-    # Query de BookSession por usuario en el rango
-    book_session_filters = {'book__user': user}
-    if chart_start_date:
-        book_session_filters['session_date__gte'] = chart_start_date
-    if end_date:
-        book_session_filters['session_date__lte'] = end_date
-    book_sessions = BookSession.objects.filter(**book_session_filters)
-
-    # Agrupar y sumar runtime
-    data = {}
-    from django.utils import timezone
-
-    for ep in episodes.select_related('item'):
-        dt = timezone.localtime(ep.end_date)
-        if group == 'day':
-            key = dt.date()
-        elif group == 'week':
-            key = dt.date() - datetime.timedelta(days=dt.weekday())  # lunes de la semana
-        else:
-            key = dt.date().replace(day=1)  # primer día del mes
-        data.setdefault(key, 0)
-        data[key] += ep.metadata_runtime or 0
-
-    # Agrupar y sumar runtime de películas
-    for movie in movies:
-        dt = timezone.localtime(movie.end_date)
-        if group == 'day':
-            key = dt.date()
-        elif group == 'week':
-            key = dt.date() - datetime.timedelta(days=dt.weekday())  # lunes de la semana
-        else:
-            key = dt.date().replace(day=1)  # primer día del mes
-        data.setdefault(key, 0)
-        data[key] += movie.metadata_runtime or 0
-
-    for session in itertools.chain(comic_sessions, manga_sessions(user, chart_start_date, end_date)):
-        dt = timezone.localtime(session.session_date)
-        if group == 'day':
-            key = dt.date()
-        elif group == 'week':
-            key = dt.date() - datetime.timedelta(days=dt.weekday())  # lunes de la semana
-        else:
-            key = dt.date().replace(day=1)  # primer día del mes
-        data.setdefault(key, 0)
-        data[key] += session.minutes or 0
-
-    # Agrupar y sumar minutes de GameSession
-    for session in game_sessions:
-        dt = timezone.localtime(session.session_date)
-        if group == 'day':
-            key = dt.date()
-        elif group == 'week':
-            key = dt.date() - datetime.timedelta(days=dt.weekday())  # lunes de la semana
-        else:
-            key = dt.date().replace(day=1)  # primer día del mes
-        data.setdefault(key, 0)
-        data[key] += session.minutes or 0
-
-    # Agrupar y sumar minutes de BookSession
-    for session in book_sessions:
-        dt = timezone.localtime(session.session_date)
-        if group == 'day':
-            key = dt.date()
-        elif group == 'week':
-            key = dt.date() - datetime.timedelta(days=dt.weekday())  # lunes de la semana
-        else:
-            key = dt.date().replace(day=1)  # primer día del mes
-        data.setdefault(key, 0)
-        data[key] += session.minutes or 0
-
-    # Ordenar por fecha
-    sorted_keys = sorted(data.keys())
-    labels = []
-    values = []
-    if selected_days is not None and selected_days <= 30:
-        total_chart_days = (end_date.date() - chart_start_date.date()).days + 1
-        for offset in range(total_chart_days):
-            day = chart_start_date.date() + datetime.timedelta(days=offset)
-            labels.append(day.strftime('%Y-%m-%d'))
-            values.append(data.get(day, 0))
-    else:
-        for k in sorted_keys:
-            if group == 'day':
-                labels.append(k.strftime('%Y-%m-%d'))
-            elif group == 'week':
-                labels.append(f"Semana {k.strftime('%Y-%m-%d')}")
-            else:
-                labels.append(k.strftime('%Y-%m'))
-            values.append(data[k])
-
-    # Formato para Chart.js
+    # Keep inactive intervals on the axis so gaps remain visible.
+    first = bucket(chart_start) if chart_start else min(minutes, default=None)
+    last = bucket(end) if end else max(minutes, default=None)
+    step = relativedelta(**{group + "s": 1})
+    keys = []
+    while first and last and first <= last:
+        keys.append(first)
+        if first == last:
+            break
+        first += step
     return {
-        'labels': labels,
-        'datasets': [{
-            'label': 'Watch Time (min)',
-            'data': values,
-            'fill': False,
-            'borderColor': '#6366f1',
-            'backgroundColor': '#6366f1',
-            'tension': 0.3,
-        }],
-        'group': group,
+        "labels": [
+            max(key, chart_start or key).strftime("%Y-%m" if group == "month" else "%Y-%m-%d")
+            for key in keys
+        ],
+        "datasets": [{"label": "Time", "data": [minutes[key] for key in keys]}],
+        "activities": [activities[key] for key in keys],
+        "group": group,
+        "extended": bool(span and span < 30),
+        "previous_minutes": previous,
     }
+
+
 import calendar
 import datetime
 import heapq
@@ -517,13 +433,11 @@ def get_user_media(user, start_date, end_date):
         )
     else:
         querysets = tuple(queryset for queryset, _ in consumption)
-    watched_episodes, watched_movies_qs, *session_querysets = querysets
-    items_watched = sum(queryset.count() for queryset in querysets)
-
-    episode_minutes = watched_episodes.select_related("item").aggregate(total=models.Sum(runtime_expression(user)))["total"] or 0
-    movie_minutes = watched_movies_qs.select_related("item").aggregate(total=models.Sum(runtime_expression(user)))["total"] or 0
-    session_minutes = sum(qs.aggregate(total=models.Sum("minutes"))["total"] or 0 for qs in session_querysets)
-    total_watch_minutes = episode_minutes + movie_minutes + session_minutes
+    items_watched = total_watch_minutes = 0
+    for rows in querysets:
+        totals = rows.aggregate(count=models.Count("pk"), duration=models.Sum(_duration(rows, user)))
+        items_watched += totals["count"]
+        total_watch_minutes += totals["duration"] or 0
 
     return user_media, media_count, items_watched, total_watch_minutes
 
@@ -567,112 +481,46 @@ def get_media_type_distribution(media_count):
 
 
 def get_status_distribution(user_media, user=None, start_date=None, end_date=None):
-    """Get status distribution for each media type within date range."""
-    from app.models import ComicSession, GameSession, BookSession
-    # Nuevo: mostrar total de vistos por tipo
-    media_types = [
-        MediaTypes.TV.value,
-        MediaTypes.YOUTUBE.value,
-        MediaTypes.MOVIE.value,
-        MediaTypes.ANIME.value,
-        MediaTypes.COMIC.value,
-        MediaTypes.MANGA.value,
-        MediaTypes.BOOK.value,
-        MediaTypes.GAME.value,
-    ]
-    data = []
+    """Show the current tracking status of titles active during the period."""
     labels = []
-    colors = []
-    default_color = "#1976d2"  # Azul sólido (Material Design)
-    for media_type in media_types:
-        queryset = user_media.get(media_type)
-        if queryset is None:
-            count = 0
-        elif media_type in [MediaTypes.TV.value, MediaTypes.YOUTUBE.value]:
-            count = queryset.count()
-        elif media_type == MediaTypes.MANGA.value:
-            count = manga_sessions(user, start_date, end_date).count() if user else queryset.aggregate(
-                total=models.Count("sessions"),
-            )["total"]
-        elif media_type == MediaTypes.COMIC.value:
-            # For comics, count sessions in date range
-            if user:
-                session_filters = {'comic__user': user}
-                if start_date is not None and end_date is not None:
-                    session_filters['session_date__range'] = (start_date, end_date)
-                count = ComicSession.objects.filter(**session_filters).count()
-            else:
-                count = queryset.aggregate(total=models.Sum("progress"))["total"] or 0
-        elif media_type == MediaTypes.GAME.value:
-            # For games, count sessions in date range
-            if user:
-                session_filters = {'game__user': user}
-                if start_date is not None and end_date is not None:
-                    session_filters['session_date__range'] = (start_date, end_date)
-                count = GameSession.objects.filter(**session_filters).count()
-            else:
-                count = queryset.count()
-        elif media_type == MediaTypes.BOOK.value:
-            # For books, count sessions in date range
-            if user:
-                session_filters = {'book__user': user}
-                if start_date is not None and end_date is not None:
-                    session_filters['session_date__range'] = (start_date, end_date)
-                count = BookSession.objects.filter(**session_filters).count()
-            else:
-                count = queryset.count()
-        else:
-            model = getattr(queryset, 'model', None)
-            if model and 'status' in [f.name for f in model._meta.get_fields()]:
-                count = queryset.filter(status=Status.COMPLETED.value).count()
-            else:
-                count = queryset.count()
-        labels.append(app_tags.media_type_readable(media_type))
-        data.append(count)
-        colors.append(default_color)
+    datasets = {
+        status: {"label": status, "backgroundColor": get_status_color(status), "data": [], "total": 0}
+        for status in Status.values
+    }
+    sessions = {"comic": ComicSession, "game": GameSession, "book": BookSession, "manga": MangaSession}
+    for kind, rows in user_media.items():
+        if rows.model is Episode:
+            rows = TV.objects.filter(pk__in=rows.values("related_season__related_tv_id"))
+        elif user and kind in sessions:
+            activity = sessions[kind].objects.filter(**{f"{kind}__user": user})
+            if start_date and end_date:
+                activity = activity.filter(session_date__range=(start_date, end_date))
+            rows = rows.model.objects.filter(pk__in=activity.values(f"{kind}_id"))
+        counts = dict(rows.order_by().values_list("status").annotate(n=models.Count("item_id", distinct=True)))
+        if not counts:
+            continue
+        labels.append(app_tags.media_type_readable(kind))
+        for status, dataset in datasets.items():
+            count = counts.get(status, 0)
+            dataset["data"].append(count)
+            dataset["total"] += count
     return {
         "labels": labels,
-        "datasets": [
-            {
-                "label": "Vistos",
-                "data": data,
-                "backgroundColor": colors,
-            }
-        ],
-        "total_completed": sum(data),
+        "datasets": list(datasets.values()),
+        "total_completed": datasets[Status.COMPLETED]["total"],
     }
 
 
 def get_status_pie_chart_data(status_distribution):
-    """Get status distribution as a pie chart."""
-    # Format for Chart.js pie chart
-    chart_data = {
-        "labels": [],
-        "datasets": [
-            {
-                "data": [],
-                "backgroundColor": [],
-            },
-        ],
+    """Combine the counts from all categories for each status."""
+    totals = [series for series in status_distribution["datasets"] if series["total"]]
+    return {
+        "labels": [series["label"] for series in totals],
+        "datasets": [{
+            "data": [series["total"] for series in totals],
+            "backgroundColor": [series.get("backgroundColor") or series.get("background_color") for series in totals],
+        }],
     }
-
-    # Adapted: Use the correct structure from get_status_distribution
-    for idx, dataset in enumerate(status_distribution["datasets"]):
-        status_label = dataset.get("label", "")
-        status_count = None
-        status_color = None
-        # dataset["data"] is a list, usually with one value per label
-        if isinstance(dataset.get("data"), list) and len(dataset["data"]) > 0:
-            status_count = dataset["data"][0]
-        if isinstance(dataset.get("backgroundColor"), list) and len(dataset["backgroundColor"]) > 0:
-            status_color = dataset["backgroundColor"][0]
-        # Only include statuses with counts > 0
-        if status_count and status_count > 0:
-            chart_data["labels"].append(status_label)
-            chart_data["datasets"][0]["data"].append(status_count)
-            chart_data["datasets"][0]["backgroundColor"].append(status_color)
-
-    return chart_data
 
 
 def get_score_distribution(user_media):
@@ -1044,7 +892,8 @@ def get_activity_data(user, start_date, end_date):
     ]
 
     active_day_start = (
-        min(start_date, end_date - datetime.timedelta(days=27)) if start_date else None
+        min(start_date, end_date.replace(hour=0, minute=0, second=0, microsecond=0) - datetime.timedelta(days=27))
+        if start_date else None
     )
     most_active_day, day_percentage = calculate_day_of_week_stats(user, active_day_start, end_date)
     current_streak, longest_streak = calculate_streaks(
@@ -1082,99 +931,24 @@ def get_activity_data(user, start_date, end_date):
 
 
 def calculate_day_of_week_stats(user, start_date, end_date):
-    """Calculate the most active day of the week based on total watch time.
+    """Use local session dates and corrected runtimes for the busiest weekday."""
+    from django.db.models.functions import ExtractIsoWeekDay
 
-    Returns the day name and its percentage of total watch time.
-    """
-    from app.models import Episode, Comic, Movie, Game
-    
-    # Initialize counters for total minutes per day of the week
-    day_minutes = defaultdict(int)
-    total_minutes = 0
-
-    # Get episodes watched in date range
-    episode_filters = {
-        'end_date__isnull': False,
-        'related_season__user': user,
-    }
-    if start_date:
-        episode_filters['end_date__gte'] = start_date
-    if end_date:
-        episode_filters['end_date__lte'] = end_date
-    
-    episodes = Episode.objects.filter(**episode_filters).annotate(metadata_runtime=runtime_expression(user)).filter(metadata_runtime__isnull=False).select_related('item')
-    for ep in episodes:
-        day_name = ep.end_date.strftime("%A")
-        runtime = ep.metadata_runtime or 0
-        day_minutes[day_name] += runtime
-        total_minutes += runtime
-
-    # Get movies watched in date range
-    movie_filters = {
-        'end_date__isnull': False,
-        'user': user,
-    }
-    if start_date:
-        movie_filters['end_date__gte'] = start_date
-    if end_date:
-        movie_filters['end_date__lte'] = end_date
-    
-    movies = Movie.objects.filter(**movie_filters).annotate(metadata_runtime=runtime_expression(user)).filter(metadata_runtime__isnull=False).select_related('item')
-    for movie in movies:
-        day_name = movie.end_date.strftime("%A")
-        runtime = movie.metadata_runtime or 0
-        day_minutes[day_name] += runtime
-        total_minutes += runtime
-
-    # Get comics read in date range
-    comic_filters = {
-        'progress__gt': 0,
-        'reading_time__gt': 0,
-        'user': user,
-    }
-    if start_date:
-        comic_filters['progressed_at__gte'] = start_date
-    if end_date:
-        comic_filters['progressed_at__lte'] = end_date
-    
-    comics = Comic.objects.filter(**comic_filters)
-    for comic in comics:
-        day_name = comic.progressed_at.strftime("%A")
-        reading_time = comic.reading_time or 0
-        day_minutes[day_name] += reading_time
-        total_minutes += reading_time
-
-    # Get games played in date range
-    game_filters = {
-        'progress__gt': 0,
-        'play_time__gt': 0,
-        'user': user,
-    }
-    if start_date:
-        game_filters['progressed_at__gte'] = start_date
-    if end_date:
-        game_filters['progressed_at__lte'] = end_date
-    
-    games = Game.objects.filter(**game_filters)
-    for game in games:
-        day_name = game.progressed_at.strftime("%A")
-        play_time = game.play_time or 0
-        day_minutes[day_name] += play_time
-        total_minutes += play_time
-
-    for session in manga_sessions(user, start_date, end_date):
-        day_name = timezone.localtime(session.session_date).strftime("%A")
-        day_minutes[day_name] += session.minutes
-        total_minutes += session.minutes
-
-    if not total_minutes:
+    totals = [0] * 7
+    for rows, field in get_consumption_querysets(user):
+        if start_date:
+            rows = rows.filter(**{f"{field}__gte": start_date})
+        if end_date:
+            rows = rows.filter(**{f"{field}__lte": end_date})
+        groups = rows.order_by().values(weekday=ExtractIsoWeekDay(field)).annotate(
+            duration=models.Sum(_duration(rows, user)),
+        )
+        for row in groups:
+            totals[row["weekday"] - 1] += row["duration"] or 0
+    peak = max(totals)
+    if not peak:
         return None, 0
-
-    # Find the day with most watch time
-    most_active_day = max(day_minutes.items(), key=lambda x: x[1])
-    percentage = (most_active_day[1] / total_minutes) * 100
-
-    return most_active_day[0], round(percentage)
+    return calendar.day_name[totals.index(peak)], round(100 * peak / sum(totals))
 
 
 def calculate_streaks(date_counts, end_date):

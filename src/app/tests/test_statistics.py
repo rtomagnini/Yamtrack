@@ -815,43 +815,40 @@ class StatisticsTests(TestCase):
         self.assertEqual([n for _, n in activity["patterns"][-1][1]], [4, 0, 7])
 
     def test_calculate_day_of_week_stats(self):
-        """Test the calculate_day_of_week_stats function."""
-        # Create sample date counts
-        date_counts = {
-            datetime.date(2025, 1, 1): 2,  # Wednesday
-            datetime.date(2025, 1, 2): 1,  # Thursday
-            datetime.date(2025, 1, 3): 3,  # Friday
-            datetime.date(2025, 1, 4): 0,  # Saturday
-            datetime.date(2025, 1, 5): 5,  # Sunday
-            datetime.date(2025, 1, 6): 2,  # Monday
-            datetime.date(2025, 1, 7): 1,  # Tuesday
-            datetime.date(2025, 1, 8): 4,  # Wednesday
-            datetime.date(2025, 1, 9): 0,  # Thursday
-            datetime.date(2025, 1, 10): 0,  # Friday
-            datetime.date(2025, 1, 12): 5,  # Sunday
-            datetime.date(2025, 1, 19): 3,  # Sunday
-        }
+        """Compare real session minutes by local weekday, including a midnight crossing."""
+        from django.utils import timezone
 
-        start_date = datetime.date(2025, 1, 1)
+        start = datetime.datetime(2025, 6, 1, tzinfo=datetime.UTC)
+        end = start + datetime.timedelta(days=2)
+        item = Item.objects.create(title="Playing", media_id="77", media_type="game", source="manual")
+        game, = Game.objects.bulk_create([Game(user=self.user, item=item)])
+        self.assertEqual(statistics.calculate_day_of_week_stats(self.user, start, end), (None, 0))
+        GameSession.objects.bulk_create([
+            GameSession(game=game, minutes=minutes, session_date=start + datetime.timedelta(hours=hour))
+            for minutes, hour in ((30, 8), (60, 23), (20, 52))
+        ])
+        with timezone.override("Europe/Madrid"):
+            self.assertEqual(statistics.calculate_day_of_week_stats(self.user, start, end), ("Monday", 67))
 
-        most_active_day, percentage = statistics.calculate_day_of_week_stats(
-            date_counts,
-            start_date,
-        )
+    def test_trend_and_leaders_include_manga_and_sessions_with_missing_time(self):
+        from app.models import Manga, MangaSession
 
-        # Sunday has highest count (3 occurrences)
-        self.assertEqual(most_active_day, "Sunday")
-        # 3 out of 9 active days = ~33%
-        self.assertEqual(percentage, 33)
-
-        # Test with empty data
-        empty_counts = {}
-        most_active_day, percentage = statistics.calculate_day_of_week_stats(
-            empty_counts,
-            start_date,
-        )
-        self.assertIsNone(most_active_day)
-        self.assertEqual(percentage, 0)
+        start = datetime.datetime(2025, 6, 1, tzinfo=datetime.UTC)
+        end = start + datetime.timedelta(days=1, microseconds=-1)
+        item = Item.objects.create(title="Reading", media_id="78", media_type="manga", source="manual")
+        manga, = Manga.objects.bulk_create([Manga(user=self.user, item=item)])
+        MangaSession.objects.bulk_create([
+            MangaSession(manga=manga, chapter_number=index, minutes=minutes,
+                         session_date=start + datetime.timedelta(hours=hour))
+            for index, (minutes, hour) in enumerate(((45, -1), (12, 0), (0, 10), (15, 20), (35, 24)), 1)
+        ])
+        chart = statistics.get_watch_time_timeseries(self.user, start, end)
+        self.assertEqual(chart["previous_minutes"], 45)
+        self.assertEqual(chart["activities"][-1], 3)
+        self.assertEqual(chart["datasets"][0]["data"][-1], 27)
+        self.assertEqual(len(chart["labels"]), 30)
+        leaders = statistics.get_time_leaders(self.user, start, end)
+        self.assertEqual(leaders, [{"item": item, "minutes": 27}])
 
     def test_calculate_streaks(self):
         """Test the calculate_streaks function."""

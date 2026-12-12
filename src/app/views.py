@@ -1978,6 +1978,15 @@ def statistics(request):
         mins = minutes % 60
         return f"{hours}h {mins:02d}m" if hours else f"{mins}m"
 
+    leaders = stats.get_time_leaders(request.user, start_date, end_date)
+    for leader in leaders:
+        leader["time"] = format_minutes(leader["minutes"])
+    previous_minutes = watch_time_timeseries["previous_minutes"]
+    if previous_minutes is not None:
+        delta = total_watch_minutes - previous_minutes
+        activity_data["previous_time"] = format_minutes(previous_minutes)
+        activity_data["time_delta"] = ("+" if delta > 0 else "-" if delta < 0 else "") + format_minutes(abs(delta))
+
     from app.models import AnnualWrapped
     from django.db.models import F, Sum
     from app.statistics import get_top_tv_shows, get_top_youtube_channels
@@ -2001,7 +2010,8 @@ def statistics(request):
         "score_distribution": score_distribution,
         "watch_time_timeseries": watch_time_timeseries,
         "status_distribution": status_distribution,
-    "watch_time_distribution_pie_chart_data": watch_time_distribution_pie_chart_data,
+        "watch_time_distribution_pie_chart_data": watch_time_distribution_pie_chart_data,
+        "time_leaders": leaders,
         "timeline": timeline,
         "items_watched": items_watched,
         "total_watch_time": format_minutes(total_watch_minutes),

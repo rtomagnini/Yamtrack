@@ -3,8 +3,8 @@ function dateRangePicker() {
     isOpen: false,
     activeTab: "predefined",
     selectedRange: "Today",
-    startDate: new Date().toISOString().split("T")[0],
-    endDate: new Date().toISOString().split("T")[0],
+    startDate: "",
+    endDate: "",
     customRangeLabel: "",
 
     predefinedRanges: [
@@ -22,6 +22,7 @@ function dateRangePicker() {
     ],
 
     init() {
+      this.startDate = this.endDate = this.formatDateForInput(new Date());
       // Initialize dates from URL parameters if they exist
       const urlParams = new URLSearchParams(window.location.search);
       const startDateParam = urlParams.get("start-date");
@@ -116,7 +117,7 @@ function dateRangePicker() {
           if (start.getDate() !== today.getDate()) {
             // If the days don't match, we rolled over to the next month
             // Set to the last day of the previous month
-            start = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+            start.setDate(0);
           }
           end = new Date(today);
           break;
@@ -126,7 +127,7 @@ function dateRangePicker() {
           start.setFullYear(start.getFullYear() - 1);
           // Handle the same day-of-month issue as with 6 months
           if (start.getDate() !== today.getDate()) {
-            start = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+            start.setDate(0);
           }
           end = new Date(today);
           break;
@@ -173,6 +174,7 @@ function dateRangePicker() {
     applyDateFilter() {
       // Create URL with date parameters
       const url = new URL(window.location.href);
+      url.hash = "";
       url.searchParams.set("start-date", this.startDate);
       url.searchParams.set("end-date", this.endDate);
 
@@ -181,7 +183,7 @@ function dateRangePicker() {
     },
 
     formatDisplayDate(dateString) {
-      const date = new Date(dateString);
+      const date = new Date(dateString + "T00:00:00");
       return date.toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
@@ -196,8 +198,8 @@ function dateRangePicker() {
         return;
       }
       // Parse the current start and end dates
-      const startDate = new Date(this.startDate);
-      const endDate = new Date(this.endDate);
+      const startDate = new Date(this.startDate + "T00:00:00");
+      const endDate = new Date(this.endDate + "T00:00:00");
 
       // Get today's date with time set to 00:00:00
       const today = new Date();
@@ -314,6 +316,10 @@ function dateRangePicker() {
         return;
       }
 
+      if (this.startDate === this.endDate) {
+        this.selectedRange = this.formatDisplayDate(this.startDate);
+        return;
+      }
       // If no match found, use custom range format
       this.customRangeLabel = `${this.formatDisplayDate(
         this.startDate

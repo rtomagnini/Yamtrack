@@ -1,0 +1,74 @@
+{% load app_tags %}
+<section class="stats-overview" aria-label="Period summary">
+  <div class="stats-metrics">
+    <div>
+      <h2>Total time</h2>
+      <strong>{{ total_watch_time }}</strong>
+      {% if activity_data.previous != None %}
+        <small><b>{{ activity_data.time_delta }}</b> vs {{ activity_data.previous_time }}</small>
+      {% endif %}
+    </div>
+    <div>
+      <h2>Activities</h2>
+      <strong>{{ items_watched }}</strong>
+      {% if activity_data.previous != None %}
+        <small><b>{% if activity_data.difference > 0 %}+{% endif %}{{ activity_data.difference }}</b> vs {{ activity_data.previous }}</small>
+      {% endif %}
+    </div>
+    <div>
+      <h2>Active days</h2>
+      <strong>{{ activity_data.active_days }}</strong>
+      <small>{{ activity_data.average|floatformat:1 }} activities per day</small>
+    </div>
+    <div>
+      <h2>Current Streak</h2>
+      <strong>{{ activity_data.stats.current_streak|default:0 }} day{{ activity_data.stats.current_streak|pluralize }}</strong>
+      <small>Longest &middot; {{ activity_data.stats.longest_streak|default:0 }} day{{ activity_data.stats.longest_streak|pluralize }}</small>
+    </div>
+  </div>
+  <div class="stats-period">
+    {% if activity_data.previous != None %}
+      <span>Compared with {{ activity_data.previous_start|date:"M j, Y" }}{% if activity_data.previous_end != activity_data.previous_start %} &ndash; {{ activity_data.previous_end|date:"M j, Y" }}{% endif %}</span>
+    {% endif %}
+    <a href="#media-timeline">View timeline &darr;</a>
+  </div>
+</section>
+<div class="stats-insights">
+  <section class="stats-trend theme-surface">
+    <div class="stats-subheading">
+      <h2>Activity trend</h2>
+      <div class="filter-segments" role="group" aria-label="Chart metric">
+        <button type="button" data-metric="time" aria-pressed="true">Time</button>
+        <button type="button" data-metric="activities" aria-pressed="false">Activities</button>
+      </div>
+    </div>
+    <p class="stats-caption">
+      {% if watch_time_timeseries.extended %}30 days ending {{ end_date|date:"M j, Y" }}{% else %}Grouped by {{ watch_time_timeseries.group }}{% endif %}
+    </p>
+    <div class="trend-plot">
+      <canvas id="watchTimeChart" role="img" aria-label="Time over the period"></canvas>
+    </div>
+  </section>
+  <section class="time-leaders theme-surface">
+    <h2>Most time spent</h2>
+    <ol>
+      {% for entry in time_leaders %}
+        <li>
+          <a href="{{ entry.item|media_url }}">
+            <span>{{ forloop.counter }}</span>
+            <img src="{{ entry.item.image|default:IMG_NONE }}" alt="" loading="lazy"
+                 {% if entry.item.media_type == "youtube" %}class="leader-channel"{% endif %}>
+            <div>
+              <strong>{{ entry.item.title }}</strong>
+              <small>{{ entry.item.media_type|media_type_readable }}</small>
+              <i style="width:{% widthratio entry.minutes time_leaders.0.minutes 100 %}%"></i>
+            </div>
+            <b>{{ entry.time }}</b>
+          </a>
+        </li>
+      {% empty %}
+        <li class="stats-caption">No time recorded for this period.</li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
