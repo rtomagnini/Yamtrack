@@ -568,3 +568,27 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
 .media-overview-poster img { border-radius:1rem; box-shadow:0 14px 36px #0005; }
 .media-overview-description .w-\[120px\] { width:auto; min-width:6rem; padding:.7rem; }
 .media-overview-description p { max-width:76ch; }
+
+.detail-body > *, .game-detail-content, .game-detail-main { min-width:0; }
+@media (max-width:47.99rem) {
+  .media-overview { --mobile-poster-width: clamp(5rem,25vw,7.5rem); }
+  .media-overview:has(.detail-backdrop) { padding:.85rem; }
+  .media-overview-heading .detail-actions { margin-left:.25rem; }
+  .media-overview-heading h1 { font-size:1.35rem; }
+  .media-overview .media-tracking-actions button { min-height:44px; }
+  main > .container:has(> .media-overview) { display:flex; flex-direction:column; gap:1.4rem; }
+  .detail-body, .media-overview .game-detail-content { display:contents; }
+  .media-overview:not(.media-overview-game) { margin:0; }
+  .media-overview-description.mobile-description { order: 4; }
+  .game-detail-content > .game-related { grid-area: recommendations; min-width:0; }
+  .detail-info { order:3; }
+  .detail-related { order:5; }
+  .detail-related:has([href*="/season/"]) { order:1; }
+  .detail-episodes, .detail-body > #channel-videos { order:1; }
+  .detail-metadata .theme-surface { text-align:left; }
+  .media-overview.media-overview-game {
+    grid-template-areas:"poster heading" "content content" "history history" "description description" "recommendations recommendations";
+  }
+  .game-detail-content > :first-child { grid-area:content; min-width:0; }
+  .game-detail-content > .game-related { grid-area:recommendations; }
+}

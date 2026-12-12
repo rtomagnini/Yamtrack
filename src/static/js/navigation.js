@@ -112,3 +112,16 @@ if (searchForm) {
     }
   });
 }
+
+const overview = document.querySelector('.media-overview:not(.media-overview-game)');
+if (overview) {
+  const description = overview.querySelector('.media-overview-description');
+  const mobile = matchMedia('(max-width: 47.99rem)');
+  function positionDescription() {
+    description.classList.toggle('mobile-description', mobile.matches);
+    if (mobile.matches) overview.after(description);
+    else overview.append(description);
+  }
+  mobile.addEventListener('change', positionDescription);
+  positionDescription();
+}

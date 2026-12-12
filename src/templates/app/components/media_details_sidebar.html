@@ -3,7 +3,8 @@
 {% include "app/components/media_tracking_history.html" %}
 
 {# Media Details #}
-<h2 class="text-xl font-bold mb-4">Details</h2>
+<details class="detail-metadata" open x-data x-init="$el.open = matchMedia('(min-width: 48rem)').matches">
+<summary class="text-xl font-bold mb-4 cursor-pointer">Details</summary>
 <div class="theme-surface p-4 rounded-lg text-center md:text-start">
   {% if media.details.items %}
     {% for key, value in media.details.items %}
@@ -28,3 +29,5 @@
     <div class="text-gray-200">No details available</div>
   {% endif %}
 </div>
+
+</details>
