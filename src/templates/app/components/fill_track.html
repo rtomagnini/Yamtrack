@@ -23,6 +23,7 @@
   </div>
 
   <form method="post" x-data="mediaForm" x-init="init">
+    <button hidden type="submit" formaction="{% url 'media_save' %}?next={{ return_url }}">Save</button>
     {% csrf_token %}
     {{ form.instance_id }}
     {{ form.media_type }}
