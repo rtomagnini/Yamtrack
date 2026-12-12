@@ -206,49 +206,6 @@ for (const img of document.querySelectorAll('main img[src]')) {
   if (img.complete && !img.naturalWidth) imageFallback(img);
 }
 
-window.offerWatchUndo = (token, refresh) => {
-  document.querySelector('.undo-watch')?.remove();
-  if (!token) return;
-  const toast = document.createElement('div');
-  toast.className = 'undo-watch theme-raised';
-  toast.setAttribute('role', 'status');
-  const undo = document.createElement('button');
-  undo.type = 'button';
-  undo.textContent = 'Undo';
-  toast.append('Marked watched', undo);
-  document.body.append(toast);
-  const timeout = setTimeout(() => toast.remove(), 10000);
-  undo.onclick = async () => {
-    clearTimeout(timeout);
-    undo.disabled = true;
-    try {
-      const csrfmiddlewaretoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-      const response = await fetch(document.body.dataset.undo, {
-        method: 'POST', body: new URLSearchParams({token, csrfmiddlewaretoken})
-      });
-      if (response.status !== 204) throw new Error();
-    } catch {
-      toast.textContent = 'Could not undo. Check your history.';
-      setTimeout(() => toast.remove(), 5000);
-      return;
-    }
-    toast.remove();
-    try {
-      if (!refresh || await refresh() === false) location.reload();
-    } catch {
-      // Undo succeeded. Reload if we could not update the current view in place.
-      location.reload();
-    }
-  };
-};
-document.addEventListener('htmx:afterRequest', event => {
-  if (!event.detail.successful) return;
-  const token = event.detail.xhr.getResponseHeader('X-Undo-Watch');
-  if (!token) return;
-  const filters = document.getElementById('youtube-filter-form');
-  window.offerWatchUndo(token, filters && (() => filters.requestSubmit()));
-});
-
 // Keep native back/forward caching and restore the visible item if the page was rebuilt.
 if (document.querySelector('.episode-stream, .library-toolbar, [data-video-card], #home-feed')) {
   const anchors = '[data-episode-card][id], [data-video-card][id], .media-action-card .media-poster a[href]';

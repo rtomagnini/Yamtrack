@@ -727,7 +727,6 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
 .integration-status ~ a { margin-bottom:.4rem }
 .entry-group { border-top:1px solid var(--theme-outline); padding-top:1.25rem; font-size:1.1rem; font-weight:650 }
 .entry-fields > div { min-width:0 }
-.app-toast { max-width:min(32rem,92vw); border-radius:12px; pointer-events:auto; overflow-wrap:anywhere }
 main img.artwork-unavailable { object-fit:contain; background:#252634 }
 main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#28283d,#20212f) }
 .media-overview-poster { box-shadow:0 12px 32px #0004 }
@@ -745,8 +744,6 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
   [data-episode-card] { scroll-margin-top:14rem }
 }
 
-.undo-watch { display:flex; align-items:center; gap:1rem; position:fixed; z-index:100; bottom:calc(18px + env(safe-area-inset-bottom)); inset-inline:0; margin:auto; width:max-content; max-width:92vw; border:1px solid var(--theme-outline); box-shadow:0 12px 40px #0006; border-radius:14px; padding:6px 16px; font-size:.9rem }
-.undo-watch button { color:#c6bcff; font-weight:650; padding:12px; cursor:pointer }
 
 .media-poster > img.artwork-unavailable { padding:34%; opacity:.58 }
 .media-grid > div > .media-action-card { height:100% }
@@ -808,3 +805,37 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
   .mobile-nav [aria-current]::before, .mobile-nav > :active::before { content:""; position:absolute; z-index:-1; top:3px; width:min(54px,90%); height:29px; border-radius:18px; background:var(--theme-selected) }
   .mobile-nav.nav-hidden:not(:has(:focus-visible)), .app-workspace:has(:is(input,textarea,[contenteditable=true]):focus) .mobile-nav { transform:translateY(110%) }
 }
+
+#notifications {
+  position:fixed; z-index:80; inset-inline:0; margin:auto; bottom:calc(var(--nav-space, env(safe-area-inset-bottom)) + 14px);
+  display:flex; flex-direction:column; gap:8px; width:min(440px,calc(100% - 24px));
+  max-height:50dvh; overflow-y:auto; pointer-events:none; scrollbar-width:thin;
+}
+.app-toast {
+  --accent:#b4adff;
+  position:relative; flex:none; display:flex; align-items:center; gap:10px; padding:6px 6px 6px 15px;
+  background:#262938; color:#f5f5ff; border:1px solid #474b63; border-radius:16px; overflow:hidden;
+  font-size:.875rem; line-height:1.45; pointer-events:auto; animation:toast-in .2s ease-out;
+}
+.app-toast span { flex:1; min-width:0; padding-block:.45rem; overflow-wrap:anywhere }
+.app-toast > svg { color:var(--accent); flex:none }
+.app-toast[data-level=success] { --accent:#6ee5bb }
+.app-toast[data-level=warning] { --accent:#ffd083 }
+.app-toast[data-level=error] { --accent:#ff919b }
+.app-toast [data-symbol] { display:none }
+.app-toast[data-level=success] [data-symbol=success],
+.app-toast[data-level=warning] [data-symbol=warning],
+.app-toast[data-level=error] [data-symbol=error],
+.app-toast:is([data-level=info],[data-level=debug]) [data-symbol=info] { display:block }
+.app-toast button { display:grid; place-items:center; min-width:40px; min-height:44px; cursor:pointer; border-radius:12px; color:#ced1e3 }
+.app-toast .toast-undo { color:var(--accent); font-weight:650; padding-inline:8px }
+.app-toast button:hover { background:#ffffff0d }
+.app-toast.timed::after {
+  content:""; position:absolute; inset:auto 0 0; height:3px; background:var(--accent);
+  transform-origin:left; animation:toast-time var(--lifetime) linear forwards;
+}
+.app-toast.leaving { animation:toast-out .18s ease-in forwards; pointer-events:none }
+@keyframes toast-time { to { transform:scaleX(0) } }
+@keyframes toast-in { from { opacity:0; transform:translateY(12px) } }
+@keyframes toast-out { to { opacity:0; transform:translateY(8px) } }
+@media(prefers-reduced-motion:reduce) { .app-toast.timed::after { display:none } }

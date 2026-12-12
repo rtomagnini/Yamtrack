@@ -1,0 +1,16 @@
+<div class="app-toast" data-level="{{ level|default:'info' }}" role="{% if level == 'error' %}alert{% else %}status{% endif %}">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9"/>
+    <path data-symbol="success" d="m8 12 3 3 5-6"/>
+    <path data-symbol="error" d="m9 9 6 6m0-6-6 6"/>
+    <path data-symbol="warning" d="M12 8v5m0 3h.01"/>
+    <path data-symbol="info" d="M12 11v5m0-8h.01"/>
+  </svg>
+  <span>{{ text }}</span>
+  <button type="button" class="toast-close" aria-label="Dismiss notification">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M18 6 6 18M6 6l12 12"/>
+    </svg>
+  </button>
+</div>
