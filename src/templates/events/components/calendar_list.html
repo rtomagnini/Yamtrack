@@ -6,9 +6,11 @@
     <div class="theme-field rounded-lg overflow-hidden"
          {% if day == today_in_month %}id="calendar-today" aria-current="date" tabindex="-1"{% endif %}>
       <div class="px-4 py-3 font-medium flex items-center justify-between {% if day == today_in_month %}bg-indigo-600{% else %}bg-gray-600{% endif %}">
-        <span>{% day_of_week day month year %}, {{ month_name }} {{ day }}</span>
+        <span>{% day_of_week day month year %}, {{ month_name }} {{ day }} &middot; {{ releases|length }}</span>
         {% if day == today_in_month %}
           <span class="text-sm bg-white text-indigo-600 px-2 py-0.5 rounded-full">Today</span>
+        {% elif releases.0.relative_day %}
+          <span class="text-sm">{{ releases.0.relative_day }}</span>
         {% endif %}
       </div>
 
@@ -16,16 +18,17 @@
         {% for release in releases %}
           <a href="{{ release.item|media_url }}" class="block">
             <div class="flex items-center gap-3 p-2 rounded-md theme-hover transition-colors">
-              <img alt="{{ release }}"
+              <img loading="lazy" alt="{{ release }}"
                    class="w-10 h-10 object-cover rounded-md flex-shrink-0"
                    src="{{ release.item.image }}">
               <div class="flex-1 min-w-0">
                 <h4 class="font-medium text-sm line-clamp-1">{{ release.item }}</h4>
-                <div class="flex items-center">
+                <div class="flex items-center flex-wrap">
                   <span class="text-xs text-gray-400 me-2">{{ release.item.media_type|media_type_readable }}</span>
                   {% if release.readable_content_number %}
                     <span class="text-xs text-indigo-400">{{ release.readable_content_number }} {{ release.display_time }}</span>
                   {% endif %}
+                  <span class="release-state" data-state="{{ release.state }}">{{ release.state }}</span>
                 </div>
               </div>
             </div>
@@ -35,5 +38,7 @@
         {% endfor %}
       </div>
     </div>
+  {% empty %}
+    <p class="text-gray-400">No releases scheduled this month.</p>
   {% endfor %}
 </div>

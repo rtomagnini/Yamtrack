@@ -64,19 +64,40 @@ def calendar(request):
     # Get events and organize by day
     releases = Event.objects.get_user_events(request.user, first_day, last_day)
 
+    from app.models import Episode, Movie
+
+    ids = {release.item_id for release in releases}
+    watched = set(Episode.objects.filter(
+        related_season__user=request.user, related_season__item_id__in=ids,
+        end_date__isnull=False,
+    ).values_list("related_season__item_id", "item__episode_number"))
+    movies = set(Movie.objects.filter(
+        user=request.user, item_id__in=ids, end_date__isnull=False,
+    ).values_list("item_id", flat=True))
+    now = timezone.now()
     release_dict = {}
     for release in releases:
         # Convert UTC datetime to user's timezone and extract day
         local_datetime = timezone.localtime(release.datetime)
         day = local_datetime.day
+        if release.item_id in movies or (release.item_id, release.content_number) in watched:
+            release.state = "Watched"
+        elif release.datetime > now:
+            release.state = "Upcoming"
+        else:
+            release.state = "Pending"
+        offset = (local_datetime.date() - today).days
+        if offset == 1:
+            release.relative_day = "Tomorrow"
+        elif 1 < offset <= 6 - today.weekday():
+            release.relative_day = "This week"
         if day not in release_dict:
             release_dict[day] = []
         release_dict[day].append(release)
 
     today_in_month = today.day if (year, month) == (today.year, today.month) else None
     if (
-        view_type == CalendarLayoutChoices.LIST
-        and today_in_month is not None
+        today_in_month is not None
         and today_in_month not in release_dict
     ):
         release_dict[today_in_month] = []

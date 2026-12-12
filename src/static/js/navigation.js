@@ -125,3 +125,28 @@ if (overview) {
   mobile.addEventListener('change', positionDescription);
   positionDescription();
 }
+
+const calendarGrid = document.querySelector('#month-grid');
+const mobileAgenda = document.querySelector('#mobile-agenda');
+if (mobileAgenda && matchMedia('(max-width: 47.99rem)').matches) {
+  calendarGrid.replaceWith(mobileAgenda.content);
+  document.querySelector('.calendar-shell [aria-label="Grid view"]').removeAttribute('aria-current');
+  document.querySelector('.calendar-shell [aria-label="List view"]').setAttribute('aria-current','true');
+  document.querySelectorAll('.calendar-shell a[href*="view=grid"]:not([aria-label="Grid view"])').forEach(link => {
+    const url = new URL(link.href);
+    url.searchParams.delete('view');
+    link.href = url.href;
+  });
+  if (location.hash === '#calendar-today') document.getElementById('calendar-today')?.scrollIntoView();
+} else if (calendarGrid) {
+  const panel = calendarGrid.querySelector('dialog');
+  calendarGrid.addEventListener('click', event => {
+    const cell = event.target.closest('.calendar-cell');
+    if (!cell || event.target.closest('a')) return;
+    panel.querySelector('h2').textContent = cell.querySelector('button').dataset.date;
+    const entries = cell.querySelectorAll('a');
+    panel.querySelector('div').replaceChildren(...Array.from(entries, el => el.cloneNode(true)));
+    if (!entries.length) panel.querySelector('div').textContent = 'No releases scheduled.';
+    panel.showModal();
+  });
+}

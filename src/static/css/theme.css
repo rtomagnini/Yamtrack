@@ -656,3 +656,25 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   .stats-kpis .text-2xl { font-size:1.16rem; overflow-wrap:anywhere }
   .stats-kpis .text-sm { font-size:.78rem }
 }
+
+.calendar-date { display:flex; justify-content:space-between; align-items:center; width:100%; padding:4px; font-size:.875rem; cursor:pointer }
+.calendar-date span,.calendar-cell[aria-current] .calendar-date { background:#5144b8; padding:2px 7px; border-radius:8px }
+.release-state { font-size:.72rem; color:#e7c37e; margin-inline:5px }
+.release-state[data-state=Watched] { color:#67e1b4 }
+.release-state[data-state=Upcoming] { color:#bdb8ff }
+.calendar-releases .release-state { width:5px; height:5px; flex:none; background:currentColor; font-size:0; border-radius:100%; margin:0 }
+.calendar-releases img,.release-dialog img { width:22px; height:30px; border-radius:4px; object-fit:cover }
+.release-dialog { margin:auto; width:min(94vw,480px); color:inherit; border-radius:18px; padding:20px; max-height:80dvh }
+.release-dialog::backdrop { background:#060710b8 }
+.release-dialog form { float:right }
+.release-dialog h2 { line-height:40px; margin-bottom:18px }
+.release-dialog a { padding-block:8px; border-top:1px solid #ffffff15 }
+.release-dialog .truncate { white-space:normal; font-size:.875rem }
+@media(max-width:767px) {
+  .calendar-shell.theme-surface { padding:10px }
+  .calendar-shell .grid-cols-7 { gap:2px }
+  .calendar-date { flex-direction:column; gap:4px }
+  .calendar-releases a { display:none }
+  #month-grid .grid-cols-7 > div { min-height:0 }
+  .release-dialog { margin:auto auto 0; width:100%; max-width:none; border-radius:18px 18px 0 0 }
+}

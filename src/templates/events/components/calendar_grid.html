@@ -17,18 +17,21 @@
       {% if day == 0 %}
         <div class="min-h-[130px] p-1 rounded-md relative theme-field opacity-40"></div>
       {% else %}
-        <div class="min-h-[130px] p-1 rounded-md relative theme-field cursor-pointer theme-hover {% if day == today_in_month %}ring-2 ring-indigo-500{% endif %}"
+        <div class="calendar-cell min-h-[130px] p-1 rounded-md relative theme-field cursor-pointer theme-hover {% if day == today_in_month %}ring-2 ring-indigo-500{% endif %}"
              {% if day == today_in_month %}id="calendar-today" aria-current="date" tabindex="-1"{% endif %}>
-          <div class="text-right text-sm p-1 font-medium {% if day == today_in_month %}bg-indigo-500 text-white rounded-full w-7 h-7 flex items-center justify-center ml-auto{% endif %}">
+          <button type="button" class="calendar-date" aria-haspopup="dialog"
+                  data-date="{{ month_name }} {{ day }}, {{ year }}">
             {{ day }}
-          </div>
-          <div class="mt-1 space-y-1 max-h-[80px] overflow-y-auto">
+            {% with releases=release_dict|get_item:day %}
+              {% if releases %}<span>{{ releases|length }}</span>{% endif %}
+            {% endwith %}
+          </button>
+          <div class="calendar-releases mt-1 space-y-1 max-h-[80px] overflow-y-auto">
             {% for release in release_dict|get_item:day %}
               <a href="{{ release.item|media_url }}" class="block">
                 <div class="flex items-center gap-1 px-1 py-0.5 text-xs rounded theme-hover-field transition-colors">
-                  {% with color=release.item.media_type|media_color %}
-                    {% icon release.item.media_type is_active=False extra_classes=color|add:" w-4 h-4 flex-shrink-0" %}
-                  {% endwith %}
+                  <img loading="lazy" width="22" height="30" alt="" src="{{ release.item.image }}">
+                  <span class="release-state" data-state="{{ release.state }}">{{ release.state }}</span>
                   <span class="truncate" title="{{ release }} {{ release.display_time }}">{{ release }} {{ release.display_time }}</span>
                 </div>
               </a>
@@ -39,3 +42,9 @@
     {% endfor %}
   {% endfor %}
 </div>
+
+<dialog class="release-dialog theme-surface" aria-labelledby="release-heading">
+  <form method="dialog"><button class="filter-control">Close</button></form>
+  <h2 id="release-heading" class="font-semibold"></h2>
+  <div></div>
+</dialog>
