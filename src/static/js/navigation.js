@@ -198,3 +198,35 @@ document.addEventListener('error', event => imageFallback(event.target), true);
 for (const img of document.querySelectorAll('main img[src]')) {
   if (img.complete && !img.naturalWidth) imageFallback(img);
 }
+
+window.offerWatchUndo = token => {
+  if (!token) return;
+  document.querySelector('.undo-watch')?.remove();
+  const toast = document.createElement('div');
+  toast.className = 'undo-watch theme-raised';
+  toast.setAttribute('role', 'status');
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.textContent = 'Undo';
+  toast.append('Marked watched', undo);
+  document.body.append(toast);
+  const timeout = setTimeout(() => toast.remove(), 10000);
+  undo.onclick = async () => {
+    clearTimeout(timeout);
+    undo.disabled = true;
+    try {
+      const csrfmiddlewaretoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+      const response = await fetch(document.body.dataset.undo, {
+        method: 'POST', body: new URLSearchParams({token, csrfmiddlewaretoken})
+      });
+      if (response.status !== 204) throw new Error();
+      location.reload();
+    } catch {
+      toast.textContent = 'Could not undo. Check your history.';
+      setTimeout(() => toast.remove(), 5000);
+    }
+  };
+};
+document.addEventListener('htmx:afterRequest', event => {
+  if (event.detail.successful) window.offerWatchUndo(event.detail.xhr.getResponseHeader('X-Undo-Watch'));
+});

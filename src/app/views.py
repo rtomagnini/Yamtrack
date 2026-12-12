@@ -7,6 +7,7 @@ from urllib.parse import unquote, urlencode
 from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
+from django.core import signing
 from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
@@ -160,14 +161,14 @@ def _update_season_progress(season, request, operation):
     if season.completes_on_next_episode and answer not in {"yes", "no"}:
         return JsonResponse({"requires_confirmation": True})
 
-    season.watch(
+    watch = season.watch(
         next_episode,
         timezone.now().replace(second=0, microsecond=0),
         auto_complete=False,
         complete_season=season.completes_on_next_episode and answer == "yes",
         from_home=True,
     )
-    return None
+    return watch
 
 
 def _update_youtube_progress(channel, operation):
@@ -217,10 +218,12 @@ def _update_youtube_progress(channel, operation):
             item=season_item,
             defaults={"user": channel.user, "status": Status.IN_PROGRESS.value},
         )
-        Episode.objects.create(
+        watch = Episode.objects.create(
             related_season=season, item=video, end_date=timezone.now(),
         )
         queue_watched(video, channel.user)
+        return watch
+    return None
 
 
 def _update_home_episodic_progress(request, media_type, instance_id, operation):
@@ -235,14 +238,16 @@ def _update_home_episodic_progress(request, media_type, instance_id, operation):
             raise Http404 from error
 
         if media_type == MediaTypes.SEASON.value:
-            response = _update_season_progress(media, request, operation)
-            if response is not None:
-                return response
+            watch = _update_season_progress(media, request, operation)
+            if isinstance(watch, HttpResponse):
+                return watch
+            if request.POST.get("confirm_completion") == "yes":
+                watch = None
         else:
             expected = request.POST.get("pending_videos")
             if expected and expected != str(media.pending_videos):
                 return JsonResponse({"message": STALE_PROGRESS_MESSAGE}, status=409)
-            _update_youtube_progress(media, operation)
+            watch = _update_youtube_progress(media, operation)
 
     if section in {"initial", "all"}:
         sort = request.POST.get("sort")
@@ -255,11 +260,12 @@ def _update_home_episodic_progress(request, media_type, instance_id, operation):
             media_type,
             for_section=True,
         )
-        return render(request, "app/components/home_section.html", {
+        response = render(request, "app/components/home_section.html", {
             "media_type": media_type,
             "media_list": media_list.get(media_type),
             "current_sort": sort,
         })
+        return _offer_undo(response, watch)
 
     media = BasicMedia.objects.get_media_prefetch(
         request.user, media_type, instance_id, local_seasons=True,
@@ -1288,7 +1294,11 @@ def episode_save(request):
                 },
             })
 
-        related_season.watch(
+        undoable = source == Sources.YOUTUBE.value or (
+            confirm_completion != "yes" and episode_number not in skipped
+            and related_season.status == Status.IN_PROGRESS.value
+        )
+        watch = related_season.watch(
             episode_number, end_date,
             auto_complete=not skipped and (not is_last_episode or confirm_completion == "yes"),
             complete_season=bool(skipped and is_last_episode and confirm_completion == "yes"),
@@ -1304,7 +1314,7 @@ def episode_save(request):
                 queue_watched(watched_item, request.user)
 
     if request.headers.get("X-Season-Watch") == "1":
-        return JsonResponse({"saved": True})
+        return _offer_undo(JsonResponse({"saved": True}), watch if undoable else None)
 
     # If HTMX request, return only the updated card HTML
     if request.headers.get('HX-Request'):
@@ -1321,7 +1331,8 @@ def episode_save(request):
             'video': video,
             'csrf_token': get_token(request),
         }
-        return render(request, 'app/components/youtube_grid_items_card.html', context)
+        response = render(request, "app/components/youtube_grid_items_card.html", context)
+        return _offer_undo(response, watch if undoable else None)
     return helpers.redirect_back(request)
 
 
@@ -2396,3 +2407,36 @@ def library_suggestions(request):
         if len(results) == 5:
             break
     return JsonResponse({"results": list(results.values())})
+
+
+def _offer_undo(response, watch):
+    """Offer a brief undo for this exact watch, never the latest matching episode."""
+    if watch:
+        response["X-Undo-Watch"] = signing.dumps(
+            [watch.pk, watch.created_at.isoformat()], salt="episode.undo",
+        )
+    return response
+
+
+@require_POST
+@transaction.atomic
+def undo_watch(request):
+    """Remove only a recently added watch belonging to the signed-in user."""
+    try:
+        pk, created_at = signing.loads(
+            request.POST.get("token", ""), salt="episode.undo", max_age=30,
+        )
+    except signing.BadSignature:
+        return HttpResponseBadRequest("Undo expired.")
+
+    watch = get_object_or_404(
+        Episode.objects.select_for_update(), pk=pk, created_at=created_at,
+        related_season__user=request.user,
+    )
+    item = watch.item
+    watch.delete()
+    if item and item.source == Sources.YOUTUBE.value and not Episode.objects.filter(
+        item=item, related_season__user=request.user, end_date__isnull=False,
+    ).exists():
+        queue_watched(item, request.user, deleted=True)
+    return HttpResponse(status=204)

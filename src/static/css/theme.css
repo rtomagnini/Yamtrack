@@ -720,3 +720,6 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
   .episode-stream .episode-toolbar { margin-bottom:.35rem }
   [data-episode-card] { scroll-margin-top:14rem }
 }
+
+.undo-watch { display:flex; align-items:center; gap:1rem; position:fixed; z-index:100; bottom:calc(18px + env(safe-area-inset-bottom)); inset-inline:0; margin:auto; width:max-content; max-width:92vw; border:1px solid var(--theme-outline); box-shadow:0 12px 40px #0006; border-radius:14px; padding:6px 16px; font-size:.9rem }
+.undo-watch button { color:#c6bcff; font-weight:650; padding:12px; cursor:pointer }

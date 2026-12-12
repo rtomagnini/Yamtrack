@@ -61,6 +61,7 @@ urlpatterns = [
     ),
     path("media_save", views.media_save, name="media_save"),
     path("media_delete", views.media_delete, name="media_delete"),
+    path("episode/undo", views.undo_watch, name="undo_watch"),
     path("episode_save", views.episode_save, name="episode_save"),
     path("episode_skip/<int:season_id>", views.episode_skip, name="episode_skip"),
     path(

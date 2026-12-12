@@ -1751,6 +1751,7 @@ class Season(Media):
             "%s created successfully.",
             episode,
         )
+        return episode
 
     def decrease_progress(self):
         """Unwatch the current episode of the season."""

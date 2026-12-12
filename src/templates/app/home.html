@@ -162,6 +162,7 @@
             }
             if (!response.ok || response.redirected) throw new Error();
 
+            window.offerWatchUndo(response.headers.get('X-Undo-Watch'));
             const html = await response.text();
             const progressId = widget.parentElement.id;
             const restoreFocus = hadFocus && (
