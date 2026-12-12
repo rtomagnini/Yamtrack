@@ -33,63 +33,97 @@ if (searchForm) {
   const input = searchForm.elements.q;
   const type = searchForm.elements.media_type;
   const popup = document.querySelector('#search-suggestions');
-  const recent = () => preference('search:' + type.value, []);
+  const historyKey = 'librarySearches';
+  const recent = () => {
+    const saved = preference(historyKey, null) ?? preference('search:' + type.value, []);
+    return Array.isArray(saved) ? saved.filter(q => typeof q === 'string').slice(0, 5) : [];
+  };
   let timer;
   let controller;
 
+  function record(term) {
+    if (term) remember(historyKey, [term, ...recent().filter(q => q !== term)].slice(0, 5));
+  }
   function closeSearch() {
     clearTimeout(timer);
     controller?.abort();
     popup.hidden = true;
+  }
+  function append(tag, text, parent = popup) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+  function button(text, action) {
+    const control = append('button', text);
+    control.type = 'button';
+    control.onclick = action;
+    return control;
+  }
+  function renderResults(results, term, failed = false) {
+    popup.replaceChildren();
+    const label = failed ? 'Library search unavailable' : results.length ? 'Your library' : 'No matches in your library';
+    append('p', label).setAttribute('role', 'status');
+    for (const result of results) {
+      const link = append('a', '');
+      link.href = result.url;
+      link.dataset.kind = result.type;
+      link.onclick = () => record(term);
+      const image = new Image();
+      image.alt = '';
+      image.addEventListener('error', () => { image.src = document.body.dataset.fallback; }, {once:true});
+      image.src = result.image || document.body.dataset.fallback;
+      link.append(image);
+      const body = append('span', '', link);
+      append('strong', result.title, body);
+      append('small', result.category + ' \u00b7 ' + result.progress, body);
+    }
+    const category = type.selectedOptions[0]?.textContent.trim() || 'catalog';
+    button('Search ' + category + ' \u2192', () => searchForm.requestSubmit());
+    popup.hidden = false;
+    popup.scrollTop = 0;
   }
   function showSuggestions() {
     closeSearch();
     popup.replaceChildren();
     const term = input.value.trim();
     if (!term) {
-      recent().forEach(query => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = query;
-        button.onclick = () => { input.value = query; searchForm.requestSubmit(); };
-        popup.append(button);
-      });
-      if (popup.childElementCount) {
-        const clear = document.createElement('button');
-        clear.type = 'button';
-        clear.textContent = 'Clear recent searches';
-        clear.onclick = () => { remember('search:' + type.value, []); closeSearch(); };
-        popup.append(clear);
-        popup.hidden = false;
+      const searches = recent();
+      if (!searches.length) return;
+      append('p', 'Recent searches');
+      for (const query of searches) {
+        button(query, () => {
+          input.value = query;
+          input.focus();
+          showSuggestions();
+        });
       }
+      button('Clear recent searches', () => {
+        remember(historyKey, []);
+        closeSearch();
+        input.focus();
+      });
+      popup.hidden = false;
     } else if (term.length >= 2) {
       timer = setTimeout(async () => {
         controller = new AbortController();
-        const params = new URLSearchParams({q: term, media_type: type.value});
+        const {signal} = controller;
+        const params = new URLSearchParams({q:term, media_type:'all'});
         try {
-          const response = await fetch(searchForm.dataset.suggestions + '?' + params, {signal: controller.signal});
-          if (!response.ok) return;
+          const response = await fetch(searchForm.dataset.suggestions + '?' + params, {signal});
+          if (!response.ok) throw new Error();
           const {results} = await response.json();
-          for (const result of results) {
-            const link = document.createElement('a');
-            link.href = result.url;
-            if (result.image) {
-              const image = new Image();
-              image.alt = '';
-              image.src = result.image;
-              link.append(image);
-            }
-            link.append(result.title);
-            popup.append(link);
-          }
-          popup.hidden = !results.length;
-        } catch { /* The full search form still works offline. */ }
-      }, 240);
+          if (!signal.aborted) renderResults(results, term);
+        } catch {
+          if (!signal.aborted) renderResults([], term, true);
+        }
+      }, 200);
     }
   }
   searchForm.addEventListener('submit', () => {
-    const term = input.value.trim();
-    if (term) remember('search:' + type.value, [term, ...recent().filter(q => q !== term)].slice(0, 5));
+    record(input.value.trim());
+    closeSearch();
   });
   input.addEventListener('input', showSuggestions);
   input.addEventListener('focus', event => {
@@ -97,7 +131,10 @@ if (searchForm) {
   });
   // Keep the search open on touch browsers where buttons do not receive focus.
   popup.addEventListener('mousedown', event => event.preventDefault());
-  type.addEventListener('change', closeSearch);
+  type.addEventListener('change', () => {
+    closeSearch();
+    if (input.value.trim()) input.focus();
+  });
   document.addEventListener('pointerdown', event => { if (!searchForm.contains(event.target)) closeSearch(); });
   searchForm.addEventListener('focusout', event => { if (!searchForm.contains(event.relatedTarget)) closeSearch(); });
   document.addEventListener('keydown', event => {
@@ -113,7 +150,7 @@ if (searchForm) {
     if (!popup.hidden && ['ArrowDown', 'ArrowUp'].includes(event.key)
         && (event.target === input || popup.contains(event.target))) {
       event.preventDefault();
-      const options = [input, ...popup.children];
+      const options = [input, ...popup.querySelectorAll('a,button')];
       const delta = event.key === 'ArrowDown' ? 1 : -1;
       options[(options.indexOf(event.target) + delta + options.length) % options.length].focus();
     }

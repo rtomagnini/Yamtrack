@@ -522,7 +522,22 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
 .search-suggestions :is(button,a) { display:flex; align-items:center; gap:.75rem; text-align:left; width:100%; min-height:44px; padding:.5rem .75rem; border-radius:.6rem; font-size:.875rem; overflow-wrap:anywhere; }
 .search-suggestions :is(button,a):hover { background:var(--theme-hover); }
 .search-suggestions img { width:2rem; height:2.75rem; object-fit:cover; border-radius:.35rem; }
-.search-suggestions button:last-child { color:var(--theme-focus); }
+.search-suggestions p { color:var(--color-gray-400); font-size:.78rem; padding:.45rem .75rem; font-weight:600 }
+.search-suggestions a span { min-width:0 }
+.search-suggestions strong,.search-suggestions small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.search-suggestions strong { font-weight:600 }
+.search-suggestions small { margin-top:.15rem; color:var(--color-gray-400); font-size:.78rem }
+.search-suggestions img { flex:none; height:3rem; background:var(--theme-field) }
+.search-suggestions [data-kind=youtube] img { height:2rem; border-radius:50% }
+.search-suggestions [data-kind=youtube_video] img { height:2rem; width:3.55rem }
+.search-suggestions :is(a,button):focus-visible { background:var(--theme-selected); outline-offset:-2px }
+.search-suggestions { scroll-padding-bottom:3rem; overscroll-behavior:contain }
+.search-suggestions button:last-child {
+  position:sticky; bottom:0; background:var(--theme-raised); color:var(--theme-focus); font-weight:600;
+  border-top:1px solid var(--theme-outline); border-radius:0 0 .6rem .6rem;
+}
+.search-suggestions button:last-child:is(:hover,:focus-visible) { background:var(--theme-selected) }
+
 @media (max-width: 40rem) {
   .app-workspace .app-header-media-type select { width:6.25rem; padding-left:.5rem; }
   .app-workspace .app-header-search:has(input:focus) .app-header-media-type { display:none; }

@@ -77,6 +77,33 @@ class IntegrationTest(StaticLiveServerTestCase):
             expect(root).to_have_attribute("data-motion", "auto")
             expect(root).not_to_have_attribute("data-tinted", "")
 
+    def test_global_search_shortcut_and_recents(self):
+        _create_home_season(self.user, "55", [1, 2], watched=(1,))
+        page = self.page
+        page.goto(self.live_server_url + reverse("home"))
+        page.get_by_role("combobox", name="Media type").select_option("movie")
+        page.keyboard.press("Control+k")
+        query = page.get_by_role("searchbox", name="Search query")
+        expect(query).to_be_focused()
+        query.fill("Show 55")
+        results = page.locator("#search-suggestions a")
+        expect(results).to_have_count(2)
+        expect(results.last).to_contain_text("1 episode")
+        query.press("ArrowDown")
+        expect(results.first).to_be_focused()
+        page.keyboard.press("ArrowDown")
+        expect(results.last).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page).to_have_url(self.live_server_url + reverse(
+            "season_details", args=["manual", "55", "show-55", 1],
+        ))
+        page.keyboard.press("Control+k")
+        page.get_by_role("button", name="Show 55", exact=True).click()
+        expect(results).to_have_count(2)
+        query.fill("")
+        page.get_by_role("button", name="Clear recent searches").click()
+        expect(page.locator("#search-suggestions")).to_be_hidden()
+
     def test_header_search_and_reload_on_mobile(self):
         with self.browser.new_context(
             viewport={"width": 320, "height": 720}, is_mobile=True, has_touch=True,
@@ -93,7 +120,7 @@ class IntegrationTest(StaticLiveServerTestCase):
             media_type = page.get_by_role("combobox", name="Media type")
             media_type.select_option("manga")
             query = page.get_by_role("searchbox", name="Search query")
-            expect(query).to_have_attribute("placeholder", "Search manga...")
+            expect(query).to_have_attribute("placeholder", "Search library...")
             query.fill("Berserk")
             search_url = f"{self.live_server_url}{reverse('search')}?q=Berserk&media_type=manga"
             page.route(search_url, lambda route: route.fulfill(body="Search received"))

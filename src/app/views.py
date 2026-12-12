@@ -2397,25 +2397,15 @@ def delete_game_session(request, game_id, session_kind, session_id):
 
 
 @never_cache
+@require_GET
 def library_suggestions(request):
     """Suggest titles already tracked by this account."""
-    from app.templatetags.app_tags import media_url
+    from app.library_search import suggestions
 
-    kind = request.GET.get("media_type")
     term = request.GET.get("q", "").strip()[:100]
-    if len(term) < 2 or kind not in {"tv", "season", "movie", "anime", "manga", "game", "book", "comic", "youtube"}:
-        return JsonResponse({"results": []})
-    model = apps.get_model("app", "tv" if kind == "youtube" else kind)
-    matches = model.objects.filter(
-        user=request.user, item__media_type=kind, item__title__icontains=term,
-    ).order_by("item__title").select_related("item")
-    results = {}
-    for match in matches[:24]:
-        item = display_metadata(match.item, request.user)
-        results[item.pk] = {"title": str(item), "image": item.image, "url": media_url(item)}
-        if len(results) == 5:
-            break
-    return JsonResponse({"results": list(results.values())})
+    kind = request.GET.get("media_type", "all")
+    results = suggestions(request.user, term, kind) if len(term) >= 2 else []
+    return JsonResponse({"results": results})
 
 
 def _offer_undo(response, watch):

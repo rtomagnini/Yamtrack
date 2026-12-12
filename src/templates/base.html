@@ -330,14 +330,7 @@
                   <form method="get"
                         action="{% url 'search' %}"
                         role="search"
-                        class="app-header-search" data-suggestions="{% url 'library_suggestions' %}"
-                        x-data="{
-                          placeholder: '',
-                          updatePlaceholder(select) {
-                            const label = select.selectedOptions[0]?.textContent.trim().toLowerCase();
-                            this.placeholder = matchMedia('(max-width: 47.99rem)').matches ? 'Search...' : label ? 'Search ' + label + '...' : 'Search...';
-                          }
-                        }">
+                        class="app-header-search" data-suggestions="{% url 'library_suggestions' %}">
                     <div class="app-header-query">
                       <button type="submit" aria-label="Search" class="app-header-search-button theme-hover">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
@@ -351,13 +344,10 @@
                              class="filter-search-input"
                              aria-label="Search query"
                              value="{{ request.GET.q }}"
-                             placeholder="Search {{ search_type|media_type_readable_plural|lower }}..."
-                             :placeholder="placeholder || undefined">
+                             placeholder="Search library...">
                     </div>
                     <div class="app-header-media-type">
-                      <select name="media_type" aria-label="Media type" class="filter-control"
-                              x-init="updatePlaceholder($el)"
-                              @change="updatePlaceholder($el)">
+                      <select name="media_type" aria-label="Media type" class="filter-control">
                         {% for type in search_types %}
                           <option value="{{ type.value }}" {% if type.value == search_type %}selected{% endif %}>{{ type.display }}</option>
                         {% endfor %}
