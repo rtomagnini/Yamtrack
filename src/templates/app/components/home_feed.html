@@ -1,9 +1,11 @@
 {% load app_tags %}
 
 <div id="home-feed" class="space-y-8">
+  <div id="home-sections">
   {% for media_type, media_list in preferred_sections|add:remaining_sections %}
     {% include "app/components/home_section.html" with priority_posters=forloop.first %}
   {% endfor %}
+  </div>
   {% include "app/components/home_caught_up.html" %}
   <div id="home-empty-state"
        tabindex="-1"

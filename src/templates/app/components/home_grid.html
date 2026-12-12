@@ -4,7 +4,7 @@
 {% for media in media_list.items %}
   {% with item=media.item|metadata_for:request.user %}
   <div class="media-action-card relative flex flex-col theme-surface rounded-lg shadow-lg transition-all duration-300"
-       x-data="mediaCardActions"
+       data-home-item="{{ item.media_type }}-{{ media.id }}" x-data="mediaCardActions"
        :class="{ 'media-action-card-open': actionsOpen }">
     <div class="media-poster relative shrink-0{% if item.media_type == MediaTypes.YOUTUBE.value %} media-poster-square{% endif %}"
          @pointerenter="posterHovered = $event.pointerType === 'mouse'"
@@ -72,7 +72,7 @@
         <span class="poster-meter"><i style="width:{% widthratio media.progress media.max_progress 100 %}%"></i></span>
       {% endif %}
       {% include "app/components/media_poster_link.html" %}
-      {% include "app/components/media_card_actions.html" with title=item return_url=home_url %}
+      {% include "app/components/media_card_actions.html" with title=item return_url=home_url on_home=True %}
     </div>
 
     <div class="flex flex-1 flex-col gap-3 p-3">

@@ -847,3 +847,20 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
 #caught-up img { width:36px; height:54px; object-fit:cover; border-radius:6px }
 #caught-up strong { flex:1; font-weight:550; overflow-wrap:anywhere }
 #caught-up span { max-width:42%; text-align:right; color:#bfb5ff; font-size:.8rem }
+
+#home-sections { display:grid; gap:2rem; grid-template-columns:minmax(0,1fr) }
+#home-sections:empty { display:none }
+[data-home-item][hidden], .hidden-summary[hidden] { display:none }
+.section-toggle b { font-weight:inherit }
+#manage-home { position:relative }
+#manage-home.has-hidden::after { content:""; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:#b9a3ff }
+#home-settings { width:min(440px,94vw); max-height:85dvh; margin:auto; padding:20px; border-radius:20px; color:inherit; border:1px solid var(--theme-outline) }
+#home-settings::backdrop { background:#070812b8 }
+#home-settings form, #home-settings li { display:flex; align-items:center; gap:6px; justify-content:space-between; margin-block:8px }
+#home-settings li { padding:5px 6px 5px 14px; background:var(--theme-chrome); border-radius:12px }
+#home-settings li span { flex:1; font-size:.875rem; overflow-wrap:anywhere }
+#home-settings section,#home-order { margin-top:1rem }
+#home-order span { cursor:grab; touch-action:none; user-select:none; padding-block:12px }
+#home-order span::before { content:"\283f"; color:#9499af; margin-right:12px }
+#home-order button { font-size:1.15rem; min-width:40px }
+#home-order li.dragging { background:var(--theme-selected); outline:1px solid var(--theme-focus) }
