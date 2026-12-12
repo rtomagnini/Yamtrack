@@ -190,7 +190,7 @@ if (settingsNav) {
 }
 function imageFallback(img) {
   if (!(img instanceof HTMLImageElement) || !img.closest('main') || img.classList.contains('lazyload')) return;
-  if (img.matches('.detail-backdrop')) {
+  if (img.matches('.detail-backdrop, .poster-light img')) {
     img.remove();
     return;
   }

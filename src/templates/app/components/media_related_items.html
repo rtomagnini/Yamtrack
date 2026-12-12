@@ -3,8 +3,21 @@
 {% for name, related_items in media.related.items %}
   {% if related_items %}
     <section data-related="{{ name }}" class="{% if not forloop.last %}mb-8{% endif %}">
-      <h2 class="text-xl font-bold mb-4">{{ name|no_underscore|title }}</h2>
-      <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4">
+      <div class="related-heading">
+        <h2 class="text-xl font-bold">{{ name|no_underscore|title }}</h2>
+        {% if name == 'recommendations' %}
+          <div class="rail-controls" hidden>
+            <button type="button" class="filter-control" aria-label="Previous recommendations" aria-controls="recommendations">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+            </button>
+            <button type="button" class="filter-control" aria-label="Next recommendations" aria-controls="recommendations">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </div>
+        {% endif %}
+      </div>
+      <div {% if name == 'recommendations' %}id="recommendations" tabindex="0" role="region" aria-label="Recommendations"
+           {% else %}class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4"{% endif %}>
         {% for item in related_items %}
           {% include "app/components/media_card.html" with item=item title=item.season_title|default:item.title media=None %}
         {% endfor %}
