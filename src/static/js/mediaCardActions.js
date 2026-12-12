@@ -26,24 +26,41 @@ document.addEventListener('alpine:init', () => {
     },
 
     dismissPosterActions() {
-      this.actionsOpen = false;
+      this.closeActions();
       this.posterTapped = false;
     },
 
     toggleActions() {
-      this.actionsOpen = !this.actionsOpen;
-      if (this.actionsOpen) this.$nextTick(() => this.$refs.firstAction.focus());
+      if (this.actionsOpen) return this.closeActions();
+      const menu = this.$refs.actionMenu;
+      this.actionsOpen = true;
+      if (matchMedia('(max-width: 47.99rem)').matches) menu.showModal();
+      else menu.show();
+      this.$refs.firstAction.focus({preventScroll:true});
+    },
+
+    closeBackdrop(event) {
+      const rect = this.$refs.actionMenu.getBoundingClientRect();
+      if (event.clientY < rect.top || event.clientX < rect.left || event.clientX > rect.right) {
+        this.closeActions(true);
+      }
+    },
+
+    closeActions(refocus = false) {
+      if (!this.actionsOpen) return;
+      this.actionsOpen = false;
+      this.$refs.actionMenu.close();
+      if (refocus) this.$refs.actions.focus({preventScroll:true});
     },
 
     closeActionsOnEscape(event) {
       if (!this.actionsOpen) return;
       event.stopPropagation();
-      this.actionsOpen = false;
-      this.$refs.actions.focus();
+      this.closeActions(true);
     },
 
     openDialog(name) {
-      this.actionsOpen = false;
+      this.closeActions();
       this[`${name}Open`] = true;
       this.$nextTick(() => this.$refs[`${name}Dialog`].focus());
     },
