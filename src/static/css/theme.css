@@ -609,3 +609,17 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   .episode-toolbar .filter-control,.episode-toolbar .filter-segments a { font-size:.75rem; padding-inline:.55rem; }
   [data-episode-card] { scroll-margin-top:17rem; }
 }
+
+[data-video-card] { border-radius:1rem; box-shadow:0 6px 20px #0002; }
+.video-runtime { position:absolute; bottom:.6rem; right:.6rem; padding:.2rem .45rem; border-radius:.4rem; background:#090911df; color:white; font-size:.75rem; font-weight:600; }
+.video-title { font-size:1rem; font-weight:650; line-height:1.45; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+.video-byline { display:flex; align-items:center; gap:.7rem; margin:.9rem 0 1.1rem; font-size:.82rem; }
+.video-byline strong { font-weight:550; }
+.video-byline time { display:block; font-size:.76rem; color:#b4b8cb; }
+.video-footer { margin-top:auto; padding-top:.7rem; border-top:1px solid var(--theme-outline); }
+.video-footer button[title="Delete video"] { background:#ff63631a; color:#ff9898; }
+.video-footer button[title="Delete video"]:hover { background:#8d2839; color:white; }
+.video-footer :is(button[title],a[title]) { min-width:44px; min-height:44px; display:inline-grid; place-items:center; }
+@media(max-width:40rem) {
+  dialog.youtube-comments-dialog { margin:auto 0 0; width:100%; max-width:100%; border-radius:1.3rem 1.3rem 0 0; padding-bottom:max(1rem,env(safe-area-inset-bottom)); }
+}

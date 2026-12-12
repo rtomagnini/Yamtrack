@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Youtubes - Yamtrack{% endblock %}
+{% block title %}YouTube Videos - Yamtrack{% endblock %}
 
 {% block content %}
-<h1 class="text-3xl font-bold mb-6">Youtubes</h1>
+<h1 class="text-3xl font-bold mb-6">YouTube Videos</h1>
 
-<div x-data="{ search: '{{ search }}', status: '{{ current_status }}', sort: '{{ current_sort }}', layout: '{{ current_layout|default:'grid' }}', statusLabels: { all: 'All', watched: 'Watched', unwatched: 'Unwatched' }, sortLabels: { title: 'Title', air_date: 'Air date', runtime: 'Runtime', end_date: 'End date' }, openStatus: false, openSort: false }">
+<div x-data="{ search: '{{ search|escapejs }}', status: '{{ current_status }}', sort: '{{ current_sort }}', layout: '{{ current_layout|default:'grid' }}', statusLabels: { all: 'All', watched: 'Watched', unwatched: 'Unwatched' }, sortLabels: { title: 'Title', air_date: 'Air date', runtime: 'Runtime', end_date: 'End date' }, openStatus: false, openSort: false }">
   <form id="youtube-filter-form" x-ref="filterForm" class="hidden"
     hx-get="{% url 'youtubes' %}"
     hx-target="#youtube-content"
