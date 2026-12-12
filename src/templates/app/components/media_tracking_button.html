@@ -53,7 +53,7 @@
          @click.outside="trackOpen = false"
          @click.stop>
       {# stop click propagation to avoid resetting the modal because this one doesn't have click once #}
-      <div id="{% component_id 'track' media current_instance.id %}"></div>
+      <div data-modal-content id="{% component_id 'track' media current_instance.id %}"></div>
     </div>
   </div>
 </div>

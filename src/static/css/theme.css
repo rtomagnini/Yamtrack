@@ -542,7 +542,7 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   .media-action-card:hover { box-shadow:0 10px 24px #0005,0 0 0 1px #b3a5ff55; }
   .media-action-card:hover .media-poster > img { filter:brightness(1.08); }
 }
-.media-poster { background:linear-gradient(135deg,#353148,#212234); border-radius:1rem 1rem 0 0; }
+.media-poster { background:linear-gradient(135deg,#35314899,#21223488) #242434; border-radius:1rem 1rem 0 0; }
 .media-poster > img { transition:filter .18s; }
 .poster-meter { position:absolute; inset:auto 0 0; height:3px; background:#15131bb0; overflow:hidden; }
 .poster-meter i { display:block; height:100%; background:#a28bff; }
@@ -909,3 +909,39 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
   transform-origin:left; animation:loading-line 1.4s ease-out forwards;
 }
 @keyframes loading-line { from { transform:scaleX(.05) } to { transform:scaleX(.96) } }
+
+/* Keep loading feedback within the final artwork and dialog bounds. */
+:is(.media-poster, .episode-thumbnail-container) > img:is(.lazyload, .lazyloading),
+img.art-pending { opacity:0 }
+.episode-thumbnail-container:has(> img:is(.lazyload,.lazyloading)) { background:#252637 }
+[data-modal-content][aria-busy=true] > * { display:none }
+[data-modal-content] > p[role=alert],
+[data-modal-content][aria-busy=true]::before {
+  display:block;
+  padding:1.5rem;
+  border:1px solid #ffffff14;
+  border-radius:1rem;
+  background-color:#232431;
+}
+[data-modal-content][aria-busy=true]::before {
+  content:"";
+  height:min(18rem,60dvh);
+  background-image:linear-gradient(#43445b 0 0),linear-gradient(#36374a 0 0),
+    linear-gradient(#36374a 0 0),linear-gradient(#514e87 0 0);
+  background-repeat:no-repeat;
+  background-position:left 1.5rem top 12%, center 35%, center 59%, right 1.5rem bottom 11%;
+  background-size:42% 6%, calc(100% - 3rem) 15%, calc(100% - 3rem) 15%, 28% 12%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  @view-transition { navigation:auto }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration:.16s }
+  .media-poster > img, .episode-thumbnail-container > img,
+  .media-overview-poster, [data-video-card] > .aspect-video > img {
+    transition:opacity .2s ease-out, filter .18s;
+  }
+  :is(.media-poster, .episode-thumbnail-container, [data-video-card] > .aspect-video):has(> img:is(.lazyloading,.art-pending)),
+  [data-modal-content][aria-busy=true]::before {
+    animation:loading-pulse 1.3s ease-in-out 4;
+  }
+}
+@keyframes loading-pulse { 50% { background-color:#3a3b54 } }
