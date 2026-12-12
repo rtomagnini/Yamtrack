@@ -65,6 +65,12 @@
         </div>
       {% endif %}
 
+      {% if media.pending_episode_numbers %}
+        <span class="available-dot" title="Episodes available" aria-label="Episodes available"></span>
+      {% endif %}
+      {% if media.max_progress and item.media_type != 'movie' and item.media_type != 'youtube' and item.media_type != 'game' and item.media_type != 'book' %}
+        <span class="poster-meter"><i style="width:{% widthratio media.progress media.max_progress 100 %}%"></i></span>
+      {% endif %}
       {% include "app/components/media_poster_link.html" %}
       {% include "app/components/media_card_actions.html" with title=item return_url=home_url %}
     </div>

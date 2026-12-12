@@ -3,15 +3,22 @@
 {% if media_list.items %}
   <section id="home-section-{{ media_type }}"
            data-home-section
+           x-data="{ folded: preference('fold:{{ media_type }}', false) }"
            data-sort="{{ current_sort }}"
            aria-labelledby="home-heading-{{ media_type }}"
            tabindex="-1">
     <h2 id="home-heading-{{ media_type }}" class="text-xl font-semibold mb-4">
-      {{ media_type|media_type_readable_plural }}
+      <button class="section-toggle" type="button" :aria-expanded="!folded"
+              @click="folded = !folded; remember('fold:{{ media_type }}', folded)">
+        {% if media_type == 'youtube' %}YouTube Channels{% else %}{{ media_type|media_type_readable_plural }}{% endif %}
+        <small>{{ media_list.total }}</small><span aria-hidden="true">&rsaquo;</span>
+      </button>
     </h2>
+    <div x-show="!folded">
     <div id="media-grid-{{ media_type }}" class="media-grid">
       {% include "app/components/home_grid.html" %}
     </div>
     {% include "app/components/home_pager.html" %}
+    </div>
   </section>
 {% endif %}

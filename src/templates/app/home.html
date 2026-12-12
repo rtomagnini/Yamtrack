@@ -17,13 +17,13 @@
       margin-inline: -.5rem;
     }
     .home-progress-button {
-      width: 2.5rem;
+      width: 2.75rem;
       height: 2.75rem;
       border-radius: .375rem;
     }
     .home-progress-button > svg {
-      width: 1.25rem;
-      height: 1.25rem;
+      width: 1.65rem;
+      height: 1.65rem;
       padding: .25rem;
       border-radius: .375rem;
       background: var(--theme-field);
@@ -43,7 +43,10 @@
     <form id="home-page-state" hidden></form>
     <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8">
       <h1 class="text-3xl font-bold text-center w-full sm:w-auto">In Progress</h1>
-      {% include "app/components/home_sort.html" %}
+      <div class="flex items-center gap-2">
+        <a class="filter-control" href="{% url 'home' %}?sort=recent" {% if current_sort == 'recent' %}aria-current="true"{% endif %}>Recent</a>
+        {% include "app/components/home_sort.html" %}
+      </div>
     </div>
 
     {% include "app/components/home_feed.html" %}
