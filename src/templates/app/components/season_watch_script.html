@@ -5,16 +5,73 @@
     const regionIds = ['season-tracker-control', 'season-tracking-history', 'season-episodes'];
     let retryRefresh;
 
+    let navigation;
+    async function fragments(url, signal) {
+      const response = await fetch(url, {
+        cache: 'no-store', signal, headers: { 'X-Season-Fragment': '1' },
+      });
+      if (!response.ok || response.headers.get('X-Season-Fragment') !== '1') throw new Error();
+      return new DOMParser().parseFromString(await response.text(), 'text/html');
+    }
+
+    async function navigate(url, back = false) {
+      navigation?.abort();
+      navigation = new AbortController();
+      const {signal} = navigation;
+      const current = document.getElementById('season-episodes');
+      current.setAttribute('aria-busy', 'true');
+      try {
+        const fragment = await fragments(url, signal);
+        if (signal.aborted) return;
+        const episodes = fragment.getElementById('season-episodes');
+        if (!episodes || !current.isConnected) throw new Error();
+        if (!back) history.pushState({episodeFilter:true}, '', url);
+        htmx.swap(current, episodes.outerHTML, {swapStyle:'outerHTML'});
+        const sync = document.querySelector('.detail-actions [name=return_url]');
+        if (sync) sync.value = location.pathname + location.search;
+        const updated = document.getElementById('season-episodes');
+        const target = document.getElementById(url.hash.slice(1)) || updated;
+        if (!back) {
+          target.scrollIntoView({block:'start'});
+          target.querySelector('[data-episode-heading], [data-episode-track]')?.focus({preventScroll:true});
+        }
+      } catch {
+        if (!signal.aborted) location.assign(url);
+      } finally {
+        if (!signal.aborted) current.removeAttribute('aria-busy');
+      }
+    }
+
+    // Modals outside the episode list survive filter and pagination changes.
+    document.addEventListener('htmx:configRequest', event => {
+      if (event.detail.verb === 'get' && event.detail.elt.closest('.detail-actions, #season-tracker-control, #season-tracking-history')
+          && event.detail.parameters.return_url !== undefined) {
+        event.detail.parameters.return_url = encodeURIComponent(location.pathname + location.search);
+      }
+    });
+    const seasonPath = location.pathname;
+    let activeQuery = location.search;
+    document.addEventListener('click', event => {
+      const link = event.target.closest('#season-episodes .episode-toolbar a, #season-episodes nav[aria-label="Episode pages"] a');
+      if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (warning.dataset.busy || warning.dataset.refreshRequired) return;
+      const url = new URL(link.href);
+      if (url.origin !== location.origin || url.pathname !== seasonPath) return;
+      event.preventDefault();
+      navigate(url).then(() => { activeQuery = location.search; });
+    });
+    window.addEventListener('popstate', () => {
+      if (location.pathname !== seasonPath || location.search === activeQuery) return;
+      activeQuery = location.search;
+      navigate(new URL(location.href), true);
+    });
+
     window.refreshSeasonWatch = async (number, refocus) => {
+      navigation?.abort();
+      document.getElementById('season-episodes')?.removeAttribute('aria-busy');
       retryRefresh = () => window.refreshSeasonWatch(number, refocus);
       try {
-        const response = await fetch(window.location.href, {
-          cache: 'no-store',
-          headers: { 'X-Season-Fragment': '1' },
-        });
-        if (!response.ok || response.headers.get('X-Season-Fragment') !== '1') throw new Error();
-
-        const fragment = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const fragment = await fragments(window.location.href);
         const updates = regionIds.map(id => [document.getElementById(id), fragment.getElementById(id)]);
         if (updates.some(([current, replacement]) => !current || !replacement)) throw new Error();
 
@@ -52,6 +109,7 @@
           if (page === '1') url.searchParams.delete('page');
           else url.searchParams.set('page', page);
           window.history.replaceState(window.history.state, '', url);
+          activeQuery = url.search;
         }
 
         warning.hidden = true;

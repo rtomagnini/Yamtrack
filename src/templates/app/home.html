@@ -44,7 +44,9 @@
     <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8">
       <h1 class="text-3xl font-bold text-center w-full sm:w-auto">In Progress</h1>
       <div class="flex items-center gap-2">
-        <a class="filter-control" href="{% url 'home' %}?sort=recent" {% if current_sort == 'recent' %}aria-current="true"{% endif %}>Recent</a>
+        <a class="filter-control" href="{% url 'home' %}?sort=recent"
+           hx-get="{% url 'home' %}?sort=recent" hx-target="#home-feed" hx-swap="outerHTML show:none"
+           hx-include="#home-page-state" data-home-sort-option>Recent</a>
         {% include "app/components/home_sort.html" %}
         <button id="manage-home" type="button" class="filter-control" title="Customize Home"
                 aria-label="Customize Home" aria-haspopup="dialog">
@@ -93,9 +95,10 @@
         return;
       }
 
-      const control = elt.closest(sorting ? '#home-sort' : '[data-home-pager]');
+      const control = sorting ? document.getElementById('home-sort') : elt.closest('[data-home-pager]');
       const error = control.querySelector('[data-home-error]');
       const request = {
+        recent: sorting && !elt.closest('#home-sort'),
         kind: sorting ? 'sort' : 'more',
         hadFocus: document.activeElement === elt,
         cards: section?.querySelector('.media-grid').children.length,
@@ -123,7 +126,7 @@
 
           const updatedSection = section && document.getElementById(section.id);
           const card = updatedSection?.querySelector('.media-grid').children[request.cards];
-          const focusTarget = sorting ? document.getElementById('home-sort-button')
+          const focusTarget = sorting ? (request.recent ? elt : document.getElementById('home-sort-button'))
             : card?.querySelector('a[title]') || updatedSection || (emptyState.hidden ? null : emptyState);
           focusTarget?.focus({ preventScroll: true });
         });

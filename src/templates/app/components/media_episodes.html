@@ -310,13 +310,13 @@
     {% else %}
       <div class="text-center py-8 text-gray-400">
         {% if current_filter == 'watched' %}
-          No hay episodios vistos en esta temporada.
+          No watched episodes this season.
         {% elif current_filter == 'skipped' %}
           No skipped episodes.
         {% elif current_filter == 'unwatched' %}
-          No hay episodios sin ver en esta temporada.
+          You are up to date.
         {% else %}
-          No hay episodios disponibles para esta temporada.
+          No episodes available this season.
         {% endif %}
       </div>
     {% endif %}

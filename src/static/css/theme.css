@@ -901,3 +901,11 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
 #home-order span::before { content:"\283f"; color:#9499af; margin-right:12px }
 #home-order button { font-size:1.15rem; min-width:40px }
 #home-order li.dragging { background:var(--theme-selected); outline:1px solid var(--theme-focus) }
+
+#season-episodes { scroll-margin-top:4.25rem }
+#season-episodes[aria-busy=true] > :not(.episode-toolbar) { opacity:.55; pointer-events:none; transition:opacity .15s }
+#season-episodes[aria-busy=true] .episode-toolbar::after {
+  content:""; position:absolute; inset:auto 0 0; height:2px; background:var(--theme-focus);
+  transform-origin:left; animation:loading-line 1.4s ease-out forwards;
+}
+@keyframes loading-line { from { transform:scaleX(.05) } to { transform:scaleX(.96) } }
