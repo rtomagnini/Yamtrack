@@ -2,9 +2,10 @@
 
 {# Episodes List #}
 {% if media.episodes or current_filter != 'all' or media_type == MediaTypes.SEASON.value %}
-  <div class="w-full"
+  <div class="w-full episode-stream" x-data="{ compact: preference('compactEpisodes', false), months: preference('episodeMonths', false) }"
+       :class="{ 'compact-episodes': compact }"
        {% if media_type == MediaTypes.SEASON.value %}id="season-episodes" data-page="{{ episodes_page.number }}"{% endif %}>
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
+    <div class="episode-toolbar flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
       <h2 class="text-xl font-bold" {% if media_type == MediaTypes.SEASON.value %}data-episode-heading tabindex="-1"{% endif %}>{% if is_youtube_channel %}Videos{% else %}Episodes{% endif %}</h2>
       <div class="flex flex-wrap items-center gap-2">
         {% if is_youtube_channel %}
@@ -25,6 +26,13 @@
               {% endfor %}
             </select>
           </form>
+        {% endif %}
+        {% if not is_youtube_channel %}
+          {% if next_pending != None %}
+            <a class="filter-control" href="{% querystring filter='unwatched' sort='asc' page=None %}#season-episode-{{ next_pending }}">Next E{{ next_pending }}</a>
+          {% endif %}
+          <button type="button" class="filter-control" :aria-pressed="compact" @click="compact=!compact; remember('compactEpisodes',compact)">Compact</button>
+          <button type="button" class="filter-control" :aria-pressed="months" @click="months=!months; remember('episodeMonths',months)">Months</button>
         {% endif %}
         <nav class="filter-segments" aria-label="{% if is_youtube_channel %}Video filters{% else %}Episode filters{% endif %}">
           <a href="{% querystring filter='all' page=None %}" {% if current_filter == 'all' or not current_filter %}aria-current="true"{% endif %}>All</a>
@@ -53,7 +61,13 @@
     {% if media.episodes %}
     <div class="space-y-6">
       {% for episode in episodes_page|default:media.episodes %}
+        {% if not is_youtube_channel %}
+          {% ifchanged episode.air_date|slice:":7" %}
+            <h3 x-show="months" x-cloak class="month-marker">{{ episode.air_date|slice:":7"|default:"Undated" }}</h3>
+          {% endifchanged %}
+        {% endif %}
         <div class="theme-surface rounded-lg overflow-hidden shadow-lg" data-episode-card
+             data-state="{% if episode.skipped %}skipped{% elif episode.history %}watched{% else %}pending{% endif %}"
            {% if is_youtube_channel %}
              id="youtube-video-{{ episode.id }}" style="scroll-margin-top: 5rem"
            {% elif media_type == MediaTypes.SEASON.value %}
@@ -82,7 +96,7 @@
                       </div>
                     </div>
                     <p class="text-sm text-gray-400">
-                      {% if is_youtube_channel %}Video{% else %}Episode{% endif %} {{ episode.episode_number }} • {% if episode.air_date %}{{ episode.air_date }}{% elif is_youtube_channel %}Unknown year{% else %}Unknown air date{% endif %}{% if episode.runtime %} • {{ episode.runtime }} min{% endif %}
+                      {% if episode.air_date == today_iso %}<b class="text-indigo-400">Today &middot; </b>{% endif %}{% if is_youtube_channel %}Video{% else %}Episode{% endif %} {{ episode.episode_number }} • {% if episode.air_date %}{{ episode.air_date }}{% elif is_youtube_channel %}Unknown year{% else %}Unknown air date{% endif %}{% if episode.runtime %} • {{ episode.runtime }} min{% endif %}
                     </p>
                   </div>
                   <div class="flex space-x-2{% if is_youtube_channel %} youtube-episode-actions{% endif %}">

@@ -30,6 +30,9 @@
     </div>
   {% endif %}
 
+  {% if media_type == 'season' and season_episode_count %}
+    <progress class="season-meter" aria-label="Season progress" value="{{ watched_episode_count }}" max="{{ season_episode_count }}"></progress>
+  {% endif %}
   <div class="media-tracking-actions flex flex-wrap items-center">
     <button type="button"
             class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors cursor-pointer"

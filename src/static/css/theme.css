@@ -592,3 +592,20 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   .game-detail-content > :first-child { grid-area:content; min-width:0; }
   .game-detail-content > .game-related { grid-area:recommendations; }
 }
+
+.season-meter { width:min(100%, 22rem); height:.35rem; display:block; accent-color:var(--theme-focus); margin-bottom:.9rem; }
+.episode-toolbar { position:sticky; top:4rem; z-index:5; background:var(--theme-canvas); padding:.75rem 0; }
+.episode-toolbar [aria-pressed=true] { background:var(--theme-selected); border-color:var(--theme-focus); }
+[data-episode-card] { scroll-margin-top:12rem; }
+[data-episode-card][data-state=watched] .episode-thumbnail-container { opacity:.62; }
+[data-episode-card][data-state=skipped] { border-left:3px solid #e6a14c; }
+[data-episode-card]:target { outline:2px solid var(--theme-focus); }
+.month-marker { font-weight:650; color:var(--theme-focus); }
+.compact-episodes .episode-thumbnail-container { display:none; }
+.compact-episodes [data-episode-card] { margin-block:.45rem; }
+.compact-episodes [data-episode-card] > div > .py-3 { padding-block:.45rem; }
+@media(max-width:47.99rem) {
+  .episode-toolbar > div { gap:.35rem; }
+  .episode-toolbar .filter-control,.episode-toolbar .filter-segments a { font-size:.75rem; padding-inline:.55rem; }
+  [data-episode-card] { scroll-margin-top:17rem; }
+}

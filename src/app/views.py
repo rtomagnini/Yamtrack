@@ -650,6 +650,8 @@ def season_details(request, source, media_id, title, season_number):  # noqa: AR
     for episode in season_metadata["episodes"]:
         episode["skipped"] = episode["episode_number"] in skipped_numbers
 
+    pending = [row["episode_number"] for row in season_metadata["episodes"]
+               if not row.get("history") and not row["skipped"]]
     episode_filter = request.GET.get("filter", "all")
     if episode_filter == "unwatched":
         season_metadata["episodes"] = [
@@ -693,6 +695,8 @@ def season_details(request, source, media_id, title, season_number):  # noqa: AR
         "current_instance": current_instance,
         "watched_episode_count": len(watched_numbers),
         "season_episode_count": len(watched_numbers | listed_numbers),
+        "next_pending": min(pending, default=None),
+        "today_iso": timezone.localdate().isoformat(),
         "current_filter": episode_filter,
         "current_sort": sort_order,
         "episodes_page": episodes_page,
