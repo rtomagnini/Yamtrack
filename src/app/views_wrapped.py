@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from app.helpers import minutes_to_hhmm
 from app.models import AnnualWrapped
 from app.wrapped import publication_date
 
@@ -23,11 +24,26 @@ def wrapped(request, year=None):
     release = publication_date(year)
     archive = set(recaps.values_list("year", flat=True))
     archive.add(today.year)
+    data = recap.data if recap else {}
+    watch = data.get("estimated_minutes", 0)
+    total = watch + data.get("recorded_minutes", 0)
+    covers = []
+    for item in data.get("favorites", []):
+        if item.get("image") and item["image"] not in covers:
+            covers.append(item["image"])
+    for group in data.get("counts", []):
+        for item in group.get("top", []):
+            if item.get("image") and item["image"] not in covers:
+                covers.append(item["image"])
     return render(
         request,
         "app/wrapped.html",
         {
             "recap": recap,
+            "data": data,
+            "covers": covers[:3],
+            "total_time": minutes_to_hhmm(total) if total else "",
+            "watch_share": round(100 * watch / total) if total else 0,
             "year": year,
             "period_start": date(year, 1, 1),
             "publication_date": release,

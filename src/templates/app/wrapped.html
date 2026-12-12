@@ -1,221 +1,169 @@
 {% extends "base.html" %}
 {% load humanize l10n %}
 
-{% block title %}Wrapped {{ year }} · Yamtrack{% endblock title %}
+{% block title %}Wrapped {{ year|unlocalize }} · Yamtrack{% endblock title %}
 
 {% block extra_head %}
-  <style>
-    .wrapped { max-width: 66rem; margin-inline: auto; padding-block: 1rem 2rem; }
-    .wrapped-nav, .wrapped-controls, .wrapped-archive { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
-    .wrapped-nav, .wrapped-controls { justify-content: space-between; }
-    .wrapped-archive a, .wrapped-controls button { border: 1px solid #6c6388; border-radius: .75rem; padding: .5rem .85rem; }
-    .wrapped-archive a[aria-current], .wrapped-controls button:hover:not(:disabled) { background: #6656a6; color: white; }
-    .wrapped-controls button:disabled { opacity: .4; }
-    .wrapped-controls button { min-height: 2.75rem; }
-    .wrapped-controls { margin-block: .9rem; }
-    .wrapped-panel {
-      margin-top: 1rem; border: 1px solid #ffffff27; border-radius: 1.5rem;
-      padding: clamp(1rem, 4vw, 3rem); min-height: 24rem;
-      background: radial-gradient(ellipse at top right, var(--accent, #58377d), transparent 72%), #171526;
-      box-shadow: 0 1.2rem 2.8rem #09081545;
-      color: #f9f6ff; display: grid; align-content: center; gap: 1.2rem;
-    }
-    .wrapped-panel:nth-child(2) { --accent: #304568; }
-    .wrapped-panel:nth-child(3) { --accent: #5b365e; }
-    .wrapped-panel:nth-child(4) { --accent: #563a51; }
-    .wrapped-panel:nth-child(5) { --accent: #31545c; }
-    .wrapped-panel.wrapped-panel--youtube { --accent: #67374b; }
-    .wrapped-panel[hidden], .wrapped-controls[hidden] { display: none; }
-    .wrapped-panel h1, .wrapped-panel h2 { font-size: clamp(2rem, 5.5vw, 4rem); line-height: 1.05; font-weight: 750; letter-spacing: -.045em; overflow-wrap: anywhere; }
-    .wrapped-panel p { color: #e0d6ef; }
-    .wrapped-year { color: #bfb0fb; font-weight: 750; }
-    .wrapped-hero {
-      background: radial-gradient(ellipse at 85% 12%, #6851a4, transparent 63%),
-        radial-gradient(ellipse at 32% 100%, #482b58, transparent 70%), #20172f;
-      grid-template-columns: minmax(0, 1fr) minmax(0, .8fr);
-      align-items: center;
-    }
-    .wrapped-hero > div:first-child { display: grid; align-content: center; gap: 1rem; }
-    .wrapped-hero .wrapped-metrics { grid-column: 1 / -1; }
-    .wrapped-hero-year {
-      font-size: clamp(4rem, 12vw, 10rem); line-height: .9; font-weight: 850;
-      letter-spacing: -.09em; background: linear-gradient(135deg, #f8d3f0, #b9a7ff 85%);
-      background-clip: text; color: transparent; padding-right: .1em; justify-self: center;
-      font-variant-numeric: tabular-nums;
-    }
-    .wrapped-progress { display: flex; flex: 1; align-items: center; gap: .35rem; max-width: 24rem; }
-    .wrapped-progress button { flex: 1; border: 0; border-radius: 0; padding: 0; }
-    .wrapped-progress button::before { content: ''; display: block; height: .3rem; background: #82759c68; border-radius: 999px; }
-    .wrapped-progress button[aria-current]::before { background: #bfa7ff; }
-    .wrapped-progress button:hover:not(:disabled) { background: transparent; }
-    .wrapped-progress button:hover::before { background: #eee0ff; }
-    .wrapped-metrics, .wrapped-favorites { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .65rem; }
-    .wrapped-metrics > div, .wrapped-favorites > li {
-      border: 1px solid #685981; background: #ffffff0d; padding: .85rem; border-radius: .85rem;
-    }
-    .wrapped-metrics dt, .wrapped-favorites p { font-size: .85rem; color: #e0d6ef; }
-    .wrapped-metrics dd { font-size: clamp(1.35rem, 3vw, 2rem); font-weight: 700; }
-    .wrapped-favorites img { width: 3rem; height: 4.5rem; border-radius: .35rem; object-fit: cover; margin-bottom: .65rem; }
-    .wrapped-favorites strong { display: block; overflow-wrap: anywhere; }
-    .wrapped-groups { display: grid; gap: .6rem; }
-    .wrapped-group { background: #13101e70; border: 1px solid #ffffff26; border-radius: .85rem; }
-    .wrapped-group summary { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .8rem 1rem; cursor: pointer; }
-    .wrapped-group summary::-webkit-details-marker { display: none; }
-    .wrapped-group summary::after { content: ''; flex: 0 0 .45rem; height: .45rem; border: solid #cebced; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-    .wrapped-group[open] summary::after { transform: rotate(225deg); }
-    .wrapped-group summary > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .wrapped-group summary small { display: block; color: #e0d6ef; font-size: .75rem; }
-    .wrapped-category-share { display: block; width: min(100%, 8rem); height: .22rem; margin-top: .35rem; background: #e1bddd38; border-radius: 999px; overflow: hidden; }
-    .wrapped-category-share::before { content: ''; display: block; width: var(--share); height: 100%; background: #efb4e5; }
-    .wrapped-group-time { color: #f1d2ff; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .wrapped-ranking { padding: .15rem 1rem .75rem; }
-    .wrapped-ranking h3 { margin-bottom: .35rem; color: #decaef; font-size: .78rem; font-weight: 650; }
-    .wrapped-ranking li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) auto; gap: .5rem; align-items: center; padding-block: .45rem; border-top: 1px solid #ffffff1c; }
-    .wrapped-ranking li span:first-child { color: #c9a7f5; font-variant-numeric: tabular-nums; }
-    .wrapped-ranking li strong { font-size: .88rem; overflow-wrap: anywhere; }
-    .wrapped-ranking li small { text-align: right; color: #e0d6ef; font-size: .72rem; white-space: nowrap; }
-    .wrapped-ranking li small span { display: block; }
-    .wrapped-chart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(.15rem, 1vw, .65rem); text-align: center; }
-    .wrapped-chart li { font-size: clamp(.55rem, 1.5vw, .8rem); }
-    .wrapped-bar { display: flex; align-items: end; height: 5.5rem; background: #ffffff10; border-radius: .3rem; overflow: hidden; margin-bottom: .3rem; }
-    .wrapped-bar span { width: 100%; height: var(--size); background: #b6a2ff; }
-    @media (max-width: 38rem) {
-      .wrapped-hero { grid-template-columns: minmax(0, 1fr); }
-      .wrapped-hero-year { order: -1; justify-self: start; }
-      .wrapped-group summary, .wrapped-ranking { padding-inline: .65rem; }
-    }
-  </style>
+  <style>{% include "app/components/wrapped_styles.html" %}</style>
 {% endblock extra_head %}
 
 {% block content %}
   <div class="wrapped">
-    <header class="wrapped-nav">
+    <header class="wrap-heading">
       <strong>Yamtrack Wrapped</strong>
       {% if archive %}
-        <nav class="wrapped-archive" aria-label="Wrapped archive">
+        <nav aria-label="Wrapped archive">
           {% for archived_year in archive %}
             <a href="{% url 'wrapped_year' archived_year %}" {% if archived_year == year %}aria-current="page"{% endif %}>{{ archived_year|unlocalize }}</a>
           {% endfor %}
         </nav>
       {% endif %}
+      {% if recap.is_preview %}<span>Preview</span>{% endif %}
     </header>
-    {% if recap and recap.data.activity_count %}
-      <div x-data="{
+    {% if data.activity_count %}
+      <div class="wrap-story" x-data="{
         index: 0,
         slides: [],
+        touch: null,
         init() {
           this.slides = Array.from(this.$el.querySelectorAll('[data-wrapped-slide]'));
           this.show(0);
         },
-        show(index) {
-          if (index < 0 || index >= this.slides.length) return;
-          this.index = index;
-          this.slides.forEach((slide, position) => { slide.hidden = position !== index; });
+        show(position) {
+          if (position < 0 || position >= this.slides.length) return;
+          this.index = position;
+          this.slides.forEach((slide, i) => { slide.hidden = i !== position; });
+        },
+        swipe(event) {
+          if (!this.touch) return;
+          const dx = event.changedTouches[0].clientX - this.touch.clientX;
+          const dy = event.changedTouches[0].clientY - this.touch.clientY;
+          this.touch = null;
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) {
+            this.show(this.index + (dx < 0 ? 1 : -1));
+          }
         }
       }" @keydown.left.prevent="show(index - 1)" @keydown.right.prevent="show(index + 1)">
-        <nav class="wrapped-controls" aria-label="Wrapped chapters" hidden :hidden="!slides.length">
-          <button type="button" aria-controls="wrapped-slides" @click="show(index - 1)" :disabled="index === 0" aria-label="Previous">←</button>
-          <div class="wrapped-progress">
+        <nav class="wrap-controls" hidden :hidden="!slides.length" aria-label="Wrapped chapters">
+          <button type="button" aria-label="Previous" @click="show(index - 1)" :disabled="index === 0">←</button>
+          <div class="wrap-progress">
             <template x-for="(slide, position) in slides" :key="position">
-              <button type="button" aria-controls="wrapped-slides"
-                      :aria-label="slide.querySelector('h1, h2').textContent"
+              <button type="button" :aria-label="slide.querySelector('h1,h2').textContent.trim()"
                       :aria-current="index === position ? 'step' : null"
-                      @click="show(position)"></button>
+                      :class="{passed: position < index}" @click="show(position)"></button>
             </template>
           </div>
           <span aria-live="polite" x-text="(index + 1) + ' / ' + slides.length"></span>
-          <button type="button" aria-controls="wrapped-slides" @click="show(index + 1)" :disabled="index === slides.length - 1" aria-label="Next">→</button>
+          <button type="button" aria-label="Next" @click="show(index + 1)" :disabled="index === slides.length - 1">→</button>
         </nav>
-        <div id="wrapped-slides" aria-live="polite">
-          <section class="wrapped-panel wrapped-hero" data-wrapped-slide>
-            <div>
-              {% if recap.is_preview %}<span class="wrapped-year">Preview</span>{% endif %}
-              <h1>Your year in media</h1>
-              <p>{{ period_start|date:"j F" }} – {{ recap.period_end|date:"j F" }}</p>
+        <div aria-live="polite" @touchstart.passive="touch = $event.touches.length === 1 ? $event.touches[0] : null"
+             @touchend.passive="swipe($event)" @touchcancel="touch = null">
+          <section class="scene opening" data-wrapped-slide>
+            <div class="sleeve">
+              <p class="eyebrow">{{ period_start|date:"j M" }} — {{ recap.period_end|date:"j M" }}</p>
+              <h1>Your year <br>in media</h1>
+              <div class="year-print">{{ year|unlocalize }}</div>
             </div>
-            <span class="wrapped-hero-year">{{ year|unlocalize }}</span>
-            <dl class="wrapped-metrics">
-              <div><dt>Active days</dt><dd>{{ recap.data.active_days|intcomma }}</dd></div>
-              <div><dt>Activities recorded</dt><dd>{{ recap.data.activity_count|intcomma }}</dd></div>
-            </dl>
+            <div class="artwork" aria-hidden="true">
+              {% for cover in covers %}
+                <div class="poster"><img src="{{ cover }}" alt="" decoding="async" @error="$el.hidden = true"></div>
+              {% endfor %}
+            </div>
+            <div class="intro-footer">
+              <p><b>{{ data.activity_count|intcomma }}</b> activit{{ data.activity_count|pluralize:"y,ies" }} across <b>{{ data.active_days }}</b> day{{ data.active_days|pluralize }}</p>
+              <button class="wrap-action" type="button" x-cloak @click="show(1)">Explore your year <span>→</span></button>
+            </div>
           </section>
-          <section class="wrapped-panel" data-wrapped-slide>
+          {% if data.favorites %}
+            <section class="scene highlights" data-wrapped-slide>
+              <p class="eyebrow">The {{ year|unlocalize }} lineup</p>
+              <h2>Your highlights</h2>
+              <ul class="gallery">
+                {% for favorite in data.favorites %}
+                  <li>
+                    <div class="cover{% if favorite.label == 'Most-watched channel' %} channel{% endif %}">
+                      <span aria-hidden="true">{{ favorite.title|first }}</span>
+                      {% if favorite.image %}<img src="{{ favorite.image }}" alt="" decoding="async" @error="$el.hidden = true">{% endif %}
+                    </div>
+                    <p>{{ favorite.label }}</p>
+                    <strong>{{ favorite.title }}</strong>
+                    <b>{{ favorite.value }}</b>
+                  </li>
+                {% endfor %}
+              </ul>
+            </section>
+          {% endif %}
+          <section class="scene library" data-wrapped-slide>
             <h2>What you enjoyed</h2>
-            <div class="wrapped-groups">
-              {% for item in recap.data.counts %}
+            <div class="rankings">
+              {% for item in data.counts %}
                 {% if item.top %}
-                  {% include "app/components/wrapped_ranking.html" with group=item ranking_label="Top titles" only %}
+                  {% include "app/components/wrapped_ranking.html" with group=item ranking_label="Top titles" expanded=forloop.first only %}
                 {% else %}
                   <p>{{ item.count|intcomma }} {{ item.label }}</p>
                 {% endif %}
               {% endfor %}
             </div>
           </section>
-          {% if recap.data.youtube_categories %}
-            <section class="wrapped-panel wrapped-panel--youtube" data-wrapped-slide>
+          {% if data.youtube_categories %}
+            <section class="scene videos" data-wrapped-slide>
+              <p class="eyebrow">{{ data.youtube_distinct|intcomma }} distinct video{{ data.youtube_distinct|pluralize }}</p>
               <h2>Your YouTube categories</h2>
-              <p>{{ recap.data.youtube_distinct|intcomma }} distinct video{{ recap.data.youtube_distinct|pluralize }}. Category watch times use available video durations.</p>
-              <div class="wrapped-groups">
-                {% for group in recap.data.youtube_categories %}
+              <div class="rankings">
+                {% for group in data.youtube_categories %}
                   {% include "app/components/wrapped_ranking.html" with group=group ranking_label="Top videos by views" youtube=True expanded=forloop.first only %}
                 {% endfor %}
               </div>
+              <p class="note">Watch time uses available video durations.</p>
             </section>
           {% endif %}
-          <section class="wrapped-panel" data-wrapped-slide>
-            <h2>Time well spent</h2>
-            <dl class="wrapped-metrics">
-              <div><dt>Estimated watch time</dt><dd>{{ recap.data.estimated_time }}</dd></div>
-              <div><dt>Recorded play and reading time</dt><dd>{{ recap.data.recorded_time }}</dd></div>
-            </dl>
-            <p>Watch time uses available runtimes. Play and reading time come from your sessions.</p>
-          </section>
-          {% if recap.data.favorites %}
-            <section class="wrapped-panel" data-wrapped-slide>
-              <h2>Your highlights</h2>
-              <ul class="wrapped-favorites">
-                {% for favorite in recap.data.favorites %}
-                  <li>
-                    {% if favorite.image %}<img src="{{ favorite.image }}" alt="" loading="lazy" decoding="async" width="48" height="72">{% endif %}
-                    <p>{{ favorite.label }}</p>
-                    <strong>{{ favorite.title }}</strong>
-                    <p>{{ favorite.value }}</p>
-                  </li>
-                {% endfor %}
-              </ul>
+          {% if total_time %}
+            <section class="scene time" data-wrapped-slide>
+              <div>
+                <h2>Time well spent</h2>
+                <dl>
+                  <div><dt>Estimated watch time</dt><dd>{{ data.estimated_time }}</dd></div>
+                  <div><dt>Recorded play and reading time</dt><dd>{{ data.recorded_time }}</dd></div>
+                </dl>
+                <p class="note">Includes known runtimes and logged sessions.</p>
+              </div>
+              <div class="dial" style="--watch: {{ watch_share|unlocalize }}%">
+                <div><strong>{{ total_time }}</strong><span>Combined time</span></div>
+              </div>
             </section>
           {% endif %}
-          <section class="wrapped-panel" data-wrapped-slide>
-            <h2>Your rhythm</h2>
-            <p>Activities by month</p>
-            <ol class="wrapped-chart">
-              {% for month in recap.data.months %}
+          <section class="scene rhythm" data-wrapped-slide>
+            <p class="eyebrow">Activities by month</p>
+            <h2>{{ data.peak_month }} was your peak</h2>
+            <ol class="months">
+              {% for month in data.months %}
                 <li title="{{ month.label }} · {{ month.count|intcomma }}">
-                  <div class="wrapped-bar" aria-hidden="true"><span style="--size: {{ month.height|unlocalize }}%"></span></div>
-                  {{ month.label }} <span class="sr-only">{{ month.count|intcomma }} activities</span>
+                  <div><span style="--level: {{ month.height|unlocalize }}%" {% if month.height == 100 %}class="peak"{% endif %}></span></div>
+                  <b>{{ month.label }}</b><small>{{ month.count|intcomma }}</small>
                 </li>
               {% endfor %}
             </ol>
-            <dl class="wrapped-metrics">
-              <div><dt>Most active month</dt><dd>{{ recap.data.peak_month }}</dd></div>
-              <div><dt>Longest streak</dt><dd>{{ recap.data.longest_streak }} day{{ recap.data.longest_streak|pluralize }}</dd></div>
-            </dl>
+            <div class="facts">
+              {% if data.peak_day %}<p>Busiest day<strong>{{ data.peak_day }} · {{ data.peak_day_count|intcomma }} activit{{ data.peak_day_count|pluralize:"y,ies" }}</strong></p>{% endif %}
+              <p>Longest streak<strong>{{ data.longest_streak }} day{{ data.longest_streak|pluralize }}</strong></p>
+            </div>
           </section>
-          <section class="wrapped-panel" data-wrapped-slide>
-            <div class="wrapped-year">{{ year|unlocalize }}{% if recap.is_preview %} · Preview{% endif %}</div>
+          <section class="scene finale" data-wrapped-slide>
+            <p class="eyebrow">Yamtrack Wrapped · {{ year|unlocalize }}</p>
             <h2>Your year at a glance</h2>
-            <dl class="wrapped-metrics">
-              <div><dt>Active days</dt><dd>{{ recap.data.active_days|intcomma }}</dd></div>
-              <div><dt>Longest streak</dt><dd>{{ recap.data.longest_streak }} day{{ recap.data.longest_streak|pluralize }}</dd></div>
-              <div><dt>Estimated watch time</dt><dd>{{ recap.data.estimated_time }}</dd></div>
-              <div><dt>Recorded play and reading time</dt><dd>{{ recap.data.recorded_time }}</dd></div>
-            </dl>
+            <div class="facts">
+              <p>Active days<strong>{{ data.active_days|intcomma }}</strong></p>
+              <p>Longest streak<strong>{{ data.longest_streak }} day{{ data.longest_streak|pluralize }}</strong></p>
+              <p>Estimated watch time<strong>{{ data.estimated_time }}</strong></p>
+              <p>Play and reading time<strong>{{ data.recorded_time }}</strong></p>
+            </div>
+            <button type="button" class="wrap-action" x-cloak @click="show(0)">Replay <span>↻</span></button>
           </section>
         </div>
       </div>
     {% else %}
-      <section class="wrapped-panel">
-        <div class="wrapped-year">{{ year|unlocalize }}{% if recap.is_preview %} · Preview{% endif %}</div>
+      <section class="scene">
+        <p class="eyebrow">{{ year|unlocalize }}</p>
         <h1>Your year in media</h1>
         {% if recap %}
           <p>No activity recorded from {{ period_start|date:"j F" }} to {{ recap.period_end|date:"j F" }}.</p>

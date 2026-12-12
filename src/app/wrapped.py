@@ -96,13 +96,19 @@ def _ranked_group(user, label, titles, *, by_time=False):
         "minutes": minutes,
         "time": minutes_to_hhmm(minutes) if minutes else "",
         "top": [
-            {
-                "title": display_metadata(activity.item, user).title,
-                "count": activity.count,
-                "time": minutes_to_hhmm(activity.minutes) if activity.minutes else "",
-            }
+            _ranked_title(user, activity)
             for activity in ordered[:5]
         ],
+    }
+
+
+def _ranked_title(user, activity):
+    item = display_metadata(activity.item, user)
+    return {
+        "title": item.title,
+        "image": item.image,
+        "count": activity.count,
+        "time": minutes_to_hhmm(activity.minutes) if activity.minutes else "",
     }
 
 
@@ -188,6 +194,7 @@ def _build_summary(user, year, end):
         max(monthly, key=lambda month: (monthly[month], -month)) if monthly else None
     )
     peak_value = monthly[peak_month] if peak_month else 0
+    peak_day = min(days, key=lambda day: (-days[day], day), default=None)
     _, longest_streak = calculate_streaks(days, end.date())
     counts = [
         _ranked_group(user, label, titles, by_time=label == "Play sessions")
@@ -198,6 +205,8 @@ def _build_summary(user, year, end):
     return {
         "activity_count": sum(days.values()),
         "active_days": len(days),
+        "peak_day": peak_day.strftime("%B %d").replace(" 0", " ") if peak_day else "",
+        "peak_day_count": days[peak_day] if peak_day else 0,
         "longest_streak": longest_streak,
         "counts": counts,
         "youtube_categories": youtube_categories,
@@ -230,6 +239,8 @@ def _highlights(user, rankings, items, ratings):
         if ranking:
             item_id = max(ranking, key=lambda pk: (ranking[pk], -pk))
             count = ranking[item_id]
+            if unit and count == 1:
+                unit = unit.removesuffix("s")
             value = f"{count} {unit}" if unit else minutes_to_hhmm(count)
             favorites.append(_favorite(user, items[item_id], label, value))
     if ratings:

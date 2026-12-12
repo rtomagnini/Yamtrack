@@ -5,7 +5,7 @@
     <span>
       <strong>{% if not youtube %}{{ group.count|intcomma }} {% endif %}{{ group.label }}</strong>
       {% if youtube %}
-        <small>{{ group.distinct|intcomma }} video{{ group.distinct|pluralize }} · {{ group.count|intcomma }} view{{ group.count|pluralize }}</small>
+        <small>{{ group.distinct|intcomma }} video{{ group.distinct|pluralize }} · {{ group.count|intcomma }} view{{ group.count|pluralize }} · {{ group.share }}%</small>
         <span class="wrapped-category-share" style="--share: {{ group.share|unlocalize }}%" aria-hidden="true"></span>
       {% endif %}
     </span>
@@ -17,6 +17,7 @@
       {% for row in group.top %}
         <li>
           <span aria-hidden="true">{{ forloop.counter }}</span>
+          {% if row.image %}<img src="{{ row.image }}" loading="lazy" decoding="async" alt="" @error="$el.hidden = true">{% endif %}
           <strong>{{ row.title }}</strong>
           <small>
             {% if youtube %}{{ row.count|intcomma }} view{{ row.count|pluralize }}{% else %}×{{ row.count|intcomma }}{% endif %}
