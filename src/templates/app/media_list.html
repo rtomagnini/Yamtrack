@@ -35,12 +35,13 @@
       <!-- Search -->
       <div class="filter-search">
         <input placeholder="Search {{ media_type_plural }} in your list..."
+               :placeholder="window.innerWidth < 640 ? 'Search list...' : 'Search {{ media_type_plural|escapejs }} in your list...'"
                class="filter-search-input"
                type="text"
                x-model="search"
                hx-get="{% url 'medialist' media_type %}"
                hx-trigger="keyup changed delay:300ms, search"
-              
+
                hx-include="#filter-form"
                hx-indicator="#search-indicator">
         <svg xmlns="http://www.w3.org/2000/svg"
@@ -111,7 +112,7 @@
                x-transition:leave-end="transform opacity-0 scale-95">
             {% for value, label in status_choices %}
               <button hx-get="{% url 'medialist' media_type %}"
-                     
+
                       hx-include="#filter-form"
                       hx-indicator="#loading-indicator"
                       class="filter-option"
@@ -171,7 +172,7 @@
             {% for value, label in sort_choices %}
               {% if media_type != MediaTypes.MOVIE.value or value != 'progress' %}
                 <button hx-get="{% url 'medialist' media_type %}"
-                       
+
                         hx-include="#filter-form"
                         hx-indicator="#loading-indicator"
                         class="filter-option"

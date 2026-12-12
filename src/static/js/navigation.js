@@ -92,7 +92,11 @@ if (searchForm) {
     if (term) remember('search:' + type.value, [term, ...recent().filter(q => q !== term)].slice(0, 5));
   });
   input.addEventListener('input', showSuggestions);
-  input.addEventListener('focus', showSuggestions);
+  input.addEventListener('focus', event => {
+    if (!popup.contains(event.relatedTarget)) showSuggestions();
+  });
+  // Keep the search open on touch browsers where buttons do not receive focus.
+  popup.addEventListener('mousedown', event => event.preventDefault());
   type.addEventListener('change', closeSearch);
   document.addEventListener('pointerdown', event => { if (!searchForm.contains(event.target)) closeSearch(); });
   searchForm.addEventListener('focusout', event => { if (!searchForm.contains(event.relatedTarget)) closeSearch(); });
@@ -106,15 +110,18 @@ if (searchForm) {
       closeSearch();
       document.activeElement.blur();
     }
-    if (event.key === 'ArrowDown' && event.target === input && !popup.hidden) {
+    if (!popup.hidden && ['ArrowDown', 'ArrowUp'].includes(event.key)
+        && (event.target === input || popup.contains(event.target))) {
       event.preventDefault();
-      popup.firstElementChild?.focus();
+      const options = [input, ...popup.children];
+      const delta = event.key === 'ArrowDown' ? 1 : -1;
+      options[(options.indexOf(event.target) + delta + options.length) % options.length].focus();
     }
   });
 }
 
 const overview = document.querySelector('.media-overview:not(.media-overview-game)');
-if (overview) {
+if (overview?.querySelector('.media-overview-description')) {
   const description = overview.querySelector('.media-overview-description');
   const mobile = matchMedia('(max-width: 47.99rem)');
   function positionDescription() {
@@ -151,7 +158,7 @@ if (mobileAgenda && matchMedia('(max-width: 47.99rem)').matches) {
   });
 }
 
-const libraryGrid = document.querySelector('.media-grid, .search-results');
+const libraryGrid = document.querySelector('main:has(.library-toolbar) .media-grid, .search-results');
 if (libraryGrid) {
   const density = document.createElement('button');
   density.type = 'button';
@@ -230,3 +237,20 @@ window.offerWatchUndo = token => {
 document.addEventListener('htmx:afterRequest', event => {
   if (event.detail.successful) window.offerWatchUndo(event.detail.xhr.getResponseHeader('X-Undo-Watch'));
 });
+
+// Keep native back/forward caching and restore the visible item if the page was rebuilt.
+if (document.querySelector('.episode-stream, .library-toolbar, [data-video-card], #home-feed')) {
+  const anchors = '[data-episode-card][id], [data-video-card][id], .media-action-card .media-poster a[href]';
+  window.addEventListener('pagehide', () => {
+    const row = Array.from(document.querySelectorAll(anchors)).find(el => el.getBoundingClientRect().bottom > 90);
+    if (!row) return;
+    const visibleItem = { key: row.id || row.href, offset: row.getBoundingClientRect().top };
+    history.replaceState({...history.state, visibleItem}, '');
+  });
+  window.addEventListener('pageshow', event => {
+    const item = history.state?.visibleItem;
+    if (event.persisted || !item || performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') return;
+    const row = Array.from(document.querySelectorAll(anchors)).find(el => (el.id || el.href) === item.key);
+    if (row) requestAnimationFrame(() => window.scrollBy(0, row.getBoundingClientRect().top - item.offset));
+  });
+}

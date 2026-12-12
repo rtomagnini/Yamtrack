@@ -45,6 +45,7 @@
 
         <a href="{% if current_sort == 'desc' or not current_sort %}{% querystring sort='asc' page=None %}{% else %}{% querystring sort='desc' page=None %}{% endif %}"
            class="filter-control"
+           aria-label="Reverse order"
            title="{% if current_sort == 'desc' or not current_sort %}Change to ascending order{% else %}Change to descending order{% endif %}">
           <span>Order</span>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -62,8 +63,8 @@
     <div class="space-y-6">
       {% for episode in episodes_page|default:media.episodes %}
         {% if not is_youtube_channel %}
-          {% ifchanged episode.air_date|slice:":7" %}
-            <h3 x-show="months" x-cloak class="month-marker">{{ episode.air_date|slice:":7"|default:"Undated" }}</h3>
+          {% ifchanged episode.local_air_date|date:"Y-m" %}
+            <h3 x-show="months" x-cloak class="month-marker">{{ episode.local_air_date|date:"F Y"|default:"Undated" }}</h3>
           {% endifchanged %}
         {% endif %}
         <div class="theme-surface rounded-lg overflow-hidden shadow-lg" data-episode-card
@@ -96,7 +97,7 @@
                       </div>
                     </div>
                     <p class="text-sm text-gray-400">
-                      {% if episode.air_date == today_iso %}<b class="text-indigo-400">Today &middot; </b>{% endif %}{% if is_youtube_channel %}Video{% else %}Episode{% endif %} {{ episode.episode_number }} • {% if episode.air_date %}{{ episode.air_date }}{% elif is_youtube_channel %}Unknown year{% else %}Unknown air date{% endif %}{% if episode.runtime %} • {{ episode.runtime }} min{% endif %}
+                      {% if episode.local_air_date|date:"Y-m-d" == today_iso %}<b class="text-indigo-400">Today &middot; </b>{% endif %}{% if is_youtube_channel %}Video{% else %}Episode{% endif %} {{ episode.episode_number }} • {% if episode.local_air_date %}{{ episode.local_air_date|date:"j M Y" }}{% elif episode.air_date %}{{ episode.air_date }}{% elif is_youtube_channel %}Unknown year{% else %}Unknown air date{% endif %}{% if episode.runtime %} • {{ episode.runtime }} min{% endif %}
                     </p>
                   </div>
                   <div class="flex space-x-2{% if is_youtube_channel %} youtube-episode-actions{% endif %}">
@@ -261,9 +262,15 @@
                     {% endif %}
                   </div>
                 </div>
-                <div class="{% if episode.history %}md:h-[calc(2*1.5rem)]{% else %}md:h-[calc(3*1.5rem)]{% endif %} md:overflow-y-auto px-4">
-                  <p class="text-sm text-gray-300 leading-relaxed text-pretty">{{ episode.overview }}</p>
-                </div>
+                {% if episode.overview %}
+                  <div class="episode-overview px-4" x-data="{ expanded:false, clipped:false }"
+                       x-init="$nextTick(() => clipped = $refs.summary.scrollHeight > $refs.summary.clientHeight)"
+                       :class="{ 'is-expanded': expanded }">
+                    <p x-ref="summary" class="text-sm text-gray-300 leading-relaxed text-pretty">{{ episode.overview }}</p>
+                    <button x-cloak x-show="clipped" type="button" class="text-xs text-indigo-400"
+                            :aria-expanded="expanded" @click="expanded=!expanded" x-text="expanded ? 'Less' : 'More'"></button>
+                  </div>
+                {% endif %}
               </div>
               {% if episode.history %}
                 <p class="text-xs text-gray-400 mt-2 px-4">

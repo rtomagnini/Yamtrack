@@ -562,8 +562,6 @@ def media_search(request):
 
     data = services.search(media_type, query, page, source)
     if data.get("results") and media_type in {"movie", "tv", "game", "anime", "manga", "book", "comic", "youtube"}:
-        from django.apps import apps
-
         model = apps.get_model("app", "tv" if media_type == "youtube" else media_type)
         statuses = {}
         for provider, identifier, status in model.objects.filter(
@@ -672,6 +670,10 @@ def season_details(request, source, media_id, title, season_number):  # noqa: AR
     skipped_numbers = current_instance.skipped_episode_numbers - watched_numbers if current_instance else set()
     for episode in season_metadata["episodes"]:
         episode["skipped"] = episode["episode_number"] in skipped_numbers
+        try:
+            episode["local_air_date"] = parse_date(str(episode.get("air_date"))[:10])
+        except ValueError:
+            episode["local_air_date"] = None
 
     pending = [row["episode_number"] for row in season_metadata["episodes"]
                if not row.get("history") and not row["skipped"]]
@@ -1967,7 +1969,7 @@ def statistics(request):
         mins = minutes % 60
         return f"{hours}h {mins:02d}m" if hours else f"{mins}m"
 
-    from app.models import AnnualWrapped, GameSession
+    from app.models import AnnualWrapped
     from django.db.models import F, Sum
     from app.statistics import get_top_tv_shows, get_top_youtube_channels
 
@@ -2388,9 +2390,7 @@ def delete_game_session(request, game_id, session_kind, session_id):
 @never_cache
 def library_suggestions(request):
     """Suggest titles already tracked by this account."""
-    from django.apps import apps
     from app.templatetags.app_tags import media_url
-    from app.metadata import display_metadata
 
     kind = request.GET.get("media_type")
     term = request.GET.get("q", "").strip()[:100]

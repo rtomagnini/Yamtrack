@@ -527,7 +527,7 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   .app-workspace .app-header-media-type select { width:6.25rem; padding-left:.5rem; }
   .app-workspace .app-header-search:has(input:focus) .app-header-media-type { display:none; }
   .app-workspace .app-header-search:has(input:focus) { grid-template-columns: minmax(0, 1fr); }
-  .app-header-query input { padding-right:.3rem; }
+  .app-workspace .app-header-query .filter-search-input { padding-right:.25rem; }
   .app-workspace .search-suggestions { width: calc(100vw - 2rem); left:-3.25rem; }
 }
 
@@ -565,7 +565,7 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
 .detail-actions { float:right; margin:0 0 .4rem .6rem; }
 .media-overview-heading h1 { font-size:clamp(1.45rem, 3vw, 2.4rem); line-height:1.15; font-weight:750; }
 .media-overview-description > .flex:first-child span { background:#ffffff10; }
-.media-overview-poster img { border-radius:1rem; box-shadow:0 14px 36px #0005; }
+.media-overview-poster { border-radius:1rem; }
 .media-overview-description .w-\[120px\] { width:auto; min-width:6rem; padding:.7rem; }
 .media-overview-description p { max-width:76ch; }
 
@@ -582,15 +582,15 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   .media-overview-description.mobile-description { order: 4; }
   .game-detail-content > .game-related { grid-area: recommendations; min-width:0; }
   .detail-info { order:3; }
-  .detail-related { order:5; }
-  .detail-related:has([href*="/season/"]) { order:1; }
+  .detail-related { display:contents; }
+  .detail-related [data-related] { order:5; min-width:0; }
+  .detail-related [data-related="seasons"] { order:1; }
   .detail-episodes, .detail-body > #channel-videos { order:1; }
   .detail-metadata .theme-surface { text-align:left; }
   .media-overview.media-overview-game {
     grid-template-areas:"poster heading" "content content" "history history" "description description" "recommendations recommendations";
   }
   .game-detail-content > :first-child { grid-area:content; min-width:0; }
-  .game-detail-content > .game-related { grid-area:recommendations; }
 }
 
 .season-meter { width:min(100%, 22rem); height:.35rem; display:block; accent-color:var(--theme-focus); margin-bottom:.9rem; }
@@ -603,6 +603,30 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
 .month-marker { font-weight:650; color:var(--theme-focus); }
 .compact-episodes .episode-thumbnail-container { display:none; }
 .compact-episodes [data-episode-card] { margin-block:.45rem; }
+.episode-overview:not(.is-expanded) p { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
+.episode-overview button { padding:5px 0; cursor:pointer }
+.compact-episodes .episode-overview { display:none }
+.episode-stream, .detail-episodes { min-width:0 }
+.episode-toolbar > div { justify-content:flex-end }
+@media (max-width:1360px) {
+  .episode-toolbar > div { gap:.35rem }
+  .episode-toolbar .filter-control,.episode-toolbar .filter-segments a { font-size:.8rem; padding-inline:.55rem }
+  .episode-toolbar [aria-label="Reverse order"] span { display:none }
+}
+@media (max-width:767px) {
+  .episode-toolbar > div { justify-content:flex-start }
+  .episode-toolbar > div > nav { flex:1 }
+  .episode-toolbar > div > nav a { flex:1; text-align:center }
+  .episode-toolbar > div > .filter-segments a { padding-inline:.38rem }
+  .episode-toolbar [aria-label="Reverse order"] { width:42px }
+}
+@media (min-width:1024px) and (max-height:1000px) {
+  .app-rail nav { padding-block:.5rem }
+  .app-rail nav a { min-height:2rem; padding-block:.3rem }
+  .app-rail nav li { margin-block:0 }
+  .app-rail .rail-group { padding-block:.55rem .2rem }
+  .app-rail nav ul { margin-bottom:.5rem; padding-top:.2rem }
+}
 .compact-episodes [data-episode-card] > div > .py-3 { padding-block:.45rem; }
 @media(max-width:47.99rem) {
   .episode-toolbar > div { gap:.35rem; }
@@ -723,3 +747,10 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
 
 .undo-watch { display:flex; align-items:center; gap:1rem; position:fixed; z-index:100; bottom:calc(18px + env(safe-area-inset-bottom)); inset-inline:0; margin:auto; width:max-content; max-width:92vw; border:1px solid var(--theme-outline); box-shadow:0 12px 40px #0006; border-radius:14px; padding:6px 16px; font-size:.9rem }
 .undo-watch button { color:#c6bcff; font-weight:650; padding:12px; cursor:pointer }
+
+.media-poster > img.artwork-unavailable { padding:34%; opacity:.58 }
+.media-grid > div > .media-action-card { height:100% }
+@media(max-width:767px) {
+  .media-overview:not(.media-overview-game) { grid-template-rows:auto }
+  .settings-selector.theme-field { appearance:none; padding-right:34px; background-color:var(--theme-field); background-image:linear-gradient(45deg,transparent 50%,#ddd 50%),linear-gradient(135deg,#ddd 50%,transparent 50%); background-position:calc(100% - 19px) 50%,calc(100% - 14px) 50%; background-size:5px 5px; background-repeat:no-repeat }
+}

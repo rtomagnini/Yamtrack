@@ -69,4 +69,6 @@
 
     {% include "lists/components/list_form.html" with form=custom_list.form %}
   </div>
+{% empty %}
+  <p class="text-gray-400">No matching lists. Try another name.</p>
 {% endfor %}
