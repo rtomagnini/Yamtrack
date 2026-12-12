@@ -623,3 +623,22 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
 @media(max-width:40rem) {
   dialog.youtube-comments-dialog { margin:auto 0 0; width:100%; max-width:100%; border-radius:1.3rem 1.3rem 0 0; padding-bottom:max(1rem,env(safe-area-inset-bottom)); }
 }
+
+.tracking-sheet { padding-bottom:0; max-height:85dvh; }
+.tracking-sheet h2 { margin-right:auto; font-size:1.28rem; }
+.tracking-cover { width:2.6rem; height:3.6rem; border-radius:.45rem; object-fit:cover; margin-right:.8rem; }
+.tracking-sheet select[name=status] { border-left:4px solid var(--theme-focus); }
+.tracking-sheet select[name=status]:has(option[value=Completed]:checked) { border-left-color:#61d6ac; }
+.tracking-sheet select[name=status]:has(option[value=Dropped]:checked) { border-left-color:#fb8d92; }
+.tracking-sheet input { min-width:0; min-height:44px; }
+.tracking-footer { display:flex; justify-content:flex-end; gap:.65rem; position:sticky; bottom:0; padding:1rem 0; background:var(--theme-raised); border-top:1px solid var(--theme-outline); margin-top:1rem; z-index:2; }
+.score-choices { display:grid; grid-template-columns:repeat(5,1fr); gap:.25rem; margin-top:.4rem; }
+.score-choices button { min-height:2rem; background:var(--theme-field); border-radius:.55rem; font-size:.8rem; }
+.score-choices button[aria-pressed=true] { background:var(--theme-primary); color:white; }
+@media(max-width:40rem) {
+  .fixed.inset-0:has(> div > div > .tracking-sheet) { align-items:flex-end; }
+  .fixed.inset-0 > div:has(> div > .tracking-sheet) { width:100%; padding:0; }
+  .tracking-sheet { border-radius:1.25rem 1.25rem 0 0; padding:1.2rem 1.2rem 0; }
+  .tracking-footer { padding-bottom:max(1rem,env(safe-area-inset-bottom)); }
+  .score-choices button { min-height:44px; }
+}

@@ -1,9 +1,11 @@
 {% load widget_tweaks %}
 
-<div class="theme-dialog p-6 max-h-[70svh] overflow-y-auto">
+<div class="theme-dialog tracking-sheet p-6 max-h-[70svh] overflow-y-auto">
   <div class="flex items-center justify-between mb-6">
+    {% firstof media.item.image original_poster as cover %}
+    {% if cover and cover != IMG_NONE %}<img class="tracking-cover" src="{{ cover }}" alt="">{% endif %}
     <h2 class="text-2xl font-bold text-white line-clamp-1">{{ title }}</h2>
-    <button class="text-gray-400 hover:text-white cursor-pointer"
+    <button aria-label="Close" class="text-gray-400 hover:text-white cursor-pointer"
             @click="trackOpen = false">
       <svg xmlns="http://www.w3.org/2000/svg"
            width="24"
@@ -56,6 +58,15 @@
                          stroke-linejoin="round">
                       <path d="m6 9 6 6 6-6"></path>
                     </svg>
+                  </div>
+                {% elif field.name == 'score' %}
+                  {{ field|add_class:"w-full p-2 theme-field rounded-md" }}
+                  <div class="score-choices" x-data="{ score: $el.previousElementSibling.value }"
+                       @input.window="if ($event.target === $el.previousElementSibling) score = $event.target.value">
+                    {% for n in "1234567890" %}
+                      <button type="button" :aria-pressed="Number(score) === {{ forloop.counter }}"
+                              @click="const field=$el.parentElement.previousElementSibling; field.value={{ forloop.counter }}; field.dispatchEvent(new Event('input',{bubbles:true}))">{{ forloop.counter }}</button>
+                    {% endfor %}
                   </div>
                 {% elif field.field.widget.input_type == 'number' %}
                   {{ field|add_class:"w-full p-2 pr-12 theme-field rounded-md text-white border border-gray-600 focus:outline-none focus:ring-2 theme-focus [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" }}
@@ -115,18 +126,6 @@
       </div>
     {% endif %}
 
-    <div class="flex justify-end mt-6">
-      <button type="submit"
-              formaction="{% url 'media_save' %}?next={{ return_url }}"
-              class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 cursor-pointer">
-        {% if media %}
-          Update
-        {% else %}
-          Add
-        {% endif %}
-      </button>
-    </div>
-
     {% if form.poster_url or metadata_form or media or form.tracking_options %}
       <details class="mt-4 pt-4 border-t border-gray-600" @invalid.capture="$el.open = true">
         <summary class="text-sm text-gray-300 hover:text-white cursor-pointer">More options</summary>
@@ -164,11 +163,25 @@
           {% endif %}
           {% if media %}
             <button type="submit"
+                    onclick="return confirm('Remove this entry and its tracking history?')"
                     formaction="{% url 'media_delete' %}?next={{ return_url }}"
                     class="px-4 py-2 bg-red-700 text-white hover:bg-red-800 rounded-md cursor-pointer">Delete</button>
           {% endif %}
         </div>
       </details>
     {% endif %}
+    <div class="tracking-footer">
+      <button type="button" class="filter-control" @click="trackOpen=false">Cancel</button>
+      <button type="submit"
+              formaction="{% url 'media_save' %}?next={{ return_url }}"
+              class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 cursor-pointer">
+        {% if media %}
+          Update
+        {% else %}
+          Add
+        {% endif %}
+      </button>
+    </div>
+
   </form>
 </div>
