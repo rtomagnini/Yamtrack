@@ -276,7 +276,13 @@ class IntegrationTest(StaticLiveServerTestCase):
         expect(status).to_have_attribute("aria-expanded", "false")
         actions.focus()
         key("Enter")
-        expect(page.locator(".media-card-menu[open]")).to_be_visible()
+        menu = page.locator(".media-card-menu[open]")
+        expect(menu).to_be_visible()
+        poster = page.locator(".media-grid .media-poster").bounding_box()
+        bounds = menu.bounding_box()
+        self.assertGreaterEqual(bounds["x"], poster["x"])
+        self.assertLessEqual(bounds["x"] + bounds["width"], poster["x"] + poster["width"])
+        self.assertLess(bounds["y"], poster["y"] + poster["height"])
         key("Escape")
         expect(actions).to_be_focused()
         key("?")
@@ -426,13 +432,13 @@ class IntegrationTest(StaticLiveServerTestCase):
             page = context.new_page()
             session = context.new_cdp_session(page)
 
-            def swipe(card, dx, dy=0):
+            def swipe(card, dx, dy=0, start=85):
                 card.evaluate("el => el.scrollIntoView({block:'center'})")
                 box = card.bounding_box()
                 for step in range(7):
                     session.send("Input.dispatchTouchEvent", {
                         "type": "touchMove" if step else "touchStart",
-                        "touchPoints": [{"x": 85 + dx * step / 6, "y": box["y"] + 85 + dy * step / 6}],
+                        "touchPoints": [{"x": start + dx * step / 6, "y": box["y"] + 85 + dy * step / 6}],
                     })
                 session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
 
@@ -444,6 +450,8 @@ class IntegrationTest(StaticLiveServerTestCase):
                 page.goto(self.live_server_url + url)
                 card = page.locator(selector).first
                 expect(card).to_have_attribute("data-swipe-watch", "")
+                swipe(card, 156, start=25)
+                swipe(card, -156, start=365)
                 swipe(card, 42)
                 swipe(card, 9, -64)
                 expect(page.locator(".toast-undo")).to_have_count(0)
@@ -579,22 +587,40 @@ class IntegrationTest(StaticLiveServerTestCase):
             expect(page.get_by_role("button", name="Lists", exact=True)).to_be_visible()
 
     def test_tv_completed(self):
-        """Test the completed status of a TV show."""
-        self.page.get_by_placeholder("Search tv shows...").click()
-        self.page.get_by_placeholder("Search tv shows...").fill("breaking bad")
-        self.page.locator("form").filter(has_text="TV Shows TV").get_by_role(
-            "button",
-        ).first.click()
-        expect(self.page.locator("h2")).to_contain_text("Search Results")
-        self.page.get_by_role("link", name="Breaking Bad", exact=True).click()
-        expect(self.page.get_by_role("main")).to_contain_text("Breaking Bad")
-        self.page.locator("button").filter(has_text="Add to tracker").click()
-        expect(self.page.locator("#track-tv-1396")).to_contain_text("Score")
-        self.page.get_by_label("Status").select_option("Completed")
-        self.page.get_by_role("button", name="Add", exact=True).click()
-        self.page.get_by_role("link", name="TV Shows").click()
-        self.page.get_by_role("link", name="Table View").click()
-        expect(self.page.locator("tbody")).to_contain_text("62")
+        """Complete a whole show without depending on live TMDB results."""
+        show = {
+            "title": "Breaking Bad", "media_id": "1396", "source": "tmdb",
+            "media_type": "tv", "image": "/static/cover.jpg", "max_progress": 62,
+            "related": {"seasons": []},
+        }
+        for number, count in enumerate((7, 13, 13, 13, 16), 1):
+            season = {
+                "title": show["title"], "media_id": "1396", "source": "tmdb",
+                "media_type": "season", "season_number": number, "image": show["image"],
+                "episodes": [{"episode_number": i} for i in range(1, count + 1)],
+                "max_progress": count, "season_title": f"Season {number}",
+            }
+            show["related"]["seasons"].append(season)
+            show[f"season/{number}"] = season
+        page = self.page
+        with (
+            patch("app.providers.services.search", return_value={"results": [show], "total_pages": 1}),
+            patch("app.providers.services.get_media_metadata", return_value=show),
+            patch("app.providers.tmdb.tv_with_seasons", return_value=show),
+            patch("app.providers.tmdb.fetch_season_multilingual", return_value={}),
+        ):
+            page.get_by_role("combobox", name="Media type").select_option("tv")
+            page.get_by_role("searchbox", name="Search query").fill("breaking bad")
+            page.get_by_role("searchbox", name="Search query").press("Enter")
+            expect(page.get_by_role("heading", name="Search Results")).to_be_visible()
+            page.locator('main a[title="Breaking Bad"]').click()
+            page.locator("#detail-tracking").click()
+            page.get_by_label("Status", exact=True).select_option(Status.COMPLETED.value)
+            page.get_by_role("button", name="Add", exact=True).click()
+            expect(page.locator(".media-tracking-status")).to_have_text("Completed")
+            page.get_by_role("link", name="TV Shows", exact=True).click()
+            page.get_by_role("link", name="Table View").click()
+            expect(page.locator("tbody")).to_contain_text("62")
 
     @patch("app.providers.services.get_media_metadata", return_value={"max_progress": 100})
     def test_manga_reading_sessions_from_home(self, _provider):
@@ -900,15 +926,16 @@ class IntegrationTest(StaticLiveServerTestCase):
         """Test the manual creation of a TV show."""
         # Create TV show
         self.page.get_by_role("link", name="Create Custom").click()
+        self.page.get_by_role("button", name="TV Show", exact=True).click()
         self.page.get_by_placeholder("Enter title").click()
         self.page.get_by_placeholder("Enter title").fill("Friends")
         self.page.get_by_placeholder("Enter image URL").click()
         self.page.get_by_placeholder("Enter image URL").fill(
             "https://media.themoviedb.org/t/p/w300_and_h450_bestv2/2koX1xLkpTQM4IZebYvKysFW1Nh.jpg",
         )
-        self.page.get_by_role("combobox").select_option("In progress")
+        self.page.locator("main select[name=status]").select_option(Status.IN_PROGRESS.value)
         self.page.get_by_role("button", name="Create Entry").click()
-        expect(self.page.locator(".scheme-dark")).to_contain_text(
+        expect(self.page.locator("#notifications")).to_contain_text(
             "Friends added successfully.",
         )
 
@@ -941,10 +968,10 @@ class IntegrationTest(StaticLiveServerTestCase):
         self.page.get_by_placeholder("Enter image URL").fill(
             "https://media.themoviedb.org/t/p/w227_and_h127_bestv2/v6Elr1W2elOyGi1MClgV0mIBVHC.jpg",
         )
-        self.page.locator('input[name="end_date"]').fill("2025-03-07")
+        self.page.get_by_placeholder("Enter title").fill("Pilot")
         self.page.get_by_role("button", name="Create Entry").click()
         expect(self.page.locator("body")).to_contain_text(
-            "Friends S1E1 added successfully.",
+            "Pilot S1E1 added successfully.",
         )
 
         # Check visibility
@@ -955,10 +982,10 @@ class IntegrationTest(StaticLiveServerTestCase):
         self.page.get_by_role("link", name="Grid View").click()
         expect(self.page.get_by_role("main")).to_contain_text("Friends S1")
         self.page.get_by_role("link", name="TV Shows").click()
-        self.page.get_by_role("link", name="Friends").click()
+        self.page.locator("main a[title=Friends]").click()
         expect(self.page.get_by_role("main")).to_contain_text("Friends")
         expect(self.page.get_by_role("main")).to_contain_text("Season 1")
-        self.page.get_by_role("link", name="Season 1").click()
+        self.page.locator('main a[title="Season 1"]').click()
         expect(self.page.get_by_role("main")).to_contain_text("Season 1")
         expect(self.page.get_by_role("main")).to_contain_text(
             "Episode 1 • Unknown air date",
