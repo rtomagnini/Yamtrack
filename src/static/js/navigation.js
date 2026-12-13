@@ -28,6 +28,11 @@ if (railToggle) {
   };
 }
 
+function shortcutBlocked(event) {
+  return event.defaultPrevented || event.isComposing || event.keyCode === 229
+    || document.querySelector('dialog[open], [aria-modal="true"]:not([hidden]), .app-workspace[inert], .select2-container--open');
+}
+
 const searchForm = document.querySelector('.app-header-search');
 if (searchForm) {
   const input = searchForm.elements.q;
@@ -138,14 +143,17 @@ if (searchForm) {
   document.addEventListener('pointerdown', event => { if (!searchForm.contains(event.target)) closeSearch(); });
   searchForm.addEventListener('focusout', event => { if (!searchForm.contains(event.relatedTarget)) closeSearch(); });
   document.addEventListener('keydown', event => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    if (!['k', 'K', 'Escape', 'ArrowDown', 'ArrowUp'].includes(event.key) || shortcutBlocked(event)) return;
+    if (!event.altKey && !event.shiftKey && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       input.focus();
       input.select();
     }
     if (event.key === 'Escape' && searchForm.contains(event.target)) {
+      event.preventDefault();
+      if (popup.contains(event.target)) input.focus();
+      else if (popup.hidden) input.blur();
       closeSearch();
-      document.activeElement.blur();
     }
     if (!popup.hidden && ['ArrowDown', 'ArrowUp'].includes(event.key)
         && (event.target === input || popup.contains(event.target))) {

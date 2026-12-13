@@ -1,0 +1,26 @@
+<dialog id="shortcut-help" class="theme-dialog" aria-labelledby="shortcut-heading"
+        data-home="{% url 'home' %}" data-statistics="{% url 'statistics' %}" data-calendar="{% url 'calendar' %}"
+        @keydown.escape.stop>
+  <form method="dialog">
+    <h2 id="shortcut-heading" class="text-xl font-semibold">Keyboard shortcuts</h2>
+    <button class="filter-control" autofocus aria-label="Close shortcuts">&times;</button>
+  </form>
+  <dl>
+    <div><dt>Search</dt><dd><kbd>Ctrl</kbd> or <kbd>Cmd</kbd> + <kbd>K</kbd></dd></div>
+    <div><dt>Search suggestions</dt><dd><kbd>&uarr;</kbd> <kbd>&darr;</kbd> <kbd>Enter</kbd></dd></div>
+    <div><dt>Recommendations and Wrapped</dt><dd><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dd></div>
+    <div><dt>Activity history</dt><dd>Arrow keys</dd></div>
+    <div><dt>Dismiss a menu or dialog</dt><dd><kbd>Esc</kbd></dd></div>
+  </dl>
+  <label class="theme-field">
+    <input type="checkbox" id="quick-keys">
+    <strong>Quick navigation</strong>
+  </label>
+  <p class="text-gray-400">Press the keys in order, outside text fields and menus. Saved for this account in this browser.</p>
+  <dl id="quick-key-list">
+    <div><dt>Show or hide this guide</dt><dd><kbd>?</kbd></dd></div>
+    <div><dt>Home</dt><dd><kbd>G</kbd> then <kbd>H</kbd></dd></div>
+    <div><dt>Statistics</dt><dd><kbd>G</kbd> then <kbd>S</kbd></dd></div>
+    <div><dt>Calendar</dt><dd><kbd>G</kbd> then <kbd>C</kbd></dd></div>
+  </dl>
+</dialog>

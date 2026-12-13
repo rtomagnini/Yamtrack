@@ -1,6 +1,6 @@
 {% load widget_tweaks %}
 
-<div x-show="showModal"
+<div x-show="showModal" x-modal="showModal" aria-label="List details" @keydown.escape="showModal = false"
      x-cloak
      class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
   <div @click.outside="showModal = false"

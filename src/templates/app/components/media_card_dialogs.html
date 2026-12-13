@@ -4,7 +4,7 @@
     {% include "app/components/fill_track_episode.html" with request=request media=item episode=item episode_title=title csrf_token=csrf_token TRACK_TIME=TRACK_TIME card_dialog=True only %}
   {% else %}
     {# Track Modal #}
-    <div x-cloak x-show="trackOpen"
+    <div x-cloak x-show="trackOpen" x-modal="trackOpen" aria-label="Tracking"
          x-ref="trackDialog" tabindex="-1"
          @keydown.escape.window="trackOpen = false"
          class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
@@ -17,7 +17,7 @@
 {% endif %}
 
 {# Lists Modal #}
-<div x-cloak x-show="listsOpen"
+<div x-cloak x-show="listsOpen" x-modal="listsOpen" aria-label="Lists"
      x-ref="listsDialog" tabindex="-1"
      @keydown.escape.window="listsOpen = false"
      class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
@@ -28,7 +28,7 @@
 </div>
 
 {# History Modal #}
-<div x-cloak x-show="historyOpen"
+<div x-cloak x-show="historyOpen" x-modal="historyOpen" aria-label="Activity history"
      x-ref="historyDialog" tabindex="-1"
      @keydown.escape.window="historyOpen = false"
      class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">

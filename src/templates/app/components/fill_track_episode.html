@@ -2,7 +2,7 @@
 
 
 {# Track Episode Modal #}
-<div x-cloak x-show="trackOpen"
+<div x-cloak x-show="trackOpen" x-modal="trackOpen" aria-label="Tracking"
      {% if card_dialog %}x-ref="trackDialog" tabindex="-1"{% endif %}
      @keydown.escape.window="trackOpen = false"
      class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">

@@ -7,10 +7,10 @@
       {% if forloop.last and media_list.has_next %} hx-get="{% url 'medialist' media_type %}?page={{ media_list.next_page_number }}" hx-trigger="revealed threshold:200px" hx-swap="afterend" hx-include="#filter-form" hx-indicator="#loading-indicator" {% endif %}>
     <td class="p-2 relative">
       <img alt="{{ item }}"
-           class="lazyload min-w-10 w-10 h-10 object-cover rounded-md parent-hover-tap:hidden"
+           class="lazyload min-w-10 w-10 h-10 object-cover rounded-md"
            data-src="{{ item.image }}"
            src="{{ IMG_NONE }}">
-      <button class="w-10 h-10 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md transition-colors items-center justify-center hidden cursor-pointer parent-hover-tap:flex"
+      <button type="button" aria-label="Edit tracking for {{ item }}" class="table-edit w-10 h-10 bg-indigo-600 hover:bg-indigo-500 text-white rounded-md transition-colors items-center justify-center cursor-pointer"
               hx-get="{% media_view_url 'track_modal' item %}"
               hx-vals='{"return_url": "{{ request.get_full_path|urlencode }}", "instance_id": "{{ media.id }}"}'
               hx-target="#{% component_id 'track' item media.id %}"
@@ -32,7 +32,7 @@
       </button>
 
       {# Track Modal #}
-      <div x-show="trackOpen"
+      <div x-show="trackOpen" x-modal="trackOpen" aria-label="Tracking"
            @keydown.escape.window="trackOpen = false"
            class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
         <div class="w-[38rem] max-h-[90vh] px-4 md:px-0 relative z-60"

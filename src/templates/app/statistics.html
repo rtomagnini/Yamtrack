@@ -14,9 +14,9 @@
 {% block content %}
   <div class="stats-heading">
     <h1 class="text-3xl font-bold">Statistics</h1>
-    <div x-data="dateRangePicker()" class="relative stats-range">
+    <div x-data="dateRangePicker()" x-disclosure="isOpen" class="relative stats-range">
     <!-- Trigger Button -->
-    <button @click="toggleDropdown()" :aria-expanded="isOpen" @keydown.escape.window="isOpen = false"
+    <button @click="toggleDropdown()" :aria-expanded="isOpen"
             class="flex items-center gap-2 px-4 py-2.5 theme-surface theme-hover-field rounded-lg transition-all duration-200 border border-gray-700 shadow-sm cursor-pointer">
       <svg xmlns="http://www.w3.org/2000/svg"
            width="24"

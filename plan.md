@@ -2,7 +2,7 @@
 
 Revisión del 13 de diciembre de 2026 · Rama `feature/interface-refresh`
 
-Bloque 1 completado. El siguiente paso es el bloque 2 de atajos de teclado y accesibilidad. Después vienen la validación y la publicación.
+Bloques 1 y 2 completados. El siguiente paso es el bloque 3 de validación antes de integrar la rama.
 
 ## Bloque 1 · Estados vacíos y búsquedas sin resultados
 
@@ -21,16 +21,16 @@ Bloque 1 completado. El siguiente paso es el bloque 2 de atajos de teclado y acc
 
 ## Bloque 2 · Atajos de teclado y accesibilidad
 
-**Prioridad media.** Ampliar la navegación existente. Ya funcionan Ctrl/Cmd + K, las flechas y Enter en la búsqueda, y Escape en los menús principales.
+**Completado.** La opción Keyboard shortcuts de la barra lateral abre la ayuda incluso con la navegación rápida desactivada.
 
-- [ ] Inventariar los atajos actuales y añadir una ayuda accesible desde la interfaz. Propuesta de tecla para abrirla y cerrarla: `?`.
-- [ ] Evaluar accesos rápidos a Home, Statistics y Calendar. Como propuesta inicial, usar secuencias `G H`, `G S` y `G C`, con opción de desactivarlas. Las combinaciones definitivas quedan por decidir.
-- [ ] Mantener los atajos de una sola letra inactivos al escribir, al usar un selector, durante la composición de texto y mientras haya un diálogo abierto.
-- [ ] Comprobar el orden del foco, el cierre con Escape y el regreso al elemento de origen en menús, filtros, carruseles y diálogos.
-- [ ] Conservar Enter para guardar en los formularios. Evitar atajos que borren contenido o registren vistos por accidente.
-- [ ] Añadir pruebas de teclado que cubran también la navegación después de un cambio de contenido con HTMX.
+- [x] Mostrar la ayuda con `?` y cerrarla con `?` o Escape. Incluye la búsqueda con Ctrl/Cmd + K, las sugerencias, los carruseles, Wrapped y el calendario de actividad.
+- [x] Usar `G H` para Home, `G S` para Statistics y `G C` para Calendar. La segunda tecla debe pulsarse antes de 1,5 segundos. El ajuste Quick navigation permite desactivar estas secuencias y `?` por cuenta y navegador.
+- [x] Mantener los atajos de una sola letra inactivos al escribir, al usar un selector, durante la composición de texto y mientras haya un diálogo abierto.
+- [x] Comprobar el orden del foco, el cierre con Escape y el regreso al elemento de origen en menús, filtros, carruseles y diálogos.
+- [x] Conservar Enter para guardar en los formularios. Evitar atajos que borren contenido o registren vistos por accidente.
+- [x] Añadir pruebas de teclado que cubran también la navegación después de un cambio de contenido con HTMX.
 
-**Criterio de cierre.** Poder buscar, abrir una ficha, editar el seguimiento, guardar y volver usando solo el teclado. La ayuda debe reflejar las combinaciones realmente disponibles.
+**Validación.** Flujo de teclado en Chromium desde la búsqueda hasta la ficha de temporada, edición de la puntuación, guardado con Enter y vuelta a Home. Comprobaciones adicionales en WebKit a 360 px con teclado simulado.
 
 ## Bloque 3 · Validación antes de integrar
 

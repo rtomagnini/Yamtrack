@@ -1,12 +1,11 @@
 {% load app_tags %}
 
-<div id="home-sort" class="relative" x-data="{ open: false }"
+<div id="home-sort" class="relative" x-data="{open: false}" x-disclosure="open"
      {% if out_of_band %}hx-swap-oob="outerHTML"{% endif %}>
   <button id="home-sort-button"
           type="button"
           @click="open = !open"
           :aria-expanded="open.toString()"
-          @keydown.escape="open = false"
           @click.outside="open = false"
           class="filter-control cursor-pointer">
     <svg xmlns="http://www.w3.org/2000/svg"

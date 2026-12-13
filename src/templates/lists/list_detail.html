@@ -100,7 +100,7 @@
 
       <div class="filter-actions">
         {# Filter by Type #}
-        <div class="relative" x-data="{ open: false }">
+        <div class="relative" x-data="{open: false}" x-disclosure="open">
           <button class="filter-control cursor-pointer"
                   :aria-expanded="open"
                   @click="open = !open"
@@ -164,7 +164,7 @@
         </div>
 
         {# Sort by #}
-        <div class="relative" x-data="{ open: false }">
+        <div class="relative" x-data="{open: false}" x-disclosure="open">
           <button class="filter-control cursor-pointer"
                   :aria-expanded="open"
                   @click="open = !open"

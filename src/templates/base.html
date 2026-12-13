@@ -110,6 +110,7 @@
     <script defer src="{% static 'js/notifications.js' %}{% get_static_file_mtime 'js/notifications.js' %}"></script>
     <script defer src="{% static 'js/loading.js' %}{% get_static_file_mtime 'js/loading.js' %}"></script>
     <script defer src="{% static 'js/navigation.js' %}{% get_static_file_mtime 'js/navigation.js' %}"></script>
+    <script defer src="{% static 'js/keyboard.js' %}{% get_static_file_mtime 'js/keyboard.js' %}"></script>
     <script defer src="{% static 'js/swipeWatch.js' %}{% get_static_file_mtime 'js/swipeWatch.js' %}"></script>
     <script defer src="{% static 'js/mediaCardActions.js' %}{% get_static_file_mtime 'js/mediaCardActions.js' %}"></script>
     <script defer src="{% static 'js/libraries/alpinejs-3.14.9.min.js' %}"></script>
@@ -171,7 +172,7 @@
                :class="isMobileMenuOpen ? 'translate-x-0' : ''">
           <div class="h-16 border-b theme-divider flex items-center px-6">
             <h1 class="text-2xl font-semibold text-gray-100">Yamtrack</h1>
-            <button type="button" class="rail-close" x-ref="closeNav" @click="closeNavigation()" aria-label="Close menu">
+            <button type="button" class="rail-close" x-ref="closeNav" @click="closeNavigation(true)" aria-label="Close menu">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
             </button>
             <button type="button" class="rail-toggle" aria-label="Collapse navigation" title="Collapse navigation">
@@ -270,6 +271,16 @@
               {% url 'integrations' as integrations_url %}
               {% url 'import_data' as import_url %}
               {% url 'export_data' as export_url %}
+              <button type="button" id="shortcut-trigger" aria-label="Keyboard shortcuts"
+                      title="Keyboard shortcuts" aria-haspopup="dialog" aria-controls="shortcut-help"
+                      class="w-full flex items-center space-x-3 px-4 py-2 rounded-md text-sm text-gray-400 theme-hover-surface cursor-pointer">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                  <rect x="2" y="5" width="20" height="14" rx="3"/>
+                  <path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15h6"/>
+                </svg>
+                <span>Keyboard shortcuts</span>
+              </button>
               <a href="{{ account_url }}"
                  class="flex items-center space-x-3 px-4 py-2 rounded-md transition-colors duration-200 text-sm {% if request.path == account_url or request.path == notifications_url or request.path == sidebar_url or request.path == integrations_url or request.path == import_url or request.path == export_url %}theme-selected{% else %}text-gray-400 hover:text-white theme-hover-surface{% endif %}">
                 {% if request.path == account_url or request.path == notifications_url or request.path == sidebar_url or request.path == integrations_url or request.path == import_url or request.path == export_url %}
@@ -292,6 +303,7 @@
           </div>
         </aside>
 
+        {% include "app/components/shortcut_help.html" %}
         {# Main content #}
         <div :inert="isMobileMenuOpen" class="app-workspace flex-1 flex flex-col min-h-screen">
           {# Top bar #}

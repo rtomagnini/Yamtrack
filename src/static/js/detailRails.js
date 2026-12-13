@@ -7,8 +7,13 @@
   function update() {
     const end = track.scrollWidth - track.clientWidth;
     controls.hidden = end <= 1;
-    previous.disabled = track.scrollLeft <= 1;
-    next.disabled = track.scrollLeft >= end - 1;
+    const atStart = track.scrollLeft <= 1;
+    const atEnd = track.scrollLeft >= end - 1;
+    // Disabling a focused control would drop keyboard focus onto the page.
+    if ((atStart && document.activeElement === previous) || (atEnd && document.activeElement === next))
+      track.focus({preventScroll:true});
+    previous.disabled = atStart;
+    next.disabled = atEnd;
   }
 
   function move(direction) {

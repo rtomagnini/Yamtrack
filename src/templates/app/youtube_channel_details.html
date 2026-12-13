@@ -46,7 +46,7 @@
         </button>
 
         {# Track Modal #}
-        <div x-show="trackOpen"
+        <div x-show="trackOpen" x-modal="trackOpen" aria-label="Tracking"
              x-cloak
              @keydown.escape.window="trackOpen = false"
              x-transition:enter="transition ease-out duration-300"
@@ -314,7 +314,7 @@
                   </button>
 
                   {# Confirmation Dialog #}
-                  <div x-show="confirmDelete"
+                  <div x-show="confirmDelete" x-modal="confirmDelete" aria-label="Delete video" @keydown.escape="confirmDelete = false"
                        x-cloak
                        @click.away="confirmDelete = false"
                        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"

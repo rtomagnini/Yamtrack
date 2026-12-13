@@ -80,9 +80,8 @@
         <div class="mt-1">
           {# Season dropdown #}
           <div class="relative"
-               x-data="{ open: false }"
-               @click.away="open = false"
-               @keydown.escape.window="open = false">
+               x-data="{open: false}" x-disclosure="open"
+               @click.away="open = false">
             <h1>
               <button type="button" @click="open = !open" :aria-expanded="open"
                       class="flex items-center gap-2 text-left text-2xl md:text-3xl font-bold hover:text-indigo-400 cursor-pointer">
@@ -232,9 +231,9 @@
         {# User score #}
         {% if user_medias %}
           <div x-data="{ showRatingPopup: false, rating: {{ current_instance.score|default:'null' }}, hoverRating: null, isHovering: false }"
-               class="relative">
+               class="relative" x-disclosure="showRatingPopup">
             <!-- Rating display -->
-            <div @click="showRatingPopup = !showRatingPopup"
+            <button type="button" @click="showRatingPopup = !showRatingPopup" :aria-expanded="showRatingPopup"
                  class="theme-surface p-3 rounded-lg w-[120px] cursor-pointer">
               <h3 class="text-xs font-semibold text-gray-400 mb-1 text-center">YOUR SCORE</h3>
               <div class="flex items-center justify-center">
@@ -261,7 +260,7 @@
                 </template>
               </div>
               <p class="text-xs text-gray-400 mt-0.5 text-center">Click to edit</p>
-            </div>
+            </button>
 
             <!-- Rating popup -->
             <div x-show="showRatingPopup"
@@ -279,7 +278,7 @@
                             hx-vals='{"score": {{ rating_value }} }'
                             hx-trigger="click"
                             hx-swap="none"
-                            class="focus:outline-none flex flex-col items-center cursor-pointer">
+                            type="button" data-disclosure-choice class="flex flex-col items-center cursor-pointer">
                       <svg xmlns="http://www.w3.org/2000/svg"
                            width="24"
                            height="24"

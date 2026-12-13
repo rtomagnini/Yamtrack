@@ -15,6 +15,7 @@
   <dialog :id="$id('media-actions')" x-ref="actionMenu"
           aria-label="Actions for {{ title }}"
           @cancel.prevent="closeActions(true)"
+          @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget) && $event.relatedTarget !== $refs.actions) closeActions()"
           @click.self="closeBackdrop($event)"
           class="media-card-menu filter-menu{% if inline_actions %} media-card-menu-inline{% endif %}">
     <div class="action-sheet-heading">

@@ -122,6 +122,168 @@ class IntegrationTest(StaticLiveServerTestCase):
         page.get_by_role("button", name="Clear recent searches").click()
         expect(page.locator("#search-suggestions")).to_be_hidden()
 
+    def test_shortcut_help_guards_and_preference(self):
+        page = self.page
+        key = page.keyboard.press
+        home = self.live_server_url + reverse("home")
+        page.goto(home)
+        trigger = page.locator("#shortcut-trigger")
+        help_dialog = page.get_by_role("dialog", name="Keyboard shortcuts")
+        trigger.focus()
+        key("?")
+        expect(help_dialog).to_be_visible()
+        key("g")
+        key("c")
+        key("Escape")
+        expect(trigger).to_be_focused()
+        key("?")
+        key("?")
+        expect(help_dialog).to_be_hidden()
+        key("Enter")
+        expect(help_dialog).to_be_visible()
+        key("Tab")
+        key("Space")
+        expect(page.locator("#quick-keys")).not_to_be_checked()
+        key("Escape")
+        page.reload()
+        key("?")
+        key("g")
+        key("s")
+        expect(help_dialog).to_be_hidden()
+        expect(page).to_have_url(home)
+        trigger.press("Enter")
+        page.locator("#quick-keys").check()
+        key("Escape")
+        key("Control+k")
+        page.keyboard.type("gh?gs")
+        expect(page.locator(".app-header-search input")).to_have_value("gh?gs")
+        page.locator(".app-header-search select").focus()
+        key("?")
+        expect(help_dialog).to_be_hidden()
+        trigger.focus()
+        page.evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', {key:'g', bubbles:true, isComposing:true}))")
+        key("s")
+        expect(page).to_have_url(home)
+        for letter, route in (("s", "statistics"), ("c", "calendar"), ("h", "home")):
+            key("g")
+            key(letter)
+            page.wait_for_url(self.live_server_url + reverse(route))
+            page.wait_for_load_state()
+
+    def test_keyboard_search_edit_and_return(self):
+        season = _create_home_season(self.user, "55", [1, 2], watched=(1,))
+        page = self.page
+        key = page.keyboard.press
+        home = self.live_server_url + reverse("home")
+        page.goto(home)
+        key("Control+k")
+        page.keyboard.type("Show 55")
+        expect(page.locator("#search-suggestions a")).to_have_count(2)
+        key("ArrowDown")
+        key("ArrowDown")
+        key("Enter")
+        button = page.locator("#detail-tracking")
+        expect(button).to_be_visible()
+        for _ in range(60):
+            key("Tab")
+            if button.evaluate("el => el === document.activeElement"):
+                break
+        expect(button).to_be_focused()
+        key("Enter")
+        dialog = page.get_by_role("dialog", name="Tracking", exact=True)
+        expect(dialog.locator("[name=score]")).to_be_visible()
+        expect(dialog).to_be_focused()
+        key("Control+k")
+        key("?")
+        expect(dialog).to_be_focused()
+        key("Shift+Tab")
+        expect(dialog.locator(":focus")).to_have_count(1)
+        key("Escape")
+        expect(dialog).to_be_hidden()
+        expect(button).to_be_focused()
+        with page.expect_response(lambda response: "/track_modal/" in response.url):
+            key("Enter")
+        expect(dialog).to_be_focused()
+        score = dialog.locator("[name=score]")
+        expect(score).to_be_visible()
+        for _ in range(10):
+            key("Tab")
+            if score.evaluate("el => el === document.activeElement"):
+                break
+        expect(score).to_be_focused()
+        key("Control+a")
+        key("8")
+        with page.expect_navigation():
+            key("Enter")
+        season.refresh_from_db()
+        self.assertEqual(season.score, 8)
+        expect(button).to_be_visible()
+        key("g")
+        key("h")
+        expect(page).to_have_url(home)
+
+    def test_recommendations_keep_focus_at_scroll_boundary(self):
+        item = _create_home_season(
+            self.user, "2001", [1], source=Sources.TMDB.value,
+        ).related_tv.item
+        metadata = {
+            "title": item.title, "media_id": item.media_id, "media_type": item.media_type,
+            "source": item.source, "image": item.image,
+        }
+        recommendations = [
+            {**metadata, "media_id": str(number), "title": f"Show {number}"}
+            for number in range(12)
+        ]
+        url = reverse("media_details", args=[item.source, item.media_type, item.media_id, "show-2001"])
+        page = self.page
+        with patch("app.providers.services.get_media_metadata", return_value={
+            **metadata, "related": {"recommendations": recommendations},
+        }):
+            page.goto(self.live_server_url + url)
+        track = page.locator("#recommendations")
+        track.focus()
+        page.keyboard.press("ArrowRight")
+        previous = page.get_by_role("button", name="Previous recommendations")
+        expect(previous).to_be_enabled()
+        expect(track).to_be_focused()
+        previous.focus()
+        page.keyboard.press("Enter")
+        expect(previous).to_be_disabled()
+        expect(track).to_be_focused()
+
+    def test_keyboard_after_library_refresh(self):
+        _create_home_season(self.user, "55", [1, 2])
+        page = self.page
+        page.goto(self.live_server_url + reverse("medialist", args=["tv"]))
+        key = page.keyboard.press
+        field = page.locator(".library-toolbar input[type=text]")
+        field.focus()
+        page.keyboard.type("missing")
+        expect(page.locator(".media-grid .empty-state")).to_be_visible()
+        key("Control+a")
+        key("Backspace")
+        actions = page.locator(".media-grid .media-card-actions")
+        expect(actions).to_have_count(1)
+        key("Tab")
+        status = page.locator(".library-toolbar [x-disclosure] button").first
+        expect(status).to_be_focused()
+        key("Enter")
+        expect(page.locator(".library-toolbar .filter-option").first).to_be_visible()
+        key("Tab")
+        expect(page.locator(".filter-option:focus")).to_have_count(1)
+        key("Escape")
+        expect(status).to_be_focused()
+        expect(status).to_have_attribute("aria-expanded", "false")
+        actions.focus()
+        key("Enter")
+        expect(page.locator(".media-card-menu[open]")).to_be_visible()
+        key("Escape")
+        expect(actions).to_be_focused()
+        key("?")
+        expect(page.locator("#shortcut-help")).to_be_visible()
+        key("Escape")
+        expect(actions).to_be_focused()
+
     def test_header_search_and_reload_on_mobile(self):
         with self.browser.new_context(
             viewport={"width": 320, "height": 720}, is_mobile=True, has_touch=True,

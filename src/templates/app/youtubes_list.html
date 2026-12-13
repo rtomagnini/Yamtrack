@@ -33,7 +33,7 @@
     </div>
     <div class="filter-actions">
       <!-- Status Filter Dropdown -->
-      <div class="relative" x-data="{ open: false }">
+      <div class="relative" x-data="{open: false}" x-disclosure="open">
         <button type="button" class="filter-control cursor-pointer" :aria-expanded="open" @click="open = !open">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
             <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
@@ -57,7 +57,7 @@
         </div>
       </div>
       <!-- Sort Dropdown -->
-      <div class="relative" x-data="{ open: false }">
+      <div class="relative" x-data="{open: false}" x-disclosure="open">
         <button type="button" class="filter-control cursor-pointer" :aria-expanded="open" @click="open = !open">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
             <path d="m21 16-4 4-4-4"></path>

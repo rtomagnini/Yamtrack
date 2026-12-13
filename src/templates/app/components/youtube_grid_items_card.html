@@ -47,7 +47,7 @@
                 <line x1="14" x2="14" y1="11" y2="17"></line>
               </svg>
             </button>
-            <div x-show="confirmDelete" x-cloak @click.away="confirmDelete = false" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" style="display: none;">
+            <div x-show="confirmDelete" x-modal="confirmDelete" aria-label="Delete video" @keydown.escape="confirmDelete = false" x-cloak @click.away="confirmDelete = false" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" style="display: none;">
               <div class="theme-dialog p-6 max-w-md w-full mx-4 shadow-xl" @click.stop>
                 <h3 class="text-lg font-semibold mb-4">Delete Video?</h3>
                 {% include "app/components/tubearchivist_delete_notice.html" %}
