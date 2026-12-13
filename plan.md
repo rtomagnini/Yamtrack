@@ -2,7 +2,7 @@
 
 Revisión del 13 de diciembre de 2026 · Rama `feature/interface-refresh`
 
-Bloques 1 y 2 completados. En el bloque 3 queda pendiente comprobar Safari en un iPhone físico. El bloque 4 sigue sin iniciar.
+Bloques 1 y 2 completados. En el bloque 3 queda pendiente comprobar Safari en un iPhone físico. El bloque 4 recoge la entrega 0.25.56.RT.
 
 ## Bloque 1 · Estados vacíos y búsquedas sin resultados
 
@@ -72,13 +72,17 @@ La timeline ahora carga los datos de las fichas en la misma consulta y reutiliza
 
 ## Bloque 4 · Integración y publicación
 
-**Pendiente de autorización de publicación.** Este bloque recoge el proceso previsto para cuando se decida lanzar la versión.
+**Versión 0.25.56.RT.** Integración directa en `master` hasta `866bcaaa`. Se mantienen fuera de Git los archivos locales de `work/`.
 
-- [ ] Revisar los cambios frente a `master`, los commits pendientes y el estado del repositorio. Mantener `work/` fuera de los commits.
-- [ ] Revisar si la rama completa requiere migraciones, cambios de configuración o de archivos estáticos. Anotar los pasos aplicables a producción.
-- [ ] Integrar la rama en `master`, subir la versión y crear el commit de versión.
-- [ ] Hacer push y comprobar que la compilación de GitHub termina correctamente.
+- [x] Revisar los cambios frente a `master`, los commits pendientes y el estado del repositorio. Mantener `work/` fuera de los commits.
+- [x] Revisar si la rama completa requiere migraciones, cambios de configuración o de archivos estáticos. Anotar los pasos aplicables a producción.
+- [x] Integrar la rama en `master`, subir la versión y crear el commit de versión.
+- El push a `master` activa [Build and Push Docker Image](https://github.com/rtomagnini/Yamtrack/actions/workflows/docker-build.yml). Verificar el resultado y la etiqueta de la imagen para el commit de versión antes de desplegar.
 - [ ] Tras el despliegue manual en K10, verificar inicio de sesión, Home, búsqueda, registro y deshacer un visto, Calendar y Statistics.
+
+### Despliegue manual en K10
+
+No hay nuevas variables obligatorias ni migraciones respecto a 0.25.55.RT. El Dockerfile ejecuta `collectstatic` y el contenedor ejecuta `migrate --noinput` al arrancar. Actualizar los servicios de Yamtrack a la misma imagen de `ghcr.io/rtomagnini/yamtrack` con la etiqueta `master-<sha corto>` publicada por Actions. Mantener la configuración y los volúmenes actuales. Si se usa una caché externa de estáticos, comprobar que sirve los JS y CSS nuevos.
 
 ## Ideas aplazadas fuera de esta entrega
 
