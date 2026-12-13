@@ -1,5 +1,5 @@
 {% load humanize %}
-  <div class="theme-surface rounded-lg overflow-hidden shadow-lg flex flex-col" data-video-card {% if video.end_date_sub %}data-watched{% endif %} id="video-{{ video.pk }}">
+  <div class="theme-surface rounded-lg overflow-hidden shadow-lg flex flex-col" data-video-card {% if video.end_date_sub %}data-watched{% else %}data-swipe-watch{% endif %} id="video-{{ video.pk }}">
     <div class="relative aspect-video theme-field">
       <img alt="{{ video.title }}" class="w-full h-full object-cover" src="{{ video.image }}" loading="lazy" />
       {% if video.runtime %}<span class="video-runtime">{{ video.runtime }} min</span>{% endif %}
@@ -23,7 +23,7 @@
             title="{% if not video.end_date_sub %}Mark as watched{% else %}Watched{% endif %}"
             {% if video.end_date_sub %}disabled{% endif %}
             {% if not video.end_date_sub %}
-              hx-disabled-elt="this"
+              data-quick-video hx-disabled-elt="this"
               hx-post="{% url 'episode_save' %}"
               hx-vals='{"media_id": "{{ video.media_id }}", "source": "{{ video.source }}", "season_number": "{{ video.season_number }}", "episode_number": "{{ video.episode_number }}"}'
               hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'

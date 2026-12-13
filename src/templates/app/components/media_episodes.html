@@ -68,6 +68,7 @@
           {% endifchanged %}
         {% endif %}
         <div class="theme-surface rounded-lg overflow-hidden shadow-lg" data-episode-card
+             {% if not episode.skipped and not episode.history %}data-swipe-watch{% endif %}
              data-state="{% if episode.skipped %}skipped{% elif episode.history %}watched{% else %}pending{% endif %}"
            {% if is_youtube_channel %}
              id="youtube-video-{{ episode.id }}" style="scroll-margin-top: 5rem"

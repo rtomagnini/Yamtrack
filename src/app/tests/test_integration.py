@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from playwright.sync_api import expect, sync_playwright
 
-from app.models import Game, Item, Manga, MediaTypes, Sources, Status
+from app.models import TV, Game, Item, Manga, MediaTypes, Season, Sources, Status
 from app.tests.test_views import _create_home_season
 from events.models import Event
 
@@ -247,6 +247,56 @@ class IntegrationTest(StaticLiveServerTestCase):
         self.assertEqual(len(set(ids)), 24)
         self.assertEqual(self.page.evaluate("performance.timeOrigin"), time_origin)
 
+    @override_settings(YOUTUBE_WATCH_SYNC_ENABLED=False)
+    def test_swipe_watch_on_mobile(self):
+        _create_home_season(self.user, "55", [1, 2, 3], watched=(1,))
+        fields = {"media_id": "73", "source": "youtube", "title": "Channel"}
+        channel = Item.objects.create(**fields, media_type="youtube")
+        year = Item.objects.create(**fields, media_type="season", season_number=2026)
+        Item.objects.create(**fields, media_type="episode", season_number=2026, episode_number=5)
+        tv, = TV.objects.bulk_create([TV(user=self.user, item=channel, status=Status.IN_PROGRESS)])
+        Season.objects.bulk_create([Season(user=self.user, item=year, related_tv=tv, status=Status.IN_PROGRESS)])
+
+        with self.browser.new_context(
+            viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+        ) as context:
+            context.add_cookies(self.page.context.cookies())
+            page = context.new_page()
+            session = context.new_cdp_session(page)
+
+            def swipe(card, dx, dy=0):
+                card.evaluate("el => el.scrollIntoView({block:'center'})")
+                box = card.bounding_box()
+                for step in range(7):
+                    session.send("Input.dispatchTouchEvent", {
+                        "type": "touchMove" if step else "touchStart",
+                        "touchPoints": [{"x": 85 + dx * step / 6, "y": box["y"] + 85 + dy * step / 6}],
+                    })
+                session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+            for url, selector in [
+                (reverse("season_details", args=["manual", "55", "show-55", 1]), "#season-episode-2"),
+                (reverse("youtubes"), "[data-video-card]"),
+                (reverse("youtube_channel_details", args=["youtube", "73", "channel"]), "[data-episode-card]"),
+            ]:
+                page.goto(self.live_server_url + url)
+                card = page.locator(selector).first
+                expect(card).to_have_attribute("data-swipe-watch", "")
+                swipe(card, 42)
+                swipe(card, 9, -64)
+                expect(page.locator(".toast-undo")).to_have_count(0)
+                swipe(card, 156)
+                expect(page.locator(".toast-undo")).to_be_visible(timeout=5000)
+                with page.expect_response(self.live_server_url + reverse("undo_watch"), timeout=5000) as undo:
+                    page.locator(".toast-undo").tap()
+                self.assertEqual(undo.value.status, 204, url)
+                expect(card).to_have_attribute("data-swipe-watch", "")
+                if selector == "#season-episode-2":
+                    expect(page.locator("#season-episode-1[data-swipe-watch]")).to_have_count(0)
+                    swipe(page.locator("#season-episode-3"), 156)
+                    expect(page.get_by_role("heading", name="Complete Season?")).to_be_visible()
+                    page.keyboard.press("Escape")
+
     def test_home_card_actions_support_touch_and_keyboard(self):
         _create_home_season(self.user, "2000", [1, 2, 3], watched=(1,))
         with self.browser.new_context(
@@ -269,6 +319,7 @@ class IntegrationTest(StaticLiveServerTestCase):
             actions.tap()
             sheet = page.get_by_role("dialog", name="Actions for Show 2000 S1")
             expect(sheet).to_be_visible()
+            sheet.evaluate("el => Promise.all(el.getAnimations().map(animation => animation.finished))")
             bounds = sheet.bounding_box()
             self.assertAlmostEqual(bounds["y"] + bounds["height"], 844, delta=1)
             sheet.get_by_role("button", name="Close actions").tap()

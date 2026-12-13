@@ -87,17 +87,19 @@
           confirmedDate: '',
           inputDateTime: '{% if media.source != "youtube" %}{% if TRACK_TIME %}{% now "Y-m-d\TH:i" %}{% else %}{% now "Y-m-d" %}{% endif %}{% endif %}',
           inputType: '{% if TRACK_TIME %}datetime-local{% else %}date{% endif %}',
-          async submitEpisode(answer = '', skipAction = '') {
+          async submitEpisode(answer = '', skipAction = '', quick = false) {
             const form = this.$refs.watchDateForm;
             const refresh = form.hasAttribute('data-season-refresh')
               ? document.getElementById('season-watch-refresh') : null;
-            if (this.busy || refresh?.dataset.busy || refresh?.dataset.refreshRequired) return;
+            const channel = quick && !refresh ? form.closest('.episode-stream') : null;
+            if (this.busy || refresh?.dataset.busy || refresh?.dataset.refreshRequired || channel?.dataset.saving) return;
+            if (channel) channel.dataset.saving = 'true';
             const refocus = this.$root.closest('[data-episode-card]')?.contains(document.activeElement);
             this.busy = true;
             if (refresh) refresh.dataset.busy = 'true';
             this.error = '';
             const formData = new FormData(form);
-            const watchDate = answer ? this.confirmedDate : this.inputDateTime;
+            const watchDate = quick ? '' : (answer ? this.confirmedDate : this.inputDateTime);
             if (skipAction) formData.set('skip_action', skipAction);
             else {
               formData.set('end_date', watchDate);
@@ -107,7 +109,7 @@
             let saved = false;
             try {
               const headers = { 'X-Requested-With': 'XMLHttpRequest' };
-              if (refresh) headers['X-Season-Watch'] = '1';
+              if (refresh || quick) headers['X-Season-Watch'] = '1';
               const response = await fetch(skipAction ? form.dataset.skipUrl : form.action, {
                 method: 'POST',
                 body: formData,
@@ -116,6 +118,11 @@
               if (!response.ok) throw new Error();
               if (response.headers.get('content-type')?.includes('application/json')) {
                 const data = await response.json();
+                if (quick && !refresh && data.saved) {
+                  saved = true;
+                  await window.refreshChannelWatches(response.headers.get('X-Undo-Watch'));
+                  return;
+                }
                 if (refresh && data.saved) {
                   saved = true;
                   this.trackOpen = false;
@@ -139,9 +146,11 @@
               saved = true;
               window.location.reload();
             } catch {
+              if (quick) this.trackOpen = true;
               this.error = skipAction ? 'Could not update the episode. Try again.' : 'Could not save the watch. Try again.';
             } finally {
               if (refresh) delete refresh.dataset.busy;
+              if (channel) delete channel.dataset.saving;
               if (!saved) {
                 this.busy = false;
               }
@@ -155,12 +164,13 @@
             <form x-ref="watchDateForm" data-watch-date-form
                   {% if detail_media_type == 'season' %}data-season-refresh{% endif %}
                   {% if detail_media_type == 'season' and season %}data-skip-url="{% url 'episode_skip' season.id %}"{% endif %}
+                  @quick-watch="submitEpisode('', '', true)"
                   @submit.prevent="submitEpisode()"
                   action="{% url 'episode_save' %}?next={{ request.get_full_path|urlencode }}"
                   method="post">
               {% csrf_token %}
               <input type="hidden" name="media_id" value="{{ media.media_id }}">
-              <input type="hidden" name="season_number" value="{{ media.season_number }}">
+              <input type="hidden" name="season_number" value="{% if media.source == 'youtube' %}{{ episode.season_number }}{% else %}{{ media.season_number }}{% endif %}">
               <input type="hidden" name="source" value="{{ media.source }}">
               <input type="hidden" name="episode_number" value="{{ episode.episode_number }}">
               

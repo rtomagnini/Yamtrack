@@ -38,7 +38,21 @@
       undo.className = 'toast-undo';
       undo.textContent = 'Undo';
       toast.querySelector('.toast-close').before(undo);
+      // A touch immediately after a swipe can arrive without a synthetic click.
+      // Accept a stationary single tap and suppress its compatibility click.
+      let tap;
+      undo.addEventListener('touchstart', event => {
+        tap = event.touches.length === 1 ? event.touches[0] : null;
+      }, {passive:true});
+      undo.addEventListener('touchend', event => {
+        const end = event.changedTouches[0];
+        if (!tap || tap.identifier !== end.identifier || event.touches.length) return;
+        if (Math.hypot(end.clientX - tap.clientX, end.clientY - tap.clientY) > 10) return;
+        event.preventDefault();
+        undo.click();
+      }, {passive:false});
       undo.onclick = async () => {
+        if (undo.disabled) return;
         undo.disabled = true;
         await action();
         toast.remove();
