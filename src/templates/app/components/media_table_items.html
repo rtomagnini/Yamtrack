@@ -134,5 +134,5 @@
   </tr>
 {% endwith %}
 {% empty %}
-  <tr><td colspan="8" class="p-4 text-gray-400">No matches. Try clearing a filter.</td></tr>
+  <tr><td colspan="8">{% include "app/components/library_empty.html" %}</td></tr>
 {% endfor %}

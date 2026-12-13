@@ -52,7 +52,7 @@
     const seasonPath = location.pathname;
     let activeQuery = location.search;
     document.addEventListener('click', event => {
-      const link = event.target.closest('#season-episodes .episode-toolbar a, #season-episodes nav[aria-label="Episode pages"] a');
+      const link = event.target.closest('#season-episodes .episode-toolbar a, #season-episodes .empty-state a, #season-episodes nav[aria-label="Episode pages"] a');
       if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       if (warning.dataset.busy || warning.dataset.refreshRequired) return;
       const url = new URL(link.href);

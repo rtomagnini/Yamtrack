@@ -25,7 +25,10 @@
         {% include "lists/components/list_item_button.html" with has_item=custom_list.has_item %}
       </li>
     {% empty %}
-      <li class="text-gray-200">You haven't created any lists yet.</li>
+      <li>
+        {% url "lists" as lists_link %}
+        {% include "app/components/empty_state.html" with compact=True heading="You haven't created any lists yet." href=lists_link|add:"?create=1" action="Create a list" only %}
+      </li>
     {% endfor %}
   </ul>
 </div>

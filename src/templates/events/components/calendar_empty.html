@@ -1,0 +1,2 @@
+{% querystring month=next_month year=next_year as next_link %}
+{% include "app/components/empty_state.html" with icon="calendar" compact=True heading="No releases scheduled this month." href=next_link action="Next month" only %}

@@ -49,6 +49,7 @@
       <canvas id="watchTimeChart" role="img" aria-label="Time over the period"></canvas>
     </div>
   </section>
+  {% if time_leaders %}
   <section class="time-leaders theme-surface">
     <h2>Most time spent</h2>
     <ol>
@@ -66,9 +67,8 @@
             <b>{{ entry.time }}</b>
           </a>
         </li>
-      {% empty %}
-        <li class="stats-caption">No time recorded for this period.</li>
       {% endfor %}
     </ol>
   </section>
+  {% endif %}
 </div>

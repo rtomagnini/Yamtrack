@@ -38,8 +38,9 @@ class CalendarViewTests(TestCase):
                 self.assertEqual(response.context["today_in_month"], 1)
                 self.assertEqual(response.context["view_type"], layout)
                 self.assertContains(response, 'id="calendar-today" aria-current="date"', count=1)
-                if layout == "list":
-                    self.assertContains(response, "No releases scheduled for today.")
+                self.assertContains(response, "No releases scheduled this month.", count=1)
+                self.assertNotContains(response, "No releases scheduled for today.")
+                self.assertContains(response, "month=1&amp;year=2027")
 
     @patch("events.models.Event.objects.get_user_events")
     @patch.object(get_user_model(), "update_preference")
@@ -278,7 +279,7 @@ class CalendarViewTests(TestCase):
 
         # Check release_dict in context
         release_dict = response.context["release_dict"]
-        self.assertEqual(len(release_dict), 2)  # Two days with events
+        self.assertEqual(set(release_dict), {15, 20, today.day})  # Today is also a navigation target.
         self.assertEqual(len(release_dict[15]), 2)  # Two events on the 15th
         self.assertEqual(len(release_dict[20]), 1)  # One event on the 20th
 

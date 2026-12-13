@@ -134,3 +134,5 @@
   .stats-range .p-4 > .space-y-4 > .grid { grid-template-columns:1fr }
   .stats-metrics h2 { font-size:.8rem }
 }
+
+.stats-trend:only-child { grid-column: 1 / -1; }

@@ -893,7 +893,7 @@ main img.lazyload,main img.lazyloading { background:linear-gradient(125deg,#2828
 #caught-up span { max-width:42%; text-align:right; color:#bfb5ff; font-size:.8rem }
 
 #home-sections { display:grid; gap:2rem; grid-template-columns:minmax(0,1fr) }
-#home-sections:empty { display:none }
+#home-sections[hidden], #home-sections:empty { display:none }
 [data-home-item][hidden], .hidden-summary[hidden] { display:none }
 .section-toggle b { font-weight:inherit }
 #manage-home { position:relative }
@@ -1001,3 +1001,21 @@ body:has(.media-card-menu:modal) { overflow:hidden }
   }
   .watch-swipe-hint.ready { background:#046746 }
 }
+
+.empty-state {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: clamp(2rem, 6vw, 5rem) 1rem;
+  border-radius: 1rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.empty-state > svg { padding: .65rem; border-radius: 50%; }
+.empty-state strong { font-size: 1.125rem; }
+.empty-state p { margin-top: .25rem; max-width: 46ch; font-size: .9rem; }
+.empty-state .filter-control { min-height: 44px; cursor: pointer; }
+.empty-state-compact { padding: 1.25rem .75rem; gap: .625rem; }
+.empty-state-compact strong { font-size: 1rem; }
+.empty-state-compact > svg { width: 36px; height: 36px; padding: .5rem; }

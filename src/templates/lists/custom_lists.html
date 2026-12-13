@@ -10,14 +10,13 @@
 {% endblock title %}
 
 {% block content %}
-  <div x-data="{ showModal: false }">
+  <div x-data="{ showModal: {% if request.GET.create == '1' %}true{% else %}false{% endif %} }">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
       <div>
         <h1 class="text-3xl font-bold mb-2">Lists</h1>
         <p class="text-gray-400">Organize and share your media lists</p>
       </div>
-      {% if custom_lists or request.GET.q %}
-      <button @click="showModal = true"
+      <button {% if not custom_lists and not request.GET.q %}hidden{% endif %} id="create-list" @click="showModal = true"
               class="flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors cursor-pointer">
         <svg xmlns="http://www.w3.org/2000/svg"
              width="24"
@@ -34,7 +33,6 @@
         </svg>
         New List
       </button>
-      {% endif %}
     </div>
 
     {% if custom_lists or request.GET.q %}
@@ -138,41 +136,9 @@
     </div>
 
     {% endif %}
-    {% if custom_lists or request.GET.q %}
-      <div id="lists-grid"
-           class="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-        {% include "lists/components/list_grid.html" %}
-      </div>
-    {% else %}
-      <div class="flex flex-col items-center justify-center py-16 theme-surface rounded-lg">
-        <div class="text-center max-w-md mx-auto p-6">
-          <div class="theme-field rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                 width="24"
-                 height="24"
-                 viewBox="0 0 24 24"
-                 fill="none"
-                 stroke="currentColor"
-                 stroke-width="2"
-                 stroke-linecap="round"
-                 stroke-linejoin="round"
-                 class="w-8 h-8 text-gray-400">
-              <path d="M11 12H3"></path>
-              <path d="M16 6H3"></path>
-              <path d="M16 18H3"></path>
-              <path d="M18 9v6"></path>
-              <path d="M21 12h-6"></path>
-            </svg>
-          </div>
-          <h3 class="text-xl font-semibold mb-2">No Lists Created Yet</h3>
-          <p class="text-gray-400 mb-6">Create custom lists to organize your media collection and share with friends.</p>
-          <button @click="showModal = true"
-                  class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors cursor-pointer">
-            Create Your First List
-          </button>
-        </div>
-      </div>
-    {% endif %}
+    <div id="lists-grid" class="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      {% include "lists/components/list_grid.html" %}
+    </div>
 
     <div id="loading-indicator" class="htmx-indicator text-center pt-8">
       <div class="inline-flex justify-center items-center">

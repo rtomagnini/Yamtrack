@@ -182,7 +182,7 @@ class IntegrationTest(StaticLiveServerTestCase):
             expect(section.get_by_text("Mark this season as completed?")).to_be_visible()
             section.get_by_role("button", name="No", exact=True).click()
             expect(section).to_have_count(0)
-            expect(self.page.get_by_text("No media in progress")).to_be_visible()
+            expect(self.page.locator("#home-empty-state").get_by_text("You're up to date")).to_be_visible()
         finally:
             self.page.remove_listener("framenavigated", record_navigation)
 

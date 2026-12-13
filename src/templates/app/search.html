@@ -179,26 +179,24 @@
     </div>
   {% endif %}
 {% else %}
-  <div class="flex flex-col items-center justify-center py-32 px-4 theme-surface rounded-lg">
-    <div class="theme-field rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-      <svg xmlns="http://www.w3.org/2000/svg"
-           width="24"
-           height="24"
-           viewBox="0 0 24 24"
-           fill="none"
-           stroke="currentColor"
-           stroke-width="2"
-           stroke-linecap="round"
-           stroke-linejoin="round"
-           class="w-8 h-8 text-gray-400">
-        <circle cx="11" cy="11" r="8"></circle>
-        <path d="m21 21-4.3-4.3"></path>
-      </svg>
-    </div>
-    <h3 class="text-xl font-semibold mb-2">No results found</h3>
-    <p class="text-gray-400 text-center max-w-md mb-8">
-      We couldn't find any matches for "{{ request.GET.q }}". Try checking your spelling or using different keywords.
-    </p>
-  </div>
+  {% if data.configuration_error %}
+    {% url "youtubes" as videos_link %}
+    {% include "app/components/empty_state.html" with icon="error" heading="YouTube search is not configured" description="Ask the server administrator to set the YouTube API key." href=videos_link action="View videos" only %}
+  {% elif data.error %}
+    {% include "app/components/empty_state.html" with icon="error" heading="Could not load the catalog" description="The provider is unavailable. Try your search again in a moment." href=request.get_full_path action="Try again" only %}
+  {% else %}
+    {% get_search_media_types user as categories %}
+    {% include "app/components/empty_state.html" with icon="search" heading="No results found" description="Try different keywords or search for the same title in another category." only %}
+    <form method="get" class="flex flex-wrap gap-2 justify-center mt-4">
+      <input type="hidden" name="q" value="{{ request.GET.q }}">
+      <input type="hidden" name="layout" value="{{ layout }}">
+      <select class="filter-control" name="media_type" aria-label="Search another category">
+        {% for category in categories %}
+          <option value="{{ category.value }}" {% if category.value == media_type %}selected{% endif %}>{{ category.display }}</option>
+        {% endfor %}
+      </select>
+      <button class="filter-control" type="submit">Search again</button>
+    </form>
+  {% endif %}
 {% endif %}
 {% endblock content %}

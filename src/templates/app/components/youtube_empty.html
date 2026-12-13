@@ -1,0 +1,11 @@
+{% querystring search=None status="all" layout=current_layout sort=current_sort page=None as reset %}
+{% if search %}
+  {% include "app/components/empty_state.html" with icon="search" heading="No matching videos" description="Try a different title or show all videos." href=reset action="Clear filters" only %}
+{% elif current_status == "unwatched" %}
+  {% include "app/components/empty_state.html" with icon="done" heading="You're all caught up." href=reset action="View all videos" only %}
+{% elif current_status == "watched" %}
+  {% include "app/components/empty_state.html" with heading="No watched videos yet" href=reset action="View all videos" only %}
+{% else %}
+  {% url "medialist" "youtube" as channels %}
+  {% include "app/components/empty_state.html" with heading="No videos yet" description="Track a channel to see its videos here." href=channels|add:"?status=All" action="View channels" only %}
+{% endif %}

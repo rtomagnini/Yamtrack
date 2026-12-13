@@ -28,6 +28,9 @@
       for (const card of cards) card.hidden = Boolean(hidden[card.dataset.homeItem]);
       section.querySelector('.hidden-summary').hidden = !cards.length || [...cards].some(card => !card.hidden);
     }
+    const allHidden = rows.length > 0 && !container.querySelector('[data-home-item]:not([hidden]), [data-home-load-more]');
+    container.hidden = allHidden;
+    document.getElementById('home-hidden-state').hidden = !allHidden;
     const rank = section => {
       const index = order.indexOf(section.dataset.homeSection);
       return index < 0 ? order.length + original.get(section.dataset.homeSection) : index;

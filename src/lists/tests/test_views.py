@@ -172,6 +172,20 @@ class ListsViewTests(TestCase):
 class ListDetailViewTests(TestCase):
     """Tests for the list_detail view."""
 
+    def test_channel_returns_after_clearing_list_search(self):
+        channel = Item.objects.create(
+            media_id="channel", source=Sources.YOUTUBE, media_type=MediaTypes.YOUTUBE,
+            title="My channel",
+        )
+        self.custom_list.items.add(channel)
+        url = reverse("list_detail", args=[self.custom_list.pk])
+        headers = {"HX-Request": "true"}
+        response = self.client.get(url, {"q": "missing"}, headers=headers)
+        self.assertContains(response, "Clear filters")
+        response = self.client.get(url, {"type": "all"}, headers=headers)
+        self.assertContains(response, "My channel")
+        self.assertNotContains(response, "Clear filters")
+
     def setUp(self):
         """Set up test data."""
         self.factory = RequestFactory()

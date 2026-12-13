@@ -70,5 +70,10 @@
     {% include "lists/components/list_form.html" with form=custom_list.form %}
   </div>
 {% empty %}
-  <p class="text-gray-400">No matching lists. Try another name.</p>
+  {% if request.GET.q %}
+    {% querystring q=None page=None as reset %}
+    {% include "app/components/empty_state.html" with heading="No matching lists" icon="search" href=reset action="Clear search" only %}
+  {% else %}
+    {% include "app/components/empty_state.html" with heading="Create your first list" description="Group titles from different categories in one place." target_id="create-list" action="New List" only %}
+  {% endif %}
 {% endfor %}

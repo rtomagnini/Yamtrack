@@ -1,0 +1,25 @@
+<div class="empty-state theme-surface{% if compact %} empty-state-compact{% endif %}">
+  <svg class="theme-selected" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {% if icon == "search" %}
+      <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+    {% elif icon == "done" %}
+      <circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>
+    {% elif icon == "error" %}
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>
+    {% elif icon == "calendar" %}
+      <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>
+    {% else %}
+      <path d="M4 4v16M9 4v16m5-15 5 14"/>
+    {% endif %}
+  </svg>
+  <div role="status">
+    <strong>{{ heading }}</strong>
+    {% if description %}<p class="text-gray-400">{{ description }}</p>{% endif %}
+  </div>
+  {% if href %}
+    <a class="filter-control" href="{{ href }}">{{ action }}</a>
+  {% elif target_id %}
+    <button class="filter-control" type="button" data-empty-target="{{ target_id }}">{{ action }}</button>
+  {% endif %}
+</div>

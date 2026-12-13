@@ -119,7 +119,7 @@
         }
 
         const emptyState = document.getElementById('home-empty-state');
-        emptyState.hidden = Boolean(homeBrowsing.querySelector('[data-home-section], #caught-up:not([hidden])'));
+        emptyState.hidden = Boolean(homeBrowsing.querySelector('[data-home-section]'));
         requestAnimationFrame(() => {
           if (request.position) window.scrollTo(...request.position);
           if (!request.hadFocus) return;
@@ -198,7 +198,7 @@
             htmx.swap(section, html, { swapStyle: 'outerHTML' });
 
             const emptyState = document.getElementById('home-empty-state');
-            emptyState.hidden = Boolean(document.querySelector('[data-home-section], #caught-up:not([hidden])'));
+            emptyState.hidden = Boolean(document.querySelector('[data-home-section]'));
             if (restoreFocus) {
               const progress = document.getElementById(progressId);
               const button = progress?.querySelector(`[data-progress-action="${operation}"]:not([disabled])`)

@@ -95,6 +95,7 @@ def calendar(request):
             release_dict[day] = []
         release_dict[day].append(release)
 
+    has_releases = bool(release_dict)
     today_in_month = today.day if (year, month) == (today.year, today.month) else None
     if (
         today_in_month is not None
@@ -113,6 +114,7 @@ def calendar(request):
         "next_month": next_month,
         "next_year": next_year,
         "release_dict": release_dict,
+        "has_releases": has_releases,
         "today": today,
         "today_in_month": today_in_month,
         "view_type": view_type,

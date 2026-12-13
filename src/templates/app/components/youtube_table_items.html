@@ -15,5 +15,5 @@
     <td class="p-2 text-center">{% if video.end_date_sub %}{{ video.end_date_sub|date:"j M Y H:i" }}{% else %}—{% endif %}</td>
   </tr>
 {% empty %}
-  <tr><td colspan="6" class="text-center text-gray-400 py-12">No videos found.</td></tr>
+  <tr><td colspan="6">{% include "app/components/youtube_empty.html" %}</td></tr>
 {% endfor %}

@@ -142,7 +142,7 @@ def list_detail(request, list_id):
     media_manager = MediaManager()
 
     for media_type in media_types_in_page:
-        model = apps.get_model("app", media_type)
+        model = apps.get_model("app", media_manager._get_model_name_for_media_type(media_type))
 
         if media_type == MediaTypes.EPISODE.value:
             filter_kwargs = {

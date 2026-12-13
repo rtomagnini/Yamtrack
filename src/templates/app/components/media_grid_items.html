@@ -5,5 +5,5 @@
     {% include "app/components/media_card.html" with media=media item=media.item title=media.item %}
   </div>
 {% empty %}
-  <p class="text-gray-400">No matches. Try clearing a filter.</p>
+  {% include "app/components/library_empty.html" %}
 {% endfor %}

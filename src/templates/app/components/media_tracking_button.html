@@ -34,7 +34,7 @@
     <progress class="season-meter" aria-label="Season progress" value="{{ watched_episode_count }}" max="{{ season_episode_count }}"></progress>
   {% endif %}
   <div class="media-tracking-actions flex flex-wrap items-center">
-    <button type="button"
+    <button type="button" id="detail-tracking"
             class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors cursor-pointer"
             hx-get="{% media_view_url 'track_modal' media %}"
             hx-vals='{"return_url": "{{ request.get_full_path|urlencode }}", "instance_id": "{{ current_instance.id }}"}'

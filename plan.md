@@ -1,23 +1,23 @@
 # Yamtrack · Plan pendiente de interfaz y experiencia de uso
 
-Revisión del 13 de diciembre de 2026 · Rama `feature/interface-refresh` · Último cambio funcional revisado `4e37e52c`
+Revisión del 13 de diciembre de 2026 · Rama `feature/interface-refresh`
 
-Quedan dos bloques funcionales de la propuesta de interfaz. Después vienen la validación y la publicación. El orden recomendado es empezar por los estados vacíos, porque aparecen en móvil y escritorio y afectan a los primeros pasos de un usuario nuevo.
+Bloque 1 completado. El siguiente paso es el bloque 2 de atajos de teclado y accesibilidad. Después vienen la validación y la publicación.
 
 ## Bloque 1 · Estados vacíos y búsquedas sin resultados
 
-**Prioridad alta.** Que cada pantalla explique por qué está vacía y ofrezca una acción útil. Ya hay mensajes en varias vistas. Conviene conservar los que funcionan y unificar su presentación.
+**Completado.** Cada vista distingue los estados vacíos y ofrece una acción para continuar.
 
-- [ ] Crear un componente compartido con icono, título breve, explicación opcional y una acción principal. Preparar una variante compacta para tarjetas, tablas y diálogos.
-- [ ] En Home, distinguir entre una biblioteca nueva, estar al día y tener todas las tarjetas ocultas. Ofrecer respectivamente explorar contenido, consultar el calendario o recuperar tarjetas desde la personalización.
-- [ ] En biblioteca y listas, distinguir una colección vacía de una búsqueda sin coincidencias. Permitir añadir contenido o limpiar filtros sin cambiar la vista de cuadrícula o tabla.
-- [ ] En búsqueda, conservar la consulta y ofrecer cambiar de categoría cuando el catálogo no devuelva resultados. Mantener diferenciados los errores del proveedor.
-- [ ] En temporadas y YouTube, adaptar el mensaje al estado, año y búsqueda activos. Conservar «Deshacer» cuando desaparezca el último pendiente.
-- [ ] En juegos e historial, orientar hacia el registro de la primera sesión o actividad con las acciones existentes.
-- [ ] En Calendar y Statistics, ofrecer cambiar de fecha o ampliar el periodo. Evitar repetir el mismo aviso en cada gráfico cuando no haya actividad.
-- [ ] Revisar el resultado tras actualizaciones parciales de HTMX, tanto al vaciar una vista como al volver a llenarla.
+- [x] Crear un componente compartido con icono, título breve, explicación opcional y una acción principal. Preparar una variante compacta para tarjetas, tablas y diálogos.
+- [x] En Home, distinguir entre una biblioteca nueva, estar al día y tener todas las tarjetas ocultas. Ofrecer respectivamente explorar contenido, consultar el calendario o recuperar tarjetas desde la personalización.
+- [x] En biblioteca y listas, distinguir una colección vacía de una búsqueda sin coincidencias. Permitir añadir contenido o limpiar filtros sin cambiar la vista de cuadrícula o tabla.
+- [x] En búsqueda, conservar la consulta y ofrecer cambiar de categoría cuando el catálogo no devuelva resultados. Mantener diferenciados los errores del proveedor.
+- [x] En temporadas y YouTube, adaptar el mensaje al estado, año y búsqueda activos. Conservar «Deshacer» cuando desaparezca el último pendiente.
+- [x] En juegos e historial, orientar hacia el registro de la primera sesión o actividad con las acciones existentes.
+- [x] En Calendar y Statistics, ofrecer cambiar de fecha o ampliar el periodo. Evitar repetir el mismo aviso en cada gráfico cuando no haya actividad.
+- [x] Revisar el resultado tras actualizaciones parciales de HTMX, tanto al vaciar una vista como al volver a llenarla.
 
-**Criterio de cierre.** Probar una cuenta nueva, una cuenta al día, tarjetas ocultas, filtros sin coincidencias y un fallo de carga. El mensaje debe corresponder al caso y la acción debe resolverlo sin perder el contexto.
+**Validación.** Se probaron una cuenta nueva, una cuenta al día, tarjetas ocultas, filtros sin coincidencias y fallos del catálogo simulados. Se verificaron los cambios de estado en Chromium a 1280 px y WebKit a 360 px, incluida la opción de deshacer el último vídeo visto. La prueba en un iPhone físico queda para la validación final.
 
 ## Bloque 2 · Atajos de teclado y accesibilidad
 

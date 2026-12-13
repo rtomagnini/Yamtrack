@@ -74,6 +74,64 @@ def _create_home_season(
     return season
 
 
+class EmptyStateTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="empty")
+        self.client.force_login(self.user)
+
+    def test_home_distinguishes_first_use_from_an_empty_queue(self):
+        url = reverse("home")
+        self.assertContains(self.client.get(url), "No media in progress")
+        item = Item.objects.create(
+            media_id="111", media_type="movie", source="manual", title="Example",
+        )
+        Movie.objects.bulk_create([Movie(user=self.user, item=item, status=Status.COMPLETED)])
+        response = self.client.get(url)
+        self.assertContains(response, "View calendar")
+        self.assertNotContains(response, "No media in progress")
+
+    def test_library_empty_and_filtered_fragments_keep_layout(self):
+        url = reverse("medialist", args=["movie"])
+        for layout in ("grid", "table"):
+            params = {"layout": layout, "status": "All", "sort": "score"}
+            headers = {"HX-Request": "true"}
+            self.assertContains(self.client.get(url, params, headers=headers), "Browse Movies")
+            params["search"] = "missing"
+            response = self.client.get(url, params, headers=headers)
+            self.assertContains(response, "Clear filters")
+            self.assertContains(response, f"layout={layout}")
+            self.assertNotContains(response, "search=missing")
+
+    @patch("app.providers.services.search")
+    def test_catalog_retry_is_distinct_from_changing_category(self, search):
+        from requests.exceptions import Timeout
+
+        url = reverse("search")
+        params = {"q": "A & B", "media_type": "movie", "layout": "list"}
+        search.return_value = {"results": []}
+        response = self.client.get(url, params)
+        self.assertContains(response, "Search another category")
+        self.assertContains(response, 'name="q" value="A &amp; B"')
+        search.side_effect = Timeout()
+        response = self.client.get(url, params)
+        self.assertContains(response, "Try again")
+        self.assertContains(response, "q=A+%26+B")
+        self.assertNotContains(response, "No results found")
+
+    @override_settings(YOUTUBE_API_KEY="")
+    def test_unconfigured_channel_search_is_not_a_zero_result(self):
+        response = self.client.get(reverse("search"), {"q": "music", "media_type": "youtube"})
+        self.assertContains(response, "YouTube search is not configured")
+        self.assertNotContains(response, "No results found")
+
+    def test_empty_period_has_one_way_to_expand_it(self):
+        response = self.client.get(reverse("statistics"))
+        self.assertContains(response, "No activity in this period", count=1)
+        self.assertContains(response, "View all time")
+        self.assertNotContains(response, "No media types to display")
+        self.assertNotContains(response, "No games played")
+
+
 class HomeViewTests(TestCase):
     """Test Home sections and their progress controls."""
 

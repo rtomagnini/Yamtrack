@@ -278,3 +278,8 @@ if (mobileNav) {
     mobileNav.classList.remove('nav-hidden');
   });
 }
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-empty-target]');
+  if (button) document.getElementById(button.dataset.emptyTarget)?.click();
+});

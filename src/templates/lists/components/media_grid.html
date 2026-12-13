@@ -4,4 +4,11 @@
   <div {% if forloop.last and has_next %} hx-get="{% url 'list_detail' custom_list.id %}?page={{ next_page_number }}" hx-trigger="revealed threshold:200px" hx-swap="afterend" hx-include="#filter-form" hx-indicator="#loading-indicator" {% endif %}>
     {% include "app/components/media_card.html" with media=item.media item=item title=item %}
   </div>
+{% empty %}
+  {% if request.GET.q or request.GET.type and request.GET.type != "all" %}
+    {% querystring q=None type="all" page=None as reset %}
+    {% include "app/components/empty_state.html" with icon="search" heading="No matching titles" action="Clear filters" href=reset only %}
+  {% else %}
+    {% include "app/components/empty_state.html" with heading="No items in this list yet" description="Use Lists on a title to add it to your collection." href="tv"|sample_search action="Browse media" only %}
+  {% endif %}
 {% endfor %}

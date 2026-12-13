@@ -141,7 +141,10 @@
     </div>
 
     {% if view_type == 'grid' %}
-      <div id="month-grid">{% include "events/components/calendar_grid.html" %}</div>
+      <div id="month-grid">
+        {% if not has_releases %}{% include "events/components/calendar_empty.html" %}{% endif %}
+        {% include "events/components/calendar_grid.html" %}
+      </div>
       {% if not request.GET.view %}
         <template id="mobile-agenda">{% include "events/components/calendar_list.html" %}</template>
       {% endif %}

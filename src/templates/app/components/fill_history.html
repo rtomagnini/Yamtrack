@@ -52,7 +52,17 @@
         {% for change in entry.changes %}<p class="text-white">{{ change.description }}</p>{% endfor %}
       </li>
     {% empty %}
-      <li class="theme-field p-4 rounded-lg text-center text-gray-400">You haven't started tracking it yet.</li>
+      <li>
+        {% if media_type == "episode" %}
+          {% include "app/components/empty_state.html" with compact=True heading="No activity yet" description="Mark this episode as watched to record your first activity." only %}
+        {% else %}
+          {% include "app/components/empty_state.html" with compact=True heading="No activity yet" description="Save a tracking update to start your history." only %}
+        {% endif %}
+        <button type="button" class="filter-control mt-3"
+                @click="historyOpen = false; $nextTick(() => ($el.closest('[data-episode-card], [x-data=mediaCardActions]')?.querySelector('[data-episode-track], [data-primary-action]') || document.getElementById('detail-tracking'))?.click())">
+          {% if media_type == "episode" %}Track episode{% else %}Open tracking{% endif %}
+        </button>
+      </li>
     {% endfor %}
   </ul>
 </div>

@@ -1,0 +1,13 @@
+{% load app_tags %}
+{% if empty_library %}
+  {% with name=media_type|media_type_readable_plural %}
+    {% if media_type == "youtube" %}
+      {% include "app/components/empty_state.html" with heading="No channels tracked yet" description="Find a channel to see its videos here." href=media_type|sample_search action="Browse channels" only %}
+    {% else %}
+      {% include "app/components/empty_state.html" with heading="No "|add:name|add:" tracked yet" description="Track a title to add it here." href=media_type|sample_search action="Browse "|add:name only %}
+    {% endif %}
+  {% endwith %}
+{% else %}
+  {% querystring status="All" layout=current_layout sort=current_sort search=None page=None as reset %}
+  {% include "app/components/empty_state.html" with icon="search" heading="No matches" description="Try another title or show all statuses." href=reset action="Clear filters" only %}
+{% endif %}

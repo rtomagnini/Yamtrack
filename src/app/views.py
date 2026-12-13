@@ -4,6 +4,8 @@ from collections import deque
 from copy import deepcopy
 from urllib.parse import unquote, urlencode
 
+from requests.exceptions import RequestException
+
 from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
@@ -92,6 +94,14 @@ def home(request):
     for mt, media_list in list_by_type.items():
         if mt not in context["preferred_order"]:
             remaining_sections.append((mt, media_list))
+
+    if not list_by_type and not caught_up:
+        # Only check for first use when Home has nothing to display.
+        tracked = [
+            apps.get_model("app", kind).objects.filter(user=request.user).order_by().values("pk")
+            for kind in ("tv", "season", "movie", "anime", "manga", "game", "book", "comic")
+        ]
+        context["new_library"] = not tracked[0].union(*tracked[1:], all=True).exists()
 
     context["preferred_sections"] = preferred_sections
     context["remaining_sections"] = remaining_sections
@@ -528,6 +538,11 @@ def media_list(request, media_type):
         "media_type": media_type,
         "media_type_plural": app_tags.media_type_readable_plural(media_type).lower(),
         "media_list": media_page,
+        "empty_library": not media_page and not search_query and (
+            status_filter == MediaStatusChoices.ALL or not BasicMedia.objects.get_media_list(
+                request.user, media_type, MediaStatusChoices.ALL, None,
+            ).exists()
+        ),
         "current_layout": layout,
         "layout_class": ".media-grid" if layout == "grid" else "tbody",
         "current_sort": sort_filter,
@@ -538,11 +553,6 @@ def media_list(request, media_type):
 
     # Handle HTMX requests for partial updates
     if request.headers.get("HX-Request"):
-        # Changing from empty list to a status with items
-        if request.headers.get("HX-Target") == "empty_list":
-            response = HttpResponse()
-            response["HX-Redirect"] = reverse("medialist", args=[media_type])
-            return response
         if layout == "grid":
             template_name = "app/components/media_grid_items.html"
         else:
@@ -567,7 +577,11 @@ def media_search(request):
     # only receives source when searching with secondary source
     source = request.GET.get("source")
 
-    data = services.search(media_type, query, page, source)
+    try:
+        data = services.search(media_type, query, page, source)
+    except (services.ProviderAPIError, RequestException):
+        logger.warning("Catalog search failed for %s", media_type)
+        data = {"results": [], "error": "Catalog unavailable"}
     if data.get("results") and media_type in {"movie", "tv", "game", "anime", "manga", "book", "comic", "youtube"}:
         model = apps.get_model("app", "tv" if media_type == "youtube" else media_type)
         statuses = {}

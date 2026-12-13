@@ -250,6 +250,7 @@
         </div>
     </section>
 
+    {% if media_count.total or items_watched or timeline %}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
       <!-- Media Type Distribution Section -->
       <div class="theme-surface rounded-lg p-6">
@@ -351,6 +352,7 @@
     </div>
 
 
+    {% endif %}
     <div id="media-timeline" tabindex="-1" class="theme-surface rounded-lg p-6">
       <h2 class="text-xl font-semibold mb-6 md:mb-10">Media Timeline</h2>
 
@@ -417,24 +419,11 @@
           {% endfor %}
         </div>
       {% else %}
-        <div class="flex flex-col items-center justify-center py-16">
-          <div class="theme-field rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                 width="24"
-                 height="24"
-                 viewBox="0 0 24 24"
-                 fill="none"
-                 stroke="currentColor"
-                 stroke-width="2"
-                 stroke-linecap="round"
-                 stroke-linejoin="round"
-                 class="w-8 h-8 text-gray-400">
-              <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-          </div>
-          <h3 class="text-lg font-medium mb-2">Your timeline is empty</h3>
-          <p class="text-gray-400 text-center max-w-md">Consume media items to see them appear on your timeline.</p>
-        </div>
+        {% if start_date %}
+          {% include "app/components/empty_state.html" with icon="calendar" compact=True heading="No activity in this period" href="?start-date=all&end-date=all" action="View all time" only %}
+        {% else %}
+          {% include "app/components/empty_state.html" with compact=True heading="No activity yet" description="Track a title to start your timeline." href="tv"|sample_search action="Browse media" only %}
+        {% endif %}
       {% endif %}
     </div>
 

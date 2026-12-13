@@ -67,6 +67,11 @@
       </nav>
     {% endif %}
   {% else %}
-    <p class="theme-surface rounded-lg p-4 text-sm text-gray-300">No play sessions recorded yet.</p>
+    {% if current_instance.status == Status.IN_PROGRESS.value %}
+      {% url 'home' as home_link %}
+      {% include "app/components/empty_state.html" with compact=True heading="No play sessions recorded yet." description="Use + on the game card on Home to record your play time." href=home_link|add:"#home-section-game" action="Go to games on Home" only %}
+    {% else %}
+      {% include "app/components/empty_state.html" with compact=True heading="No play sessions recorded yet." description="Set this game to In Progress, then use + on Home to log a session." target_id="detail-tracking" action="Edit tracking" only %}
+    {% endif %}
   {% endif %}
 </section>

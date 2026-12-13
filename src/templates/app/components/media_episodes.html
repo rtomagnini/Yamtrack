@@ -1,7 +1,7 @@
 {% load app_tags %}
 
 {# Episodes List #}
-{% if media.episodes or current_filter != 'all' or media_type == MediaTypes.SEASON.value %}
+{% if is_youtube_channel or media.episodes or current_filter != 'all' or media_type == MediaTypes.SEASON.value %}
   <div class="w-full episode-stream" x-data="{ compact: preference('compactEpisodes', false), months: preference('episodeMonths', false) }"
        :class="{ 'compact-episodes': compact }"
        {% if media_type == MediaTypes.SEASON.value %}id="season-episodes" data-page="{{ episodes_page.number }}"{% endif %}>
@@ -309,17 +309,36 @@
       </nav>
     {% endif %}
     {% else %}
-      <div class="text-center py-8 text-gray-400">
-        {% if current_filter == 'watched' %}
-          No watched episodes this season.
-        {% elif current_filter == 'skipped' %}
-          No skipped episodes.
-        {% elif current_filter == 'unwatched' %}
-          You are up to date.
-        {% else %}
-          No episodes available this season.
+      {% if is_youtube_channel %}
+        {% querystring filter="all" year="all" page=None as reset %}
+        {% if current_year == "unknown" %}
+          {% firstof "Unknown publication year" as period %}
+        {% elif current_year != "all" %}
+          {% firstof "Published in "|add:current_year as period %}
         {% endif %}
-      </div>
+        {% if current_filter == "watched" %}
+          {% include "app/components/empty_state.html" with compact=True heading="No watched videos" description=period href=reset action="View all videos" only %}
+        {% elif current_filter == "unwatched" %}
+          {% include "app/components/empty_state.html" with compact=True icon="done" heading="No pending videos" description=period href=reset action="View all videos" only %}
+        {% elif current_year != "all" %}
+          {% include "app/components/empty_state.html" with compact=True heading="No videos found" description=period href=reset action="View all years" only %}
+        {% else %}
+          {% url "youtubes" as videos_link %}
+          {% include "app/components/empty_state.html" with compact=True heading="No videos on this channel yet" href=videos_link action="Browse videos" only %}
+        {% endif %}
+      {% elif current_filter == "all" %}
+        {% url "calendar" as calendar_link %}
+        {% include "app/components/empty_state.html" with compact=True icon="calendar" heading="No episodes available this season." href=calendar_link action="View calendar" only %}
+      {% else %}
+        {% querystring filter="all" page=None as reset %}
+        {% if current_filter == "watched" %}
+          {% include "app/components/empty_state.html" with compact=True heading="No watched episodes this season." href=reset action="View all episodes" only %}
+        {% elif current_filter == "skipped" %}
+          {% include "app/components/empty_state.html" with compact=True heading="No skipped episodes." href=reset action="View all episodes" only %}
+        {% else %}
+          {% include "app/components/empty_state.html" with compact=True icon="done" heading="You are up to date." href=reset action="View all episodes" only %}
+        {% endif %}
+      {% endif %}
     {% endif %}
   </div>
 {% endif %}

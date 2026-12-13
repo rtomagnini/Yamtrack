@@ -1,6 +1,11 @@
 {% load app_tags %}
 {% load events_tags %}
 
+{% if not has_releases %}
+  <div {% if today_in_month %}id="calendar-today" aria-current="date" tabindex="-1"{% endif %}>
+    {% include "events/components/calendar_empty.html" %}
+  </div>
+{% else %}
 <div class="space-y-6">
   {% for day, releases in release_dict.items %}
     <div class="theme-field rounded-lg overflow-hidden"
@@ -38,7 +43,6 @@
         {% endfor %}
       </div>
     </div>
-  {% empty %}
-    <p class="text-gray-400">No releases scheduled this month.</p>
   {% endfor %}
 </div>
+{% endif %}
