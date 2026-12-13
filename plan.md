@@ -2,7 +2,7 @@
 
 Revisión del 13 de diciembre de 2026 · Rama `feature/interface-refresh`
 
-Bloques 1 y 2 completados. El siguiente paso es el bloque 3 de validación antes de integrar la rama.
+Bloques 1 y 2 completados. En el bloque 3 queda pendiente comprobar Safari en un iPhone físico. El bloque 4 sigue sin iniciar.
 
 ## Bloque 1 · Estados vacíos y búsquedas sin resultados
 
@@ -37,15 +37,38 @@ Bloques 1 y 2 completados. El siguiente paso es el bloque 3 de validación antes
 **Prioridad alta antes de publicar.** Ya se han hecho pruebas automatizadas y comprobaciones en Chromium y WebKit. Sigue pendiente validar el uso en un iPhone físico.
 
 - [ ] Probar Safari en iPhone, en vertical y horizontal, con teclado abierto y con las barras del navegador visibles y ocultas. Revisar el selector del header, el botón de recarga, las zonas seguras y la navegación inferior.
-- [ ] Comprobar las portadas. El primer toque muestra los tres puntos, el segundo abre la ficha y tocar fuera cierra el panel. Confirmar que en escritorio el menú permanece junto a la tarjeta.
-- [ ] Probar el deslizamiento en temporadas, vídeos y canales de YouTube. Verificar que el desplazamiento vertical, un gesto corto y los bordes de la pantalla no registran vistos. Probar Deshacer inmediato y la confirmación del último episodio.
-- [ ] Validar que el botón de seguimiento permite elegir fecha y hora y que completar una temporada conserva los episodios no vistos.
-- [ ] Repasar Dark, AMOLED y Light con distintos colores de acento, portadas pequeñas y grandes, densidad compacta y movimiento reducido. Revisar anchos de 320, 390, 768 y 1440 píxeles.
-- [ ] Comprobar Home, búsqueda, Calendar, Statistics y Wrapped con datos reales. Contrastar la racha, los tiempos, los filtros y los enlaces de la timeline con el historial.
-- [ ] Medir la carga de Home, búsqueda y Statistics con una biblioteca grande. Comparar consultas y tiempos con la referencia anterior y revisar cualquier regresión.
-- [ ] Ejecutar las pruebas de regresión de la rama y documentar los resultados, los dispositivos utilizados y los problemas que queden abiertos.
+- [x] Comprobar las portadas. El primer toque muestra los tres puntos, el segundo abre la ficha y tocar fuera cierra el panel. Confirmar que en escritorio el menú permanece junto a la tarjeta.
+- [x] Probar el deslizamiento en temporadas, vídeos y canales de YouTube. Verificar que el desplazamiento vertical, un gesto corto y los bordes de la pantalla no registran vistos. Probar Deshacer inmediato y la confirmación del último episodio.
+- [x] Validar que el botón de seguimiento permite elegir fecha y hora y que completar una temporada conserva los episodios no vistos.
+- [x] Repasar Dark, AMOLED y Light con distintos colores de acento, portadas pequeñas y grandes, densidad compacta y movimiento reducido. Revisar anchos de 320, 390, 768 y 1440 píxeles.
+- [x] Comprobar Home, búsqueda, Calendar, Statistics y Wrapped con datos reales. Contrastar la racha, los tiempos, los filtros y los enlaces de la timeline con el historial.
+- [x] Medir la carga de Home, búsqueda y Statistics con una biblioteca grande. Comparar consultas y tiempos con la referencia anterior y revisar cualquier regresión.
+- [x] Ejecutar las pruebas de regresión de la rama y documentar los resultados, los dispositivos utilizados y los problemas que queden abiertos.
 
 **Criterio de cierre.** Sin errores que bloqueen los flujos principales, sin registros duplicados y con las limitaciones conocidas documentadas.
+
+### Resultados del 13 de diciembre de 2026
+
+**Regresión.** 221 pruebas aprobadas en 71,72 s sobre `866bcaaa`. Se ejecutaron las pruebas de vistas e integración de App y Lists, vistas de Events, búsqueda local, Deshacer, estadísticas, Wrapped, correcciones de metadatos y comentarios de YouTube. Se usaron SQLite de prueba, Redis simulado y un hash de contraseña rápido solo durante las pruebas. Las pruebas de series usan respuestas de catálogo simuladas. Se comprobó el guardado de fecha y hora y que completar una temporada conserva los registros anteriores.
+
+**Interfaz.** WebKit a 320, 390 y 768 px y Chromium a 1440 px. Home, Calendar, Statistics, Wrapped y YouTube respondieron en las 60 combinaciones de pantalla, ancho y tema, sin desbordamiento horizontal del documento. Se probaron tres acentos, tamaños de portada, densidad compacta y movimiento reducido. La matriz bloqueó recursos externos. Una pasada adicional con imágenes en WebKit a 390 × 844, 844 × 390 y 390 × 510 confirmó que el selector y la recarga miden 44 px de alto. A 320 px el texto de ayuda del buscador queda recortado en reposo y el campo se amplía al enfocarlo. Chromium con entrada táctil simulada cubrió las portadas y los gestos de visto.
+
+**Datos locales.** Los totales y el tiempo coincidieron con el historial completo y con el filtro del último día con actividad. La racha actual se calcula hasta hoy incluso al filtrar fechas. Se verificaron las rutas de los 88 enlaces de la timeline con el resolvedor de Django, sin solicitar todas las fichas a proveedores externos. La búsqueda devolvió sugerencias en los cuatro anchos y Calendar mostró un solo destino para Today. Wrapped 2025 coincidió con su periodo. La vista previa de 2026 se generó antes de cuatro vistos posteriores y se conservó sin regenerar.
+
+### Rendimiento del servidor
+
+Mediana de cinco peticiones tras una de calentamiento con el cliente de Django y SQLite. Biblioteca sintética de 1.500 películas manuales, 75 en curso y 1.425 vistas a lo largo de un año. Misma carga en ambos códigos. Se mide el procesamiento y renderizado del servidor, sin red ni pintura del navegador.
+
+| Vista | master `4ca9aef2` | Rama con `351c890a` | Consultas antes / después |
+| --- | ---: | ---: | ---: |
+| Home | 45,8 ms | 52,2 ms | 12 / 12 |
+| Catálogo con 20 resultados simulados | 15,5 ms | 22,8 ms | 3 / 4 |
+| Sugerencias de la biblioteca | Sin equivalente | 13,3 ms | Sin equivalente / 4 |
+| Statistics, todo el historial | 1.472 ms | 791,1 ms | 1.496 / 70 |
+
+La timeline ahora carga los datos de las fichas en la misma consulta y reutiliza el usuario de las sesiones. Una prueba verifica que consultar varias películas no genera una consulta por fila. Statistics aún devuelve unos 2,87 MB de HTML sin comprimir para esta carga. Home creció de 119 a 149 kB y el catálogo de 135 a 163 kB. El catálogo consulta en lote los estados de seguimiento. Conviene vigilar el tamaño del HTML y estos incrementos de tiempo en futuras revisiones.
+
+**Pendiente.** Repetir en Safari de un iPhone físico con teclado virtual, barras dinámicas, gestos del sistema y zonas seguras. WebKit de escritorio permite simular dimensiones y entrada, pero no reproduce esas condiciones de iOS.
 
 ## Bloque 4 · Integración y publicación
 
