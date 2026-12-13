@@ -299,6 +299,16 @@ class IntegrationTest(StaticLiveServerTestCase):
             page.goto(f"{self.live_server_url}/")
             refresh = page.get_by_role("button", name="Recargar página")
             expect(refresh).to_be_in_viewport(ratio=1)
+            # Simulate the top inset of a standalone iPhone app in a headless browser.
+            selector = page.locator(".app-header-media-type select")
+            initial = refresh.bounding_box()
+            page.evaluate("document.documentElement.style.setProperty('--safe-top', '60px')")
+            shifted = refresh.bounding_box()
+            self.assertEqual(shifted["y"] - initial["y"], 72)
+            self.assertEqual(selector.bounding_box()["y"], shifted["y"])
+            self.assertEqual(shifted["height"], initial["height"])
+            page.evaluate("document.documentElement.style.removeProperty('--safe-top')")
+            self.assertEqual(refresh.bounding_box()["y"], initial["y"])
             with page.expect_navigation(timeout=5000):
                 refresh.tap(timeout=5000)
             expect(page).to_have_url(f"{self.live_server_url}/")

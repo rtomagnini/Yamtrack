@@ -980,11 +980,16 @@ body:has(.media-card-menu:modal) { overflow:hidden }
 }
 @keyframes sheet-enter { from { transform:translateY(100%) } }
 @media (max-width:63.99rem) {
-  .app-topbar,.app-rail { padding-top:env(safe-area-inset-top) }
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    /* Clear the translucent edge below the iOS status bar without adding space at zero inset. */
+    --header-inset: calc(var(--safe-top) + min(12px, var(--safe-top) * .2));
+  }
+  .app-topbar, .app-rail { padding-top:var(--header-inset) }
   .app-topbar, .app-workspace > main { padding-inline:env(safe-area-inset-left) env(safe-area-inset-right) }
   .app-rail { padding-left:env(safe-area-inset-left) }
-  .episode-toolbar { top:calc(4rem + env(safe-area-inset-top)) }
-  #season-episodes { scroll-margin-top:calc(4.25rem + env(safe-area-inset-top)) }
+  .episode-toolbar { top:calc(4rem + var(--header-inset)) }
+  #season-episodes { scroll-margin-top:calc(4.25rem + var(--header-inset)) }
 }
 
 @media (max-width:47.99rem) {
