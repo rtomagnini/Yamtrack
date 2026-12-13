@@ -693,7 +693,7 @@ def get_timeline(user_media, start_date=None, end_date=None, user=None):
                     issue_entry.progressed_at = session.session_date
                     issue_entry.runtime = session.minutes
                     issue_entry.comic_id = session.comic.id
-                    issue_entry.user = session.comic.user
+                    issue_entry.user = user
                     
                     local_end_date = timezone.localdate(session.session_date)
                     year = local_end_date.year
@@ -719,7 +719,7 @@ def get_timeline(user_media, start_date=None, end_date=None, user=None):
                     session_entry.progressed_at = session.session_date
                     session_entry.runtime = session.minutes
                     session_entry.game_id = session.game.id
-                    session_entry.user = session.game.user
+                    session_entry.user = user
                     
                     local_end_date = timezone.localdate(session.session_date)
                     year = local_end_date.year
@@ -745,7 +745,7 @@ def get_timeline(user_media, start_date=None, end_date=None, user=None):
                     session_entry.progressed_at = session.session_date
                     session_entry.runtime = session.minutes
                     session_entry.book_id = session.book.id
-                    session_entry.user = session.book.user
+                    session_entry.user = user
                     
                     local_end_date = timezone.localdate(session.session_date)
                     year = local_end_date.year
@@ -754,8 +754,8 @@ def get_timeline(user_media, start_date=None, end_date=None, user=None):
                     month_year = f"{month_name} {year}"
                     timeline[month_year].append(session_entry)
         else:
-            # For other media types, use existing logic
-            for media in queryset:
+            # Each timeline row needs its title, cover and runtime.
+            for media in queryset.select_related("item"):
                 media.item = display_metadata(media.item, user)
                 # Usar end_date como referencia principal para timeline
                 consumed_at = getattr(media, 'end_date', None)

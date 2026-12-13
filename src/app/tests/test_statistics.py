@@ -737,6 +737,19 @@ class StatisticsTests(TestCase):
         self.assertEqual(months[1], "February 2025")
         self.assertEqual(months[2], "January 2025")
 
+    def test_timeline_fetches_movie_items_in_one_query(self):
+        from app.metadata import user_overrides
+
+        user_overrides(self.user)
+        Movie.objects.bulk_create([
+            Movie(user=self.user, item=self.movie.item, end_date=self.movie.end_date)
+            for _ in range(5)
+        ])
+        movies = Movie.objects.filter(user=self.user, end_date__isnull=False)
+        with self.assertNumQueries(1):
+            timeline = statistics.get_timeline({"movie": movies}, user=self.user)
+        self.assertEqual(len(timeline["February 2025"]), 6)
+
     def test_timeline_keeps_game_sessions_after_an_earlier_movie(self):
         start = datetime.datetime(2025, 2, 1, tzinfo=datetime.UTC)
         end = start + datetime.timedelta(hours=23, minutes=59)
