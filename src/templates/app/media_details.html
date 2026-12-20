@@ -66,7 +66,11 @@
         <img src="{{ media.image }}" alt="" decoding="async">
       </div>
     {% endif %}
-    {% if media.backdrop %}<img class="detail-backdrop" alt="" src="https://image.tmdb.org/t/p/w1280{{ media.backdrop }}" decoding="async">{% endif %}
+    {% if media.backdrop_url %}
+      <img class="detail-backdrop" alt="" src="{{ media.backdrop_url }}" decoding="async" referrerpolicy="no-referrer">
+    {% elif media.backdrop %}
+      <img class="detail-backdrop" alt="" src="https://image.tmdb.org/t/p/w1280{{ media.backdrop }}" decoding="async">
+    {% endif %}
     <div class="media-overview-heading">
       <div class="detail-actions" x-data="mediaCardActions">
         {% include "app/components/media_card_actions.html" with item=media title=media.title inline_actions=True detail_actions=True %}

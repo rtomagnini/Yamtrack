@@ -518,6 +518,10 @@
           </div>
         </div>
 
+        <template x-if="mediaType === 'tv'">
+          {% include "app/components/series_background.html" only %}
+        </template>
+
         <!-- TMDB ID field (TV Shows only - for Plex integration) -->
         <div x-show="showField('tmdbId')">
           <label class="block text-sm font-medium mb-2 text-gray-300">

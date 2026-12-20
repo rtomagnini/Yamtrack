@@ -528,6 +528,53 @@ def series_poster_payload(series, **changes):
     }
 
 
+def test_manual_series_background_on_creation(client, user):
+    client.force_login(user)
+    background = "https://example.com/landscape.jpg"
+    with patch.object(Item, "fetch_releases"):
+        client.post(reverse("create_entry"), {
+            "title": "Series", "media_type": "tv", "status": "Planning",
+            "backdrop_url": background,
+        })
+    series = TV.objects.get(user=user)
+    assert ItemMetadataOverride.objects.get(user=user, item=series.item).backdrop_url == background
+
+
+@pytest.mark.parametrize("poster_season", ["manual"], indirect=True)
+def test_manual_background_is_personal_and_inherited_by_seasons(client, user, poster_season):
+    series = poster_season.related_tv
+    client.force_login(user)
+    background = "https://example.com/wide.jpg"
+    poster = "https://example.com/portrait.jpg"
+    save_url = reverse("media_save")
+    with patch.object(Item, "fetch_releases"):
+        client.post(save_url, series_poster_payload(series, backdrop_url=background, poster_url=poster))
+    modal = client.get(reverse("track_modal", args=["manual", "tv", "123"]), {
+        "return_url": "/", "instance_id": series.pk,
+    })
+    assert modal.content.count(b'name="backdrop_url"') == 1
+    assert modal.context["form"]["backdrop_url"].value() == background
+    urls = [
+        reverse("media_details", args=["manual", "tv", "123", "series"]),
+        reverse("season_details", args=["manual", "123", "series", 0]),
+    ]
+    for url in urls:
+        assert b'class="detail-backdrop" alt="" src="https://example.com/wide.jpg"' in client.get(url).content
+    with patch.object(Item, "fetch_releases"):
+        client.post(save_url, series_poster_payload(series, poster_url=""))
+        assert ItemMetadataOverride.objects.get(user=user, item=series.item).backdrop_url == background
+        client.post(save_url, series_poster_payload(series, backdrop_url="", poster_url=poster))
+    assert ItemMetadataOverride.objects.get(user=user, item=series.item).image == poster
+    assert b'class="detail-backdrop"' not in client.get(urls[1]).content
+
+
+def test_background_only_accepts_web_urls_for_manual_series():
+    assert "backdrop_url" not in TvForm(initial={"source": "tmdb"}).fields
+    form = TvForm({"status": "Planning", "backdrop_url": "ftp://example.com/wide.jpg"},
+                  initial={"source": "manual"})
+    assert "backdrop_url" in form.errors
+
+
 def test_series_tracking_modal_edits_and_restores_poster(client, user, poster_season, provider):
     series = poster_season.related_tv
     Item.objects.filter(pk=series.item_id).update(image="https://example.com/original-series.jpg")

@@ -35,7 +35,7 @@
       {% if total_fields > 8 %}<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">{% endif %}
 
         {% for field in form %}
-          {% if field.name != 'notes' and field.name != 'instance_id' and field.name != 'media_type' and field.name != 'source' and field.name != 'media_id' and field.name != 'season_number' and field.name != 'poster_url' and field.name != 'tmdb_id' and field.name != 'broadcast_time' %}
+          {% if field.name != 'notes' and field.name != 'instance_id' and field.name != 'media_type' and field.name != 'source' and field.name != 'media_id' and field.name != 'season_number' and field.name != 'poster_url' and field.name != 'backdrop_url' and field.name != 'tmdb_id' and field.name != 'broadcast_time' %}
             <div class="mb-5 {% if field.name == 'status' and total_fields|divisibleby:2 %}sm:col-span-2{% endif %}"
                  {% if field.name == "status" and form.media_type.value == "season" %}
                    x-data="{ completed: false }"
@@ -161,6 +161,9 @@
                         class="text-sm text-violet-400 hover:text-violet-300 cursor-pointer">{{ form.poster_restore_label }}</button>
               </div>
             </div>
+          {% endif %}
+          {% if form.backdrop_url %}
+            {% include "app/components/series_background.html" with background=form.backdrop_url.value only %}
           {% endif %}
           {% if media %}
             <button type="submit"

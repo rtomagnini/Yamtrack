@@ -478,6 +478,20 @@ class TvForm(PosterMediaForm):
 
     poster_label = "Series poster URL"
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        source = self.instance.item.source if self.instance.item_id else self.initial.get("source")
+        if source == Sources.MANUAL.value:
+            self.fields["backdrop_url"] = forms.URLField(
+                label="Background URL", required=False, max_length=2048, assume_scheme="https",
+            )
+
+    def clean_backdrop_url(self):
+        value = self.cleaned_data["backdrop_url"]
+        if value and not value.lower().startswith(("http://", "https://")):
+            raise forms.ValidationError("Use an HTTP or HTTPS image URL.")
+        return value
+
     class Meta(MediaForm.Meta):
         """Bind form to model."""
 

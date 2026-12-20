@@ -42,17 +42,21 @@ def override_for(item, user):
     return user_overrides(user).get(key)
 
 
-def save_poster_override(item, user, image):
-    """Change only the personal poster, preserving catalog and other corrections."""
-    correction = ItemMetadataOverride.objects.filter(user=user, item=item).first()
-    if image:
-        ItemMetadataOverride.objects.update_or_create(user=user, item=item, defaults={"image": image})
-    elif correction:
-        if correction.title is not None or correction.runtime is not None:
-            correction.image = None
-            correction.save(update_fields=["image", "updated_at"])
-        else:
-            correction.delete()
+def save_artwork_overrides(item, user, form):
+    """Keep omitted artwork and unrelated personal corrections intact."""
+    changes = {
+        field: form.cleaned_data[key] or None
+        for key, field in (("poster_url", "image"), ("backdrop_url", "backdrop_url"))
+        if key in form.cleaned_data and key in form.data
+    }
+    if not changes:
+        return
+    overrides = ItemMetadataOverride.objects.filter(user=user, item=item)
+    if any(changes.values()):
+        overrides.update_or_create(user=user, item=item, defaults=changes)
+    else:
+        overrides.update(**changes)
+        overrides.filter(title=None, runtime=None, image=None, backdrop_url=None).delete()
     if hasattr(user, "_item_metadata_overrides"):
         del user._item_metadata_overrides
 
@@ -63,7 +67,7 @@ def display_metadata(item, user):
     if correction is None:
         return item
     result = deepcopy(item) if isinstance(item, dict) else copy(item)
-    for field in ("title", "image", "runtime"):
+    for field in ("title", "image", "runtime", "backdrop_url"):
         value = getattr(correction, field)
         if value is not None:
             if isinstance(result, dict):

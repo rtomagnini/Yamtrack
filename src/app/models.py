@@ -303,6 +303,7 @@ class ItemMetadataOverride(models.Model):
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="metadata_overrides")
     title = models.CharField(max_length=255, null=True, blank=True)
     image = models.URLField(null=True, blank=True)
+    backdrop_url = models.URLField(max_length=2048, null=True, blank=True)
     runtime = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1)])
     updated_at = models.DateTimeField(auto_now=True)
 

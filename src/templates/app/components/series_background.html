@@ -1,0 +1,16 @@
+<div x-data="{ background: '{{ background|default_if_none:''|escapejs }}' }">
+  <label class="block text-sm font-medium mb-1 text-gray-300">
+    Background URL
+    <input type="url" name="backdrop_url" maxlength="2048" placeholder="https://..."
+           value="{{ background|default_if_none:'' }}" x-model="background"
+           class="w-full mt-2 p-2 theme-field rounded-md text-white border border-gray-600 focus:outline-none focus:ring-2 theme-focus">
+  </label>
+  <p class="text-sm text-gray-400 mt-2">Optional. Use a wide image (16:9) for this series and its seasons.</p>
+  <div class="mt-3" x-show="background" x-cloak>
+    <img :src="/^https?:\/\//i.test(background) ? background : null" alt="Background preview"
+         referrerpolicy="no-referrer" class="w-full rounded-md object-cover theme-field"
+         style="aspect-ratio: 16 / 9; max-width: 20rem">
+    <button type="button" @click="background = ''"
+            class="mt-2 text-sm text-violet-400 hover:text-violet-300 cursor-pointer">Remove background</button>
+  </div>
+</div>

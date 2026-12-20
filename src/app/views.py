@@ -30,7 +30,7 @@ from django.contrib.auth.decorators import login_required
 
 from app import helpers, history_processor
 from app import statistics as stats
-from app.metadata import display_metadata, override_for, save_poster_override
+from app.metadata import display_metadata, override_for, save_artwork_overrides
 from app.forms import EpisodeTrackingForm, ItemMetadataForm, ManualItemForm, get_form_class
 from app.models import TV, BasicMedia, Episode, Item, ItemMetadataOverride, MangaSession, MediaTypes, Season, Sources, Status, GameSession, Game
 from app.models import SkippedEpisode
@@ -658,6 +658,13 @@ def season_details(request, source, media_id, title, season_number):  # noqa: AR
         [season_number],
     )
     season_metadata = deepcopy(tv_with_seasons_metadata[f"season/{season_number}"])
+    if source == Sources.MANUAL.value:
+        series_art = override_for(
+            {"source": source, "media_type": MediaTypes.TV.value, "media_id": media_id},
+            request.user,
+        )
+        if series_art:
+            season_metadata["backdrop_url"] = series_art.backdrop_url
     if not season_metadata.get("backdrop"):
         season_metadata["backdrop"] = tv_with_seasons_metadata.get("backdrop")
     season_metadata = display_metadata(season_metadata, request.user)
@@ -968,6 +975,8 @@ def track_modal(
         poster_item = media.item if media else metadata
         correction = override_for(poster_item, request.user)
         form.initial["poster_url"] = correction.image if correction and correction.image else ""
+        if "backdrop_url" in form.fields and correction:
+            form.initial["backdrop_url"] = correction.backdrop_url
         original_poster = media.item.image if media else metadata.get("image")
 
     metadata_form = None
@@ -1060,8 +1069,7 @@ def media_save(request):
                 tmdb_id = form.cleaned_data["tmdb_id"] or None
                 if tmdb_id != form.instance.item.tmdb_id:
                     Item.objects.filter(pk=form.instance.item_id).update(tmdb_id=tmdb_id)
-            if "poster_url" in form.cleaned_data and "poster_url" in request.POST:
-                save_poster_override(form.instance.item, request.user, form.cleaned_data["poster_url"])
+            save_artwork_overrides(form.instance.item, request.user, form)
             if metadata_form is not None:
                 item = form.instance.item
                 corrections = {
@@ -1566,7 +1574,8 @@ def create_entry(request):
         # Prepare and validate the media form
         updated_request = request.POST.copy()
         updated_request.update({"source": item.source, "media_id": item.media_id})
-        media_form = get_form_class(item.media_type)(updated_request)
+        initial = {"source": item.source} if item.media_type == MediaTypes.TV.value else {}
+        media_form = get_form_class(item.media_type)(updated_request, initial=initial)
 
         if not media_form.is_valid():
             # Handle media form validation errors
@@ -1587,6 +1596,7 @@ def create_entry(request):
             media_form.instance.related_tv = form.cleaned_data["parent_tv"]
 
         media_form.save()
+        save_artwork_overrides(item, request.user, media_form)
 
     # Success message
     msg = f"{item} added successfully."
