@@ -1,16 +1,20 @@
-{% load app_tags %}
+{% load app_tags humanize %}
 <section class="stats-overview" aria-label="Period summary">
-  <div class="stats-metrics">
+  <header class="period-hero">
+    <div class="period-dial" aria-hidden="true"><i></i></div>
+    <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg> Activity overview</h2>
     <div>
-      <h2>Total time</h2>
+      <p>Total time</p>
       <strong>{{ total_watch_time }}</strong>
       {% if activity_data.previous != None %}
         <small><b>{{ activity_data.time_delta }}</b> vs {{ activity_data.previous_time }}</small>
       {% endif %}
     </div>
+  </header>
+  <div class="stats-metrics">
     <div>
       <h2>Activities</h2>
-      <strong>{{ items_watched }}</strong>
+      <strong>{{ items_watched|intcomma }}</strong>
       {% if activity_data.previous != None %}
         <small><b>{% if activity_data.difference > 0 %}+{% endif %}{{ activity_data.difference }}</b> vs {{ activity_data.previous }}</small>
       {% endif %}
@@ -21,7 +25,7 @@
       <small>{{ activity_data.average|floatformat:1 }} activities per day</small>
     </div>
     <div>
-      <h2>Current Streak</h2>
+      <h2>Current streak</h2>
       <strong>{{ activity_data.stats.current_streak|default:0 }} day{{ activity_data.stats.current_streak|pluralize }}</strong>
       <small>Longest &middot; {{ activity_data.stats.longest_streak|default:0 }} day{{ activity_data.stats.longest_streak|pluralize }}</small>
     </div>
@@ -30,7 +34,12 @@
     {% if activity_data.previous != None %}
       <span>Compared with {{ activity_data.previous_start|date:"M j, Y" }}{% if activity_data.previous_end != activity_data.previous_start %} &ndash; {{ activity_data.previous_end|date:"M j, Y" }}{% endif %}</span>
     {% endif %}
-    <a href="#media-timeline">View timeline &darr;</a>
+    <nav aria-label="Statistics sections">
+      {% if music or spotify or music_latest %}<a href="#music">Music</a>{% endif %}
+      <a href="#activity-history">Calendar</a>
+      {% if media_count.total or items_watched or timeline %}<a href="#breakdown">Breakdown</a>{% endif %}
+      <a href="#media-timeline">Timeline ↓</a>
+    </nav>
   </div>
 </section>
 <div class="stats-insights">

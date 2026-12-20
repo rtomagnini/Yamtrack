@@ -166,7 +166,7 @@
       {% include "app/components/music.html" %}
     {% endif %}
     <details class="activity-patterns theme-surface rounded-lg p-6">
-      <summary>Activity patterns</summary>
+      <summary>Activity patterns <span aria-hidden="true">⌄</span></summary>
       <div class="pattern-facts">
         {% if activity_data.stats.most_active_day %}
           <span>Most active weekday &middot; {{ activity_data.stats.most_active_day }} ({{ activity_data.stats.most_active_day_percentage }}% of time{% if activity_data.extended %}, 28 days ending {{ end_date|date:"M j" }}{% endif %})</span>
@@ -187,14 +187,14 @@
       {% endfor %}
     </details>
     {% if wrapped_years %}
-      <div class="pattern-facts">Wrapped
+      <div class="pattern-facts stats-wrapped">Wrapped
         {% for year in wrapped_years %}<a class="filter-control" href="{% url 'wrapped_year' year %}">{{ year }}</a>{% endfor %}
       </div>
     {% endif %}
 
-    <section class="activity-history theme-surface rounded-lg p-6">
+    <section id="activity-history" class="activity-history theme-surface rounded-lg p-6">
       <div class="stats-subheading">
-        <h2 class="text-xl font-semibold">Activity History</h2>
+        <h2 class="text-xl font-semibold">Activity history</h2>
         <span id="day-summary" class="text-gray-400">Select a day to see its timeline</span>
       </div>
       <div class="calendar-scroll">
@@ -210,7 +210,7 @@
           <!-- Graph wrapper -->
           <div class="flex">
             <!-- Weekday labels -->
-            <div class="flex flex-col justify-between pr-2 text-sm text-gray-400">
+            <div class="history-axis flex flex-col justify-between pr-2 text-sm text-gray-400">
               <div class="h-4 flex items-center">Mon</div>
               <div class="h-4"></div>
               <div class="h-4 flex items-center">Wed</div>
@@ -242,7 +242,7 @@
         </div>
 
       </div>
-        <div class="flex items-center gap-2 text-xs text-gray-400 mt-4">
+        <div class="history-legend">
           <span>0{% if not activity_data.max_items %} activities{% endif %}</span>
           <div class="w-4 h-4 rounded-sm theme-raised"></div>
           {% if activity_data.max_items %}
@@ -255,10 +255,10 @@
     </section>
 
     {% if media_count.total or items_watched or timeline %}
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-      <!-- Media Type Distribution Section -->
+    <div id="breakdown" class="stats-breakdown">
+      <!-- Items by type Section -->
       <div class="theme-surface rounded-lg p-6">
-        <h2 class="text-xl font-semibold mb-4">Media Type Distribution</h2>
+        <h2 class="text-xl font-semibold mb-4">Items by type</h2>
 
         {% if media_type_distribution.labels %}
           <ul id="media-type-bars" class="statistics-bar-list statistics-distribution" role="list"></ul>
@@ -285,9 +285,9 @@
         {% endif %}
       </div>
 
-      <!-- Watch Time Distribution Section -->
+      <!-- Time by type Section -->
       <div class="theme-surface rounded-lg p-6">
-        <h2 class="text-xl font-semibold mb-4">Watch Time Distribution</h2>
+        <h2 class="text-xl font-semibold mb-4">Time by type</h2>
 
         {% if watch_time_distribution_pie_chart_data.labels %}
           <ul id="watch-time-bars" class="statistics-bar-list statistics-distribution" role="list"></ul>
@@ -313,9 +313,9 @@
         {% endif %}
       </div>
 
-      <!-- Status Distribution by Media Type Section -->
+      <!-- Status by type Section -->
       <div class="theme-surface rounded-lg p-6">
-        <h2 class="text-xl font-semibold mb-4">Status Distribution by Media Type</h2>
+        <h2 class="text-xl font-semibold mb-4">Status by type</h2>
 
         {% if status_distribution.labels %}
           <div class="relative h-80">
@@ -346,7 +346,10 @@
       </div>
 
       <section id="most-watched" class="statistics-ranking theme-surface rounded-lg p-6" aria-labelledby="most-watched-title">
-        <h2 id="most-watched-title" class="text-xl font-semibold mb-4">Top 5 by category</h2>
+        <div class="stats-subheading ranking-heading">
+          <h2 id="most-watched-title">Top 5 by category</h2>
+          <select id="ranking-type" aria-label="Top 5 category" hidden></select>
+        </div>
         <div class="statistics-ranking-groups">
           {% include "app/components/statistics_ranking.html" with heading="Games" heading_id="top-games" unit="Minutes" entries=top_games empty_message="No games played" only %}
           {% include "app/components/statistics_ranking.html" with heading="TV Shows" heading_id="top-tv-shows" unit="Episodes" entries=top_tv_shows empty_message="No TV shows watched" only %}
@@ -358,10 +361,15 @@
 
     {% endif %}
     <div id="media-timeline" tabindex="-1" class="theme-surface rounded-lg p-6">
-      <h2 class="text-xl font-semibold mb-6 md:mb-10">Media Timeline</h2>
+      <div class="stats-subheading">
+        <h2>Media timeline</h2>
+        <select id="timeline-type" aria-label="Filter timeline by media type" hidden>
+          <option value="">All activities</option>
+        </select>
+      </div>
 
       {% if music %}
-        <details class="theme-field rounded-xl p-4 mb-5">
+        <details class="timeline-music theme-field rounded-xl p-4 mb-5" data-kind="Music">
           <summary class="cursor-pointer font-semibold">Music by day · {% if music.provisional %}≈ {% endif %}{{ music.time }}</summary>
           <div hx-get="{% url 'music_timeline' %}?start={{ start_date|date:'Y-m-d' }}&amp;end={{ end_date|date:'Y-m-d' }}"
                hx-trigger="toggle once from:closest details">Loading…</div>
@@ -370,16 +378,16 @@
       {% if timeline %}
         <div class="w-full">
           {% for month_year, media_list in timeline.items %}
-            <div class="mb-8">
-              <h3 class="text-2xl font-semibold text-center mb-6">{{ month_year }}</h3>
+            <div class="timeline-month">
+              <h3>{{ month_year }} <span>{{ media_list|length }}</span></h3>
               <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8 w-full">
                 {% for media in media_list %}
-                  <div class="theme-field p-3 rounded-xl hover:ring-2 hover:ring-indigo-500 transition-all duration-200 w-full flex flex-row gap-3 items-start min-h-0">
+                  <div class="timeline-card" data-kind="{% if media.item.source == 'youtube' %}YouTube{% elif media.item.media_type == 'episode' %}TV shows{% else %}{{ media.item.media_type|media_type_readable_plural }}{% endif %}">
                     <a href="{{ media.item|media_url:'watched' }}" class="w-auto flex-shrink-0">
                       {% if media.item.media_type == 'movie' or media.item.media_type == 'manga' or media.item.media_type == 'comic' or media.media_type == 'comic_issue' or media.item.media_type == 'game' or media.media_type == 'game_session' or media.item.media_type == 'book' or media.media_type == 'book_session' %}
-                        <div style="aspect-ratio:2/3; width:96px; max-width:96px;" class="overflow-hidden rounded-lg theme-field flex-shrink-0">
+                        <div data-cover="portrait" class="overflow-hidden rounded-lg theme-field flex-shrink-0">
                       {% else %}
-                        <div style="aspect-ratio:16/9; width:128px; max-width:128px;" class="overflow-hidden rounded-lg theme-field flex-shrink-0">
+                        <div data-cover="wide" class="overflow-hidden rounded-lg theme-field flex-shrink-0">
                       {% endif %}
                         <img alt="{{ media.item }}"
                              class="lazyload w-full h-full object-cover hover:opacity-80 transition-opacity"
@@ -414,7 +422,7 @@
                         {% endif %}
                       </div>
                       {% if media.runtime %}
-                        <div class="text-xs text-gray-400 mb-0.5">{{ media.runtime }} min</div>
+                        <div class="timeline-runtime">{{ media.runtime }} min</div>
                       {% endif %}
                       {% if media.score is not None %}
                         <div class="flex items-center justify-start text-xs text-yellow-400 mt-1">

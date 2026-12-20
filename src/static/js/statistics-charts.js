@@ -34,8 +34,56 @@ document.addEventListener("DOMContentLoaded", function () {
       };
     });
   }
-  const numberFormat = new Intl.NumberFormat(document.documentElement.lang);
-  const percentFormat = new Intl.NumberFormat(document.documentElement.lang, {
+  const ranking = document.getElementById('ranking-type');
+  if (ranking) {
+    const groups = [...document.querySelectorAll('.statistics-ranking-groups > section')];
+    for (const group of groups) {
+      const heading = group.querySelector('h3');
+      ranking.add(new Option(heading.textContent, heading.id));
+    }
+    const first = groups.findIndex(group => group.querySelector('ol'));
+    ranking.selectedIndex = Math.max(0, first);
+    ranking.hidden = false;
+    function selectRanking() {
+      groups.forEach((group, index) => { group.hidden = index !== ranking.selectedIndex; });
+    }
+    ranking.addEventListener('change', selectRanking);
+    window.addEventListener('pageshow', selectRanking);
+    selectRanking();
+  }
+
+  const filter = document.getElementById('timeline-type');
+  const months = [...document.querySelectorAll('.timeline-month')].map(month => ({
+    month, count: month.querySelector('h3 span'), cards: [...month.querySelectorAll('[data-kind]')],
+  }));
+  const music = document.querySelector('.timeline-music');
+  const kinds = new Set([...document.querySelectorAll('#media-timeline [data-kind]')].map(el => el.dataset.kind));
+  if (kinds.size > 1) {
+    for (const kind of [...kinds].sort()) filter.add(new Option(kind, kind));
+    filter.hidden = false;
+    function filterTimeline() {
+      const kind = filter.value;
+      if (music) {
+        music.hidden = Boolean(kind && kind !== music.dataset.kind);
+        if (kind === music.dataset.kind) music.open = true;
+      }
+      for (const {month, count, cards} of months) {
+        let visible = 0;
+        for (const card of cards) {
+          card.hidden = Boolean(kind && card.dataset.kind !== kind);
+          if (!card.hidden) visible++;
+        }
+        month.hidden = !visible;
+        count.textContent = visible;
+      }
+    }
+    filter.addEventListener('change', filterTimeline);
+    window.addEventListener('pageshow', filterTimeline);
+    filterTimeline();
+  }
+
+  const numberFormat = new Intl.NumberFormat(document.documentElement.lang || 'en');
+  const percentFormat = new Intl.NumberFormat(document.documentElement.lang || 'en', {
     style: "percent",
     maximumFractionDigits: 1,
   });
@@ -57,7 +105,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const { labels, datasets: [series] } = readChartData(dataId);
     const total = series.data.reduce((sum, value) => sum + value, 0);
-    labels.forEach((label, index) => {
+    const strip = document.createElement('div');
+    strip.className = 'distribution-strip';
+    strip.setAttribute('aria-hidden', 'true');
+    list.before(strip);
+    const order = labels.map((_, i) => i).sort((a, b) => series.data[b] - series.data[a]);
+    order.forEach(index => {
+      const label = labels[index];
       const value = series.data[index];
       const share = total ? value / total : 0;
       const row = document.createElement("li");
@@ -79,6 +133,7 @@ document.addEventListener("DOMContentLoaded", function () {
       fill.style.width = `${share * 100}%`;
       fill.style.backgroundColor = series.backgroundColor[index];
 
+      if (share) strip.append(fill.cloneNode());
       track.append(fill);
       row.append(name, amount, track);
       list.append(row);
@@ -158,7 +213,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const metrics = trend.querySelector('[role="radiogroup"]');
     const total = trend.querySelector('.trend-total');
     const series = data.datasets[0];
-    series.backgroundColor = accent;
+    series.backgroundColor = ({chart}) => {
+      const area = chart.chartArea;
+      if (!area) return accent;
+      const gradient = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+      gradient.addColorStop(0, time ? accent : light ? '#007d83' : '#67e6ce');
+      gradient.addColorStop(1, time ? light ? '#7756df' : '#7864e8' : '#368cc8');
+      return gradient;
+    };
     const durations = series.data;
     const selectedTime = () => metrics.querySelector(':checked').value === 'time';
     const formatActivities = n => numberFormat.format(n) + (n === 1 ? ' activity' : ' activities');

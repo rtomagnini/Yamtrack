@@ -9,7 +9,7 @@
         {% for entry in entries %}
           {% firstof entry.title entry.channel_name as entry_name %}
           <li class="statistics-bar-row">
-            <span class="truncate" title="{{ entry_name }}">{{ entry_name }}</span>
+            <span class="rank-name"><b>{{ forloop.counter }}</b>{{ entry_name }}</span>
             <span class="statistics-bar-value">{{ entry.count }}</span>
             <span class="statistics-bar-track" aria-hidden="true">
               <span class="statistics-bar-fill" style="width: {% widthratio entry.count maximum 100 %}%"></span>
