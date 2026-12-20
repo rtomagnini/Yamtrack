@@ -13,6 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_celery_beat.models import PeriodicTask
 
 from app.models import Item, MediaTypes
+from integrations import spotify
 from users.forms import NotificationSettingsForm, PasswordChangeForm, UserUpdateForm
 
 logger = logging.getLogger(__name__)
@@ -254,7 +255,11 @@ def integrations(request):
         "Plex": bool(settings.PLEX_SERVER_URL and settings.PLEX_TOKEN),
         "Invidious": bool(settings.INVIDIOUS_URL),
     }
-    return render(request, "users/integrations.html", {"service_configuration": services})
+    return render(request, "users/integrations.html", {
+        "service_configuration": services,
+        "spotify_configured": spotify.configured(),
+        "spotify_connected": spotify.SpotifyConnection.objects.filter(user=request.user).exists(),
+    })
 
 
 @require_GET

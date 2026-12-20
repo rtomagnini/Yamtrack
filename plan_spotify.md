@@ -21,7 +21,27 @@ El objetivo es consultar el tiempo de escucha y los favoritos en Statistics y Wr
 - Precalcular un bloque opcional `music` en el JSON de `AnnualWrapped`. Incluir tiempo total, favoritos y hábitos por hora y día. Omitir las pantallas si faltan datos. Abrir sin consultas externas.
 - Respetar el corte actual del 28 de diciembre a las 00:00. Si el historial llega tarde, permitir previsualizar y confirmar la regeneración del año elegido, conservando el resto del resumen. Nunca sobrescribir automáticamente un Wrapped publicado.
 
-## 4. Sincronización directa opcional (A + B)
+## 4. Conexión directa con Spotify (A)
+
+Implementada en Settings → Integrations → Spotify. OAuth solicita únicamente `user-read-recently-played`. La vista Recently played consulta hasta 50 pistas bajo demanda, muestra fecha local y abre cada canción en Spotify. Solo se guardan las credenciales cifradas por usuario. Disconnect elimina la conexión local. Si cambia el secreto de la aplicación, hay que volver a conectar.
+
+### Configuración local
+
+1. Crear una aplicación Web API en el [panel de Spotify](https://developer.spotify.com/dashboard) y registrar exactamente `http://127.0.0.1:8337/spotify/callback/`.
+2. Añadir a `.env.dev` las tres variables siguientes, sustituyendo los valores de ejemplo.
+
+```dotenv
+SPOTIFY_CLIENT_ID=tu_client_id
+SPOTIFY_CLIENT_SECRET=tu_client_secret
+SPOTIFY_REDIRECT_URI=http://127.0.0.1:8337/spotify/callback/
+```
+
+3. Ejecutar `docker compose -f docker-compose.dev.yml up -d --force-recreate --no-deps yamtrack`. Aplicar la migración `integrations.0005_spotifyconnection` si no se ejecuta al arrancar.
+4. Iniciar sesión desde [127.0.0.1](http://127.0.0.1:8337/settings/integrations) para conservar la cookie durante la autorización. Spotify no admite `localhost` como [dirección de retorno](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri).
+
+En K10, registrar la URL pública HTTPS con la misma ruta y configurar las variables en el servidor. El secreto también puede montarse mediante `SPOTIFY_CLIENT_SECRET_FILE`. Si se usa un proxy, conservar el host público y enviar `X-Forwarded-Proto: https`.
+
+### Pendiente para A + B
 
 La [política de Spotify para proyectos personales](https://developer.spotify.com/personal/documentation/policy), sección III.13 de la versión con vigencia desde el 7 de enero de 2027, restringe el cálculo de métricas de escucha con datos de la plataforma. No se ha identificado una excepción personal. Mantener las estadísticas basadas en la exportación y dejar la automatización para métricas pendiente de confirmar permiso.
 

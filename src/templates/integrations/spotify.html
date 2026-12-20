@@ -1,0 +1,27 @@
+{% extends "users/base.html" %}
+{% block title %}Recently played on Spotify - Yamtrack{% endblock %}
+{% block settings_content %}
+  <section class="theme-surface rounded-lg p-6">
+    <a class="text-sm text-indigo-400" href="{% url 'integrations' %}">← Integrations</a>
+    <div class="flex items-center justify-between gap-3 mt-4 mb-4">
+      <h2 class="text-xl font-semibold">Recently played on Spotify</h2>
+      <a class="theme-field rounded-md px-3 py-2 text-sm" href="{% url 'spotify_recent' %}">Refresh</a>
+    </div>
+    <ol class="space-y-2">
+      {% for track in tracks %}
+        <li>
+          <a class="flex flex-wrap items-center justify-between gap-2 theme-field theme-hover-field p-3 rounded-lg"
+             href="https://open.spotify.com/track/{{ track.id|urlencode }}" target="_blank" rel="noopener noreferrer">
+            <span class="min-w-0">
+              <strong class="block break-words">{{ track.name }}</strong>
+              <span class="text-sm text-gray-400">{{ track.artists }}</span>
+            </span>
+            <time class="text-xs text-gray-400" datetime="{{ track.played|date:'c' }}">{{ track.played|date:"M j, Y · H:i" }}</time>
+          </a>
+        </li>
+      {% empty %}
+        <li class="text-sm text-gray-400">Spotify returned no recent tracks.</li>
+      {% endfor %}
+    </ol>
+  </section>
+{% endblock %}

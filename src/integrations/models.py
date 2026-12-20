@@ -3,6 +3,13 @@ from django.db import models
 from django.utils import timezone
 
 
+class SpotifyConnection(models.Model):
+    """OAuth credentials for on-demand access to the user's recent tracks."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    credentials = models.TextField()
+
+
 class YouTubeWatchSync(models.Model):
     """Durable, independent deliveries of a user's watched video to each service."""
 

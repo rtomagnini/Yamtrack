@@ -1,8 +1,12 @@
 from django.urls import path
 
-from integrations import tubearchivist_views, views, youtube_watched_views
+from integrations import spotify, tubearchivist_views, views, youtube_watched_views
 
 urlpatterns = [
+    path("spotify/connect/", spotify.connect, name="spotify_connect"),
+    path("spotify/callback/", spotify.callback, name="spotify_callback"),
+    path("spotify/recent/", spotify.recent, name="spotify_recent"),
+    path("spotify/disconnect/", spotify.disconnect, name="spotify_disconnect"),
     path("youtube-watched/", youtube_watched_views.watched_status, name="youtube_watched_status"),
     path("youtube-watched/<int:job_id>/retry/", youtube_watched_views.retry_watched, name="youtube_watched_retry"),
     path("tubearchivist/", tubearchivist_views.deletion_status, name="tubearchivist_status"),

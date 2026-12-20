@@ -384,6 +384,9 @@ TMDB_LANG = config("TMDB_LANG", default="en")
 
 # YouTube Data API v3 configuration
 YOUTUBE_API_KEY = config("YOUTUBE_API_KEY", default=None)
+SPOTIFY_CLIENT_ID = config("SPOTIFY_CLIENT_ID", default="")
+SPOTIFY_CLIENT_SECRET = config("SPOTIFY_CLIENT_SECRET", default=secret("SPOTIFY_CLIENT_SECRET_FILE", default=""))
+SPOTIFY_REDIRECT_URI = config("SPOTIFY_REDIRECT_URI", default="")
 YOUTUBE_API_ENABLED = config("YOUTUBE_API_ENABLED", default=False, cast=bool)
 
 MAL_API = config(
