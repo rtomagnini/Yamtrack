@@ -77,6 +77,21 @@ class IntegrationTest(StaticLiveServerTestCase):
             expect(root).to_have_attribute("data-motion", "auto")
             expect(root).not_to_have_attribute("data-tinted", "")
 
+    def test_spotify_multiple_history_files(self):
+        page = self.page
+        page.goto(self.live_server_url + reverse("import_data"))
+        panel = page.locator("#spotify-history")
+        row = b'[{"ts":"2026-01-01T10:00:00Z","ms_played":60000,"master_metadata_track_name":"Song"}]'
+        panel.locator("input[type=file]").set_input_files([
+            {"name": name, "mimeType": "application/json", "buffer": row}
+            for name in ("first.json", "again.json")
+        ])
+        panel.get_by_role("button", name="Import history").click()
+        expect(panel.locator("li").last).to_contain_text("0 added · 1 duplicates", timeout=15000)
+        expect(panel.locator("li").first).to_contain_text("1 added")
+        panel.get_by_text("Refresh totals").click()
+        expect(panel).to_contain_text("0 h 1 min")
+
     def test_statistics_metric_switch_and_calendar_navigation(self):
         page = self.page
         series = {

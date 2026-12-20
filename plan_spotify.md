@@ -2,7 +2,11 @@
 
 El objetivo es consultar el tiempo de escucha y los favoritos en Statistics y Wrapped. Mantener la Home, el Current Streak y los totales audiovisuales actuales. Sin dependencia de Last.fm.
 
-## 1. Importar el historial ampliado de Spotify (B)
+## 1. Importar el historial ampliado de Spotify (B, implementado)
+
+En Settings → Import → One Time Import → Spotify, seleccionar los JSON de audio del ZIP descomprimido. Mantener la pestaña abierta hasta que todos terminen y pulsar Refresh totals. La importación es incremental en cualquier modo y funciona sin OAuth. Los resultados también aparecen en Import History.
+
+El navegador lee cada archivo por separado y envía solo los campos necesarios en bloques de hasta 10 000 filas. Cada petición admite hasta 18 MiB de JSON. Redis conserva temporalmente el lote filtrado hasta que Celery lo procesa o transcurre una hora. Se pueden volver a seleccionar los archivos tras una interrupción.
 
 - Solicitar el [historial de streaming ampliado](https://www.spotify.com/account/privacy/) y usar una muestra local para validar el formato. No subir datos personales al repositorio.
 - Añadir a Settings → Import la selección de varios JSON. Procesarlos por lotes con Celery, mostrar fechas cubiertas, registros añadidos, duplicados y errores. Revisar el límite de 20 MB por petición de Nginx y enviar los ficheros por separado.
@@ -51,6 +55,6 @@ La [política de Spotify para proyectos personales](https://developer.spotify.co
 ## 5. Validación y despliegue en K10
 
 - Probar importaciones repetidas y solapadas, saltos, canciones repetidas, cambios de día y año, usuarios aislados y Wrapped previos. Contrastar totales con una muestra conocida y medir rendimiento con varios años.
-- Reutilizar Django, Celery y Redis. Para la importación basta con desplegar la imagen, aplicar migraciones y verificar que el worker pueda leer los archivos temporales. Sin credenciales de Spotify ni contenedores adicionales para esta fase.
+- Desplegar la imagen para Django y Celery, aplicar la migración `integrations.0006_spotifylisten` y comprobar que ambos usan la misma caché Redis. La importación no requiere credenciales de Spotify, volúmenes compartidos ni contenedores adicionales.
 
 [Campos del historial ampliado según Spotify](https://support.spotify.com/us/article/understanding-my-data/)

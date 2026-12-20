@@ -3,6 +3,24 @@ from django.db import models
 from django.utils import timezone
 
 
+class SpotifyListen(models.Model):
+    """One track from the user's extended streaming history."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    ended_at = models.DateTimeField()
+    uri = models.CharField(max_length=128, blank=True)
+    title = models.TextField()
+    artist = models.TextField(blank=True)
+    album = models.TextField(blank=True)
+    ms_played = models.PositiveIntegerField()
+    skipped = models.BooleanField(null=True)
+    fingerprint = models.CharField(max_length=64)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "ended_at"])]
+        constraints = [models.UniqueConstraint(fields=["user", "fingerprint"], name="unique_spotify_listen")]
+
+
 class SpotifyConnection(models.Model):
     """OAuth credentials for on-demand access to the user's recent tracks."""
 

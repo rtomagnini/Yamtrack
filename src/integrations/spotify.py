@@ -5,22 +5,68 @@ import hashlib
 import json
 import secrets
 import time
+import uuid
 from urllib.parse import urlencode
 
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.contrib import messages
+from django.core.cache import cache
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from integrations.imports.spotify import FIELDS
 from integrations.models import SpotifyConnection
+from integrations.tasks import import_spotify
 
 SCOPE = "user-read-recently-played"
 STATE = "spotify_oauth_state"
+
+
+@require_POST
+def upload(request):
+    file = request.FILES.get("history")
+    if not file or file.size > 18 * 1024 * 1024:
+        return JsonResponse({"error": "Select a JSON file up to 18 MB per batch."}, status=400)
+    try:
+        rows = json.loads(file.read().decode("utf-8-sig"))
+    except (ValueError, RecursionError):
+        rows = None
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 10000 or not any(
+        isinstance(row, dict) and "ts" in row and "ms_played" in row for row in rows
+    ):
+        return JsonResponse({"error": "Expected Spotify extended streaming history JSON."}, status=400)
+    # Keep raw files and private fields out of Celery's stored arguments.
+    clean = [
+        {key: row[key] for key in FIELDS if key in row and type(row[key]) in (str, int, bool, type(None))}
+        if isinstance(row, dict) else {} for row in rows
+    ]
+    job = uuid.uuid4()
+    key = f"spotify-import:{request.user.pk}:{job}"
+    cache.set(key, clean, timeout=3600)
+    try:
+        import_spotify.delay(user_id=request.user.pk, job=str(job))
+    except Exception:
+        cache.delete(key)
+        return JsonResponse({"error": "Could not queue import. Please retry."}, status=503)
+    return JsonResponse({"url": reverse("spotify_progress", args=[job])}, status=202)
+
+
+@never_cache
+@require_GET
+def progress(request, job):
+    key = f"spotify-import:{request.user.pk}:{job}"
+    if cache.has_key(key):
+        return JsonResponse({"pending": True})
+    result = cache.get(key + ":result")
+    if result:
+        return JsonResponse(result)
+    return JsonResponse({"error": "Import expired. Check Import History."}, status=404)
 
 
 def configured():

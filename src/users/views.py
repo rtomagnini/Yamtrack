@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.core.cache import cache
 from django.db import IntegrityError
-from django.db.models import Q
+from django.db.models import Count, Max, Min, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -14,6 +14,7 @@ from django_celery_beat.models import PeriodicTask
 
 from app.models import Item, MediaTypes
 from integrations import spotify
+from integrations.models import SpotifyListen
 from users.forms import NotificationSettingsForm, PasswordChangeForm, UserUpdateForm
 
 logger = logging.getLogger(__name__)
@@ -266,7 +267,14 @@ def integrations(request):
 def import_data(request):
     """Render the import data settings page."""
     import_tasks = request.user.get_import_tasks()
-    return render(request, "users/import_data.html", {"import_tasks": import_tasks})
+    music = SpotifyListen.objects.filter(user=request.user).aggregate(
+        first=Min("ended_at"), last=Max("ended_at"), ms=Sum("ms_played"),
+        plays=Count("id", filter=Q(ms_played__gte=30000)),
+    )
+    music["hours"], music["minutes"] = divmod((music["ms"] or 0) // 60000, 60)
+    return render(request, "users/import_data.html", {
+        "import_tasks": import_tasks, "music": music, "spotify_fields": spotify.FIELDS,
+    })
 
 
 @require_GET

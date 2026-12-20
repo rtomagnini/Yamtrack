@@ -1,5 +1,6 @@
 {% extends "users/base.html" %}
 {% load user_tags %}
+{% load static app_tags %}
 
 {% block title %}
   Import - Yamtrack
@@ -106,6 +107,28 @@
         <h2 class="text-xl font-semibold">Import Sources</h2>
       </div>
       <p class="text-gray-400 mb-5 text-sm">Import your media data from external services.</p>
+      <section id="spotify-history" class="theme-field p-5 rounded-lg mb-4" x-show="importFrequency === 'once'">
+        <h3 class="font-semibold mb-2">Spotify · Extended streaming history</h3>
+        {% if music.first %}
+          <p class="text-sm mb-2">{{ music.first|date:"M j, Y" }} – {{ music.last|date:"M j, Y" }}
+            · <strong>{{ music.hours }} h {{ music.minutes }} min</strong> · {{ music.plays }} plays (30s+)</p>
+        {% endif %}
+        <p class="text-sm text-gray-400 mb-3">
+          Select one or more audio JSON files from your unzipped
+          <a class="text-indigo-400 underline" href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener noreferrer">Spotify export</a>.
+          Only new music listens are added, regardless of import mode. Keep this page open until all files finish.
+        </p>
+        <form action="{% url 'spotify_import' %}" method="post" enctype="multipart/form-data" class="flex flex-wrap gap-3 items-center">
+          {% csrf_token %}
+          <input type="file" name="history" multiple required accept=".json,application/json"
+                 aria-label="Spotify history files" class="min-w-0 max-w-full text-sm">
+          <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm cursor-pointer">Import history</button>
+        </form>
+        <ul class="mt-3 text-sm space-y-2 break-words" aria-live="polite"></ul>
+        <button type="button" hidden class="text-indigo-400 text-sm cursor-pointer" data-summary>Refresh totals</button>
+      </section>
+      {{ spotify_fields|json_script:"spotify-fields" }}
+      <script defer src="{% static 'js/spotify-import.js' %}{% get_static_file_mtime 'js/spotify-import.js' %}"></script>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
         {# Trakt #}

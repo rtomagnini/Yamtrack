@@ -3,6 +3,8 @@ from django.urls import path
 from integrations import spotify, tubearchivist_views, views, youtube_watched_views
 
 urlpatterns = [
+    path("spotify/import/", spotify.upload, name="spotify_import"),
+    path("spotify/import/<uuid:job>/", spotify.progress, name="spotify_progress"),
     path("spotify/connect/", spotify.connect, name="spotify_connect"),
     path("spotify/callback/", spotify.callback, name="spotify_callback"),
     path("spotify/recent/", spotify.recent, name="spotify_recent"),

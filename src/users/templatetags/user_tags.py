@@ -58,6 +58,8 @@ SOURCES_CONFIG = {
 @register.simple_tag
 def source_display(source_name):
     """Generate HTML display for a media source with logo and name."""
+    if source_name == "spotify":
+        return "Spotify"
     info = SOURCES_CONFIG.get(source_name)
     if not info:
         return ""

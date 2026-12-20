@@ -2,6 +2,7 @@ import logging
 
 from celery import shared_task
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 
 import events
 from app.mixins import disable_fetch_releases
@@ -16,6 +17,7 @@ from integrations.imports import (
     kitsu,
     mal,
     simkl,
+    spotify,
     steam,
     trakt,
     yamtrack,
@@ -138,6 +140,23 @@ def import_anilist(username, user_id, mode):
 def import_kitsu(username, user_id, mode):
     """Celery task for importing anime and manga data from Kitsu."""
     return import_media(kitsu.importer, username, user_id, mode)
+
+
+@shared_task(name="Import from Spotify")
+def import_spotify(user_id, job):
+    key = f"spotify-import:{user_id}:{job}"
+    try:
+        rows = cache.get(key)
+        if rows is None:
+            raise helpers.MediaImportError("Spotify upload expired. Please import again.")
+        summary = spotify.import_rows(rows, user_id)
+        cache.set(key + ":result", {"summary": summary}, timeout=3600)
+        return summary
+    except Exception:
+        cache.set(key + ":result", {"error": "Import failed. Check Import History."}, timeout=3600)
+        raise
+    finally:
+        cache.delete(key)
 
 
 @shared_task(name="Import from Yamtrack")
