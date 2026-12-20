@@ -1,0 +1,72 @@
+{% load app_tags %}
+{% if timeline %}
+  <div class="w-full">
+    {% for month_year, media_list in timeline.items %}
+      <div class="timeline-month">
+        <h3>{{ month_year }} <span>{{ media_list|length }}{% if timeline_page.has_other_pages %} shown{% endif %}</span></h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8 w-full">
+          {% for media in media_list %}
+            <div class="timeline-card" data-kind="{% if media.item.source == 'youtube' %}YouTube{% elif media.item.media_type == 'episode' %}TV shows{% else %}{{ media.item.media_type|media_type_readable_plural }}{% endif %}">
+              <a href="{{ media.item|media_url:'watched' }}" class="w-auto flex-shrink-0">
+                {% if media.item.media_type == 'movie' or media.item.media_type == 'manga' or media.item.media_type == 'comic' or media.media_type == 'comic_issue' or media.item.media_type == 'game' or media.media_type == 'game_session' or media.item.media_type == 'book' or media.media_type == 'book_session' %}
+                  <div data-cover="portrait" class="overflow-hidden rounded-lg theme-field flex-shrink-0">
+                {% else %}
+                  <div data-cover="wide" class="overflow-hidden rounded-lg theme-field flex-shrink-0">
+                {% endif %}
+                  <img alt="{{ media.item }}"
+                       class="timeline-image" loading="lazy" decoding="async"
+                       src="{{ media.item.image|default:IMG_NONE }}">
+                </div>
+              </a>
+              <div class="flex-1 min-w-0 w-full text-left">
+                <h4 class="font-medium text-base mb-0.5 break-words leading-tight">
+                  <a href="{{ media.item|media_url:'watched' }}" class="hover:text-indigo-400 transition-colors line-clamp-2 break-words">
+                    {{ media.item }}
+                    {% if media.media_type == 'comic_issue' %}
+                      <span class="text-indigo-400">#{{ media.issue_number }}</span>
+                    {% elif media.media_type == 'manga_chapter' %}
+                      <span class="text-indigo-400">Chapter {{ media.chapter_number }}</span>
+                    {% elif media.media_type == 'game_session' %}
+                      <span class="text-green-400">Session #{{ media.session_number }}</span>
+                    {% elif media.media_type == 'book_session' %}
+                      <span class="text-blue-400">Session #{{ media.session_number }}</span>
+                    {% endif %}
+                  </a>
+                </h4>
+                <div class="text-xs text-gray-400 mb-0.5">
+                  {% if media.media_type == 'comic_issue' or media.media_type == 'manga_chapter' or media.media_type == 'game_session' or media.media_type == 'book_session' %}
+                    <span>{{ media.end_date|date:"Y-m-d H:i" }}</span>
+                  {% elif media.start_date or media.end_date %}
+                    <span>
+                      {% if media.start_date %}{{ media.start_date|date_tracker_format }}{% endif %}
+                      {% if media.start_date and media.end_date %}-{% endif %}
+                      {% if media.end_date %}{{ media.end_date|date_tracker_format }}{% endif %}
+                    </span>
+                  {% endif %}
+                </div>
+                {% if media.runtime %}
+                  <div class="timeline-runtime">{{ media.runtime }} min</div>
+                {% endif %}
+                {% if media.score is not None %}
+                  <div class="flex items-center justify-start text-xs text-yellow-400 mt-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5 mr-1 fill-current"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                    <span>{{ media.formatted_score }}</span>
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="stats-caption">No activities found.</p>
+{% endif %}
+{% if timeline_page.has_other_pages %}
+  <nav class="timeline-pager" aria-label="Timeline pages">
+    <button type="button" {% if timeline_page.has_previous %}data-page="{{ timeline_page.previous_page_number }}"{% else %}disabled{% endif %}>Previous</button>
+    <span>{{ timeline_page.number }} / {{ timeline_page.paginator.num_pages }}</span>
+    <button type="button" {% if timeline_page.has_next %}data-page="{{ timeline_page.next_page_number }}"{% else %}disabled{% endif %}>Next</button>
+  </nav>
+{% endif %}

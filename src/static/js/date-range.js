@@ -179,6 +179,7 @@ function dateRangePicker() {
       url.searchParams.set("end-date", this.endDate);
 
       // Navigate to the URL
+      document.getElementById('stats-loading')?.removeAttribute('hidden');
       window.location.href = url.toString();
     },
 

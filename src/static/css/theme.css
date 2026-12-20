@@ -1079,3 +1079,20 @@ td > button.table-edit {
   opacity:0;
 }
 tr:hover .table-edit, td > button.table-edit:focus-visible { opacity:1; }
+
+.stats-loading:not([hidden]) {
+  display:flex; align-items:center; justify-content:center; gap:.75rem;
+  font-size:.875rem; padding:1.25rem 0;
+}
+.stats-loading::before {
+  content:""; width:1.15rem; height:1.15rem; border-radius:50%;
+  border:2px solid var(--theme-outline); border-top-color:var(--theme-focus);
+  animation:stats-spin .75s linear infinite;
+}
+@keyframes stats-spin { to { transform:rotate(360deg) } }
+@media (prefers-reduced-motion:reduce) { .stats-loading::before { animation:none } }
+#stats-loading {
+  position:fixed; z-index:100; top:calc(5rem + env(safe-area-inset-top)); left:50%;
+  transform:translateX(-50%); background:var(--theme-raised); border:1px solid var(--theme-outline);
+  padding:.8rem 1.15rem; border-radius:2rem; box-shadow:0 .5rem 2rem #0004; white-space:nowrap;
+}

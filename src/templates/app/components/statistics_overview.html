@@ -42,7 +42,7 @@
     </nav>
   </div>
 </section>
-{% if not items_watched and not timeline %}
+{% if not items_watched and not media_count.total %}
   <div class="stats-quiet">
     <strong>No activity {% if start_date %}in this period{% else %}yet{% endif %}</strong>
     {% if start_date %}<a href="?start-date=all&amp;end-date=all">View all time →</a>{% else %}<a href="{% url 'home' %}">Go to Home →</a>{% endif %}

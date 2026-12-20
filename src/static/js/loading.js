@@ -1,4 +1,16 @@
 (() => {
+  const statsLoader = document.getElementById('stats-loading');
+  if (statsLoader) {
+    document.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest('a[href]');
+      if (!link || link.target || link.origin !== location.origin || link.pathname !== statsLoader.dataset.url) return;
+      if (link.hash && location.pathname === link.pathname && location.search === link.search) return;
+      statsLoader.hidden = false;
+    });
+    window.addEventListener('pageshow', () => { statsLoader.hidden = true; });
+  }
+
   const artwork = '.media-overview-poster, .media-poster > img, [data-video-card] > .aspect-video > img';
   function prepareImages(root) {
     for (const image of root.querySelectorAll(artwork)) {

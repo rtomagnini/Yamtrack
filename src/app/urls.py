@@ -101,6 +101,7 @@ urlpatterns = [
         name="get_next_episode_number",
     ),
     path("statistics", views.statistics, name="statistics"),
+    path("statistics/timeline/", views.statistics_timeline, name="statistics_timeline"),
     path("statistics/music/", views_music.timeline, name="music_timeline"),
     path("wrapped/<int:year>/music/", views_music.wrapped_music, name="wrapped_music"),
     path("wrapped", views_wrapped.wrapped, name="wrapped"),

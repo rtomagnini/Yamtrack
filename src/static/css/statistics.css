@@ -463,3 +463,14 @@
 @container (max-width:38rem) {
   .activity-calendar { --cell:1.45rem; min-width:calc(var(--axis) + var(--weeks) * 1.55rem) }
 }
+
+.timeline-pager,#timeline-error:not([hidden]) {
+  display:flex; align-items:center; justify-content:center; gap:.75rem; font-size:.875rem; padding:1.25rem 0;
+}
+.timeline-pager { margin-top:1rem; padding-bottom:0; border-top:1px solid var(--theme-outline); flex-wrap:wrap }
+.timeline-pager button,#timeline-error button {
+  min-height:2.75rem; border-radius:.8rem; background:var(--theme-selected);
+  color:var(--theme-on-selected); font-weight:600; padding:.5rem .85rem; cursor:pointer;
+}
+.timeline-pager button:disabled { opacity:.45; cursor:default }
+.timeline-pager span { font-variant-numeric:tabular-nums; color:var(--muted) }

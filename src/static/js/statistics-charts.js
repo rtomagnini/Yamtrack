@@ -58,33 +58,75 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   const filter = document.getElementById('timeline-type');
-  const months = [...document.querySelectorAll('.timeline-month')].map(month => ({
-    month, count: month.querySelector('h3 span'), cards: [...month.querySelectorAll('[data-kind]')],
-  }));
-  const music = document.querySelector('.timeline-music');
-  const kinds = new Set([...document.querySelectorAll('#media-timeline [data-kind]')].map(el => el.dataset.kind));
-  if (kinds.size > 1) {
-    for (const kind of [...kinds].sort()) filter.add(new Option(kind, kind));
-    filter.hidden = false;
-    function filterTimeline() {
+  const results = document.getElementById('timeline-results');
+  if (results) {
+    const timeline = document.getElementById('media-timeline');
+    const music = timeline.querySelector('.timeline-music');
+    const loading = document.getElementById('timeline-loading');
+    const error = document.getElementById('timeline-error');
+    let pending;
+    let observer;
+    let requestedPage = 1;
+    filter.hidden = filter.options.length <= 2;
+
+    async function loadPage(page, navigate = false) {
+      observer?.disconnect();
+      pending?.abort();
+      requestedPage = page;
       const kind = filter.value;
       if (music) {
-        music.hidden = Boolean(kind && kind !== music.dataset.kind);
-        if (kind === music.dataset.kind) music.open = true;
+        music.hidden = Boolean(kind && kind !== 'music');
+        if (kind === 'music') music.open = true;
       }
-      for (const {month, count, cards} of months) {
-        let visible = 0;
-        for (const card of cards) {
-          card.hidden = Boolean(kind && card.dataset.kind !== kind);
-          if (!card.hidden) visible++;
+      error.hidden = true;
+      results.hidden = true;
+      loading.hidden = kind === 'music';
+      results.setAttribute('aria-busy', String(!loading.hidden));
+      if (loading.hidden) return;
+      if (navigate) {
+        timeline.focus({preventScroll: true});
+        timeline.scrollIntoView({block: 'start'});
+      }
+      const controller = new AbortController();
+      pending = controller;
+      const url = new URL(results.dataset.url, location.href);
+      url.searchParams.set('kind', kind);
+      url.searchParams.set('page', page);
+      try {
+        const response = await fetch(url, {signal: controller.signal, redirect: 'error'});
+        if (!response.ok) throw new Error('Timeline unavailable');
+        const html = await response.text();
+        if (controller.signal.aborted) return;
+        results.innerHTML = html;
+        results.hidden = false;
+      } catch {
+        if (!controller.signal.aborted) error.hidden = false;
+      } finally {
+        if (!controller.signal.aborted) {
+          loading.hidden = true;
+          results.setAttribute('aria-busy', 'false');
         }
-        month.hidden = !visible;
-        count.textContent = visible;
       }
     }
-    filter.addEventListener('change', filterTimeline);
-    window.addEventListener('pageshow', filterTimeline);
-    filterTimeline();
+
+    filter.addEventListener('change', () => loadPage(1));
+    results.addEventListener('click', event => {
+      const button = event.target.closest('button[data-page]');
+      if (button) loadPage(Number(button.dataset.page), true);
+    });
+    error.querySelector('button').addEventListener('click', () => loadPage(requestedPage));
+    if (filter.value) {
+      loadPage(1);
+    } else if (results.hasAttribute('data-deferred')) {
+      if ('IntersectionObserver' in window) {
+        observer = new IntersectionObserver(entries => {
+          if (entries.some(entry => entry.isIntersecting)) loadPage(1);
+        }, {rootMargin:'500px'});
+        observer.observe(timeline);
+      } else {
+        loadPage(1);
+      }
+    }
   }
 
   const numberFormat = new Intl.NumberFormat(document.documentElement.lang || 'en');

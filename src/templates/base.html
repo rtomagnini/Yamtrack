@@ -144,6 +144,7 @@
   </head>
 
   <body data-undo="{% url 'undo_watch' %}" data-fallback="{{ IMG_NONE }}" data-account="{{ request.user.pk }}">
+    <div id="stats-loading" class="stats-loading" role="status" data-url="{% url 'statistics' %}" hidden>Loading statistics…</div>
     {% block body %}
       {# Main container for the layout #}
       <div class="flex min-h-screen theme-canvas text-gray-100"

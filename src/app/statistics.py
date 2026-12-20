@@ -264,12 +264,13 @@ from types import SimpleNamespace
 
 from dateutil.relativedelta import relativedelta
 from django.apps import apps
+from django.core.paginator import Paginator
 from django.db import models
 from django.db.models import (
     Prefetch,
     Q,
 )
-from django.db.models.functions import ExtractHour, TruncDate
+from django.db.models.functions import ExtractHour, RowNumber, TruncDate
 from django.utils import timezone
 
 from app import media_type_config
@@ -322,115 +323,11 @@ def _statistics_sources(user):
 
 def get_user_media(user, start_date, end_date):
     """Get all media items and their counts for a user within date range."""
-    def _get_model_name_for_media_type(media_type):
-        # Map YouTube to TV model since they have the same structure
-        if media_type == MediaTypes.YOUTUBE.value:
-            return "tv"
-        return media_type
-
-    media_models = [
-        apps.get_model(app_label="app", model_name=_get_model_name_for_media_type(media_type))
-        for media_type in user.get_active_media_types()
-    ]
-
-    # --- Nueva lÃ³gica para separar TV Show y YouTube correctamente ---
-    # 1. TV Show: Episodios con source TMDB o MANUAL
-    tv_episodes = Episode.objects.filter(
-        related_season__user=user,
-        item__media_type=MediaTypes.EPISODE.value,
-        item__source__in=["tmdb", "manual"],
-    )
-    # 2. YouTube: Episodios con source YOUTUBE
-    youtube_episodes = Episode.objects.filter(
-        related_season__user=user,
-        item__media_type=MediaTypes.EPISODE.value,
-        item__source="youtube",
-    )
-    # 3. Otros tipos (movie, comic, anime, book, game...)
-    other_types = [
-        MediaTypes.MOVIE.value,
-        MediaTypes.ANIME.value,
-        MediaTypes.COMIC.value,
-        MediaTypes.MANGA.value,
-        MediaTypes.BOOK.value,
-        MediaTypes.GAME.value,
-    ]
-    other_media = {}
-    for media_type in other_types:
-        model = apps.get_model(app_label="app", model_name=media_type)
-        if media_type == MediaTypes.COMIC.value:
-            # For comics, include all with progress > 0 (issues read)
-            if start_date is None and end_date is None:
-                queryset = model.objects.filter(user=user, progress__gt=0)
-            else:
-                queryset = model.objects.filter(user=user, progress__gt=0, progressed_at__range=(start_date, end_date))
-        elif media_type == MediaTypes.MANGA.value:
-            queryset = model.objects.filter(
-                pk__in=manga_sessions(user, start_date, end_date).values("manga_id"),
-            )
-        elif media_type == MediaTypes.GAME.value:
-            # For games, include all with progress > 0 (time played)
-            if start_date is None and end_date is None:
-                queryset = model.objects.filter(user=user, progress__gt=0)
-            else:
-                queryset = model.objects.filter(user=user, progress__gt=0, progressed_at__range=(start_date, end_date))
-        elif media_type == MediaTypes.BOOK.value:
-            # For books, include all with progress > 0 (reading progress)
-            if start_date is None and end_date is None:
-                queryset = model.objects.filter(user=user, progress__gt=0)
-            else:
-                queryset = model.objects.filter(user=user, progress__gt=0, progressed_at__range=(start_date, end_date))
-        else:
-            # For other media types, use end_date
-            if start_date is None and end_date is None:
-                queryset = model.objects.filter(user=user, end_date__isnull=False)
-            else:
-                queryset = model.objects.filter(user=user, end_date__isnull=False, end_date__range=(start_date, end_date))
-        other_media[media_type] = queryset
-
-    # Construir user_media y media_count
-    user_media = {}
-    media_count = {"total": 0}
-    # Solo episodios de TV vistos (end_date no nulo y en rango)
-    if start_date is None and end_date is None:
-        tv_episodes_watched = tv_episodes.filter(end_date__isnull=False)
-        youtube_episodes_watched = youtube_episodes.filter(end_date__isnull=False)
-    else:
-        tv_episodes_watched = tv_episodes.filter(end_date__isnull=False, end_date__range=(start_date, end_date))
-        youtube_episodes_watched = youtube_episodes.filter(end_date__isnull=False, end_date__range=(start_date, end_date))
-    user_media[MediaTypes.TV.value] = tv_episodes_watched
-    media_count[MediaTypes.TV.value] = tv_episodes_watched.count()
-    user_media[MediaTypes.YOUTUBE.value] = youtube_episodes_watched
-    media_count[MediaTypes.YOUTUBE.value] = youtube_episodes_watched.count()
-    
-    # Import session models for counting
-    from app.models import ComicSession, GameSession, BookSession
-    
-    for media_type, queryset in other_media.items():
-        user_media[media_type] = queryset
-        if media_type == MediaTypes.MANGA.value:
-            media_count[media_type] = manga_sessions(user, start_date, end_date).count()
-        elif media_type == MediaTypes.COMIC.value:
-            # For comics, count sessions in date range
-            if start_date is None and end_date is None:
-                media_count[media_type] = ComicSession.objects.filter(comic__user=user).count()
-            else:
-                media_count[media_type] = ComicSession.objects.filter(comic__user=user, session_date__range=(start_date, end_date)).count()
-        elif media_type == MediaTypes.GAME.value:
-            # For games, count sessions in date range
-            if start_date is None and end_date is None:
-                media_count[media_type] = GameSession.objects.filter(game__user=user).count()
-            else:
-                media_count[media_type] = GameSession.objects.filter(game__user=user, session_date__range=(start_date, end_date)).count()
-        elif media_type == MediaTypes.BOOK.value:
-            # For books, count sessions in date range
-            if start_date is None and end_date is None:
-                media_count[media_type] = BookSession.objects.filter(book__user=user).count()
-            else:
-                media_count[media_type] = BookSession.objects.filter(book__user=user, session_date__range=(start_date, end_date)).count()
-        else:
-            media_count[media_type] = queryset.count()
-    media_count["total"] = sum(media_count[mt] for mt in media_count if mt != "total")
+    user_media = media_querysets(user, start_date, end_date)
+    media_count = {kind: rows.count() for kind, rows in timeline_sources(
+        user_media, user, start_date, end_date,
+    ).items()}
+    media_count["total"] = sum(media_count.values())
 
     logger.info(
         "%s - Retrieved media %s",
@@ -655,172 +552,117 @@ def get_status_color(status):
     return colors.get(status, "rgba(201, 203, 207)")
 
 
-def get_timeline(user_media, start_date=None, end_date=None, user=None):
-    """Build a timeline of media consumption organized by month-year."""
-    from app.models import MediaTypes, ComicSession, GameSession, BookSession
-    timeline = defaultdict(list)
-    
-    # Get user from any queryset
-    for media_type, queryset in user_media.items():
-        if user is not None:
-            break
-        if queryset.exists():
-            first_item = queryset.first()
-            if hasattr(first_item, 'user'):
-                user = first_item.user
-                break
-            if hasattr(first_item, 'related_season'):
-                user = first_item.related_season.user
-                break
+TIMELINE_PAGE_SIZE = 24
+SESSION_MODELS = {
+    "game": GameSession, "book": BookSession, "comic": ComicSession, "manga": MangaSession,
+}
 
-    # Incluir todos los tipos, incluyendo episodios de TV
-    for media_type, queryset in user_media.items():
-        if media_type == MediaTypes.MANGA.value:
-            if user:
-                for session in manga_sessions(user, start_date, end_date).select_related("manga__item"):
-                    day = timezone.localdate(session.session_date)
-                    month = f"{calendar.month_name[day.month]} {day.year}"
-                    timeline[month].append(SimpleNamespace(
-                        item=display_metadata(session.manga.item, user),
-                        media_type="manga_chapter",
-                        chapter_number=session.chapter_number,
-                        end_date=session.session_date,
-                        runtime=session.minutes,
-                    ))
-        elif media_type == MediaTypes.COMIC.value:
-            # For comics, get ComicSession records directly filtered by date
-            if user:
-                session_filters = {'comic__user': user}
-                if start_date is not None and end_date is not None:
-                    session_filters['session_date__range'] = (start_date, end_date)
-                sessions = ComicSession.objects.filter(**session_filters).select_related('comic', 'comic__item').order_by('session_date')
-                
-                for idx, session in enumerate(sessions, 1):
-                    # Create entry for this session
-                    issue_entry = SimpleNamespace()
-                    issue_entry.item = session.comic.item
-                    issue_entry.media_type = 'comic_issue'
-                    issue_entry.issue_number = session.issues_read
-                    issue_entry.end_date = session.session_date
-                    issue_entry.progressed_at = session.session_date
-                    issue_entry.runtime = session.minutes
-                    issue_entry.comic_id = session.comic.id
-                    issue_entry.user = user
-                    
-                    local_end_date = timezone.localdate(session.session_date)
-                    year = local_end_date.year
-                    month = local_end_date.month
-                    month_name = calendar.month_name[month]
-                    month_year = f"{month_name} {year}"
-                    timeline[month_year].append(issue_entry)
-        elif media_type == MediaTypes.GAME.value:
-            # For games, get GameSession records directly filtered by date
-            if user:
-                session_filters = {'game__user': user}
-                if start_date is not None and end_date is not None:
-                    session_filters['session_date__range'] = (start_date, end_date)
-                sessions = GameSession.objects.filter(**session_filters).select_related('game', 'game__item').order_by('session_date')
-                
-                for idx, session in enumerate(sessions, 1):
-                    # Create entry for this session
-                    session_entry = SimpleNamespace()
-                    session_entry.item = session.game.item
-                    session_entry.media_type = 'game_session'
-                    session_entry.session_number = idx
-                    session_entry.end_date = session.session_date
-                    session_entry.progressed_at = session.session_date
-                    session_entry.runtime = session.minutes
-                    session_entry.game_id = session.game.id
-                    session_entry.user = user
-                    
-                    local_end_date = timezone.localdate(session.session_date)
-                    year = local_end_date.year
-                    month = local_end_date.month
-                    month_name = calendar.month_name[month]
-                    month_year = f"{month_name} {year}"
-                    timeline[month_year].append(session_entry)
-        elif media_type == MediaTypes.BOOK.value:
-            # For books, get BookSession records directly filtered by date
-            if user:
-                session_filters = {'book__user': user}
-                if start_date is not None and end_date is not None:
-                    session_filters['session_date__range'] = (start_date, end_date)
-                sessions = BookSession.objects.filter(**session_filters).select_related('book', 'book__item').order_by('session_date')
-                
-                for idx, session in enumerate(sessions, 1):
-                    # Create entry for this session
-                    session_entry = SimpleNamespace()
-                    session_entry.item = session.book.item
-                    session_entry.media_type = 'book_session'
-                    session_entry.session_number = idx
-                    session_entry.end_date = session.session_date
-                    session_entry.progressed_at = session.session_date
-                    session_entry.runtime = session.minutes
-                    session_entry.book_id = session.book.id
-                    session_entry.user = user
-                    
-                    local_end_date = timezone.localdate(session.session_date)
-                    year = local_end_date.year
-                    month = local_end_date.month
-                    month_name = calendar.month_name[month]
-                    month_year = f"{month_name} {year}"
-                    timeline[month_year].append(session_entry)
+
+def media_querysets(user, start, end):
+    """Build the period queries without evaluating any dashboard aggregates."""
+    episodes = Episode.objects.filter(
+        related_season__user=user, item__media_type=MediaTypes.EPISODE, end_date__isnull=False,
+    )
+    if start and end:
+        episodes = episodes.filter(end_date__range=(start, end))
+    result = {
+        "tv": episodes.filter(item__source__in=["tmdb", "manual"]),
+        "youtube": episodes.filter(item__source="youtube"),
+    }
+    for kind in ("movie", "anime", "comic", "manga", "book", "game"):
+        rows = apps.get_model("app", kind).objects.filter(user=user)
+        if kind == "manga":
+            rows = rows.filter(pk__in=manga_sessions(user, start, end).values("manga_id"))
+        elif kind in SESSION_MODELS:
+            rows = rows.filter(progress__gt=0)
+            if start and end:
+                rows = rows.filter(progressed_at__range=(start, end))
         else:
-            # Each timeline row needs its title, cover and runtime.
-            for media in queryset.select_related("item"):
-                media.item = display_metadata(media.item, user)
-                # Usar end_date como referencia principal para timeline
-                consumed_at = getattr(media, 'end_date', None)
-                if consumed_at is None and hasattr(media, 'item'):
-                    consumed_at = getattr(media.item, 'end_date', None)
-                if not consumed_at:
-                    continue  # Solo mostrar consumidos (con end_date)
-                # --- AÃ±adir runtime al objeto media si no existe ---
-                if not hasattr(media, 'runtime') or media.runtime is None:
-                    if hasattr(media, 'item') and hasattr(media.item, 'runtime'):
-                        media.runtime = media.item.runtime
-                    elif hasattr(media, 'reading_time'):
-                        # Para comics, usar reading_time como runtime
-                        media.runtime = media.reading_time
-                    elif hasattr(media, 'play_time'):
-                        # Para games, usar play_time como runtime
-                        media.runtime = media.play_time
-                local_end_date = timezone.localdate(consumed_at)
-                year = local_end_date.year
-                month = local_end_date.month
-                month_name = calendar.month_name[month]
-                month_year = f"{month_name} {year}"
-                timeline[month_year].append(media)
-
-    # Convert to sorted dictionary with media sorted by end_date (mÃ¡s reciente primero)
-    sorted_items = []
-    for month_year, media_list in timeline.items():
-        month_name, year_str = month_year.split()
-        year = int(year_str)
-        month = list(calendar.month_name).index(month_name)
-        sorted_items.append((month_year, media_list, year, month))
-
-    # Sort by year and month in reverse chronological order
-    sorted_items.sort(key=lambda x: (x[2], x[3]), reverse=True)
-
-    # Ordenar cada lista de medios por end_date descendente
-    def end_date_sort_key(media):
-        end_date = getattr(media, 'end_date', None)
-        if end_date is None and hasattr(media, 'item'):
-            end_date = getattr(media.item, 'end_date', None)
-        return end_date or timezone.now()
-
-    result = {}
-    for month_year, media_list, _, _ in sorted_items:
-        result[month_year] = sorted(media_list, key=end_date_sort_key, reverse=True)
+            rows = rows.filter(end_date__isnull=False)
+            if start and end:
+                rows = rows.filter(end_date__range=(start, end))
+        result[kind] = rows
     return result
 
 
-def time_line_sort_key(media):
-    """Sort media items in the timeline."""
-    if media.end_date is not None:
-        return timezone.localdate(media.end_date)
-    return timezone.localdate(media.start_date)
+def timeline_sources(user_media, user, start, end):
+    sources = dict(user_media)
+    for kind, model in SESSION_MODELS.items():
+        if kind not in sources:
+            continue
+        rows = model.objects.filter(**{f"{kind}__user": user})
+        if start and end:
+            rows = rows.filter(session_date__range=(start, end))
+        sources[kind] = rows
+    return sources
+
+
+def timeline_page(user, start, end, kind, number):
+    """Page a narrow union first, then load only the matching cards."""
+    sources = timeline_sources(media_querysets(user, start, end), user, start, end)
+    if kind:
+        if kind not in sources:
+            raise ValueError("Invalid timeline category")
+        sources = {kind: sources[kind]}
+    queries = []
+    for key, rows in sources.items():
+        field = "session_date" if key in SESSION_MODELS else "end_date"
+        # Session numbers are relative to the whole selected range, not a page.
+        position = models.Window(RowNumber(), order_by=[models.F(field).asc(), models.F("pk").asc()]) if key in ("game", "book") else models.Value(0)
+        queries.append(rows.order_by().values(
+            card_id=models.F("pk"), occurred=models.F(field), category=models.Value(key), position=position,
+        ))
+    index = queries[0].union(*queries[1:], all=True) if len(queries) > 1 else queries[0]
+    page = Paginator(index.order_by("-occurred", "category", "-card_id"), TIMELINE_PAGE_SIZE).get_page(number)
+    selected = defaultdict(dict)
+    for entry in page:
+        selected[entry["category"]][entry["card_id"]] = entry["position"]
+    return _timeline_cards(sources, user, selected), page
+
+
+def get_timeline(user_media, start_date=None, end_date=None, user=None):
+    """Group a small selection without an extra pagination query."""
+    return _timeline_cards(timeline_sources(user_media, user, start_date, end_date), user)
+
+
+def _timeline_cards(sources, user, selected=None):
+    cards = []
+    for kind, rows in sources.items():
+        if selected is not None:
+            if kind not in selected:
+                continue
+            rows = rows.filter(pk__in=selected[kind])
+        if kind in SESSION_MODELS:
+            sessions = rows.select_related(f"{kind}__item").order_by("session_date", "pk")
+            for number, session in enumerate(sessions, 1):
+                parent = getattr(session, kind)
+                card = SimpleNamespace(
+                    item=display_metadata(parent.item, user), end_date=session.session_date,
+                    progressed_at=session.session_date, runtime=session.minutes, user=user,
+                    media_type=f"{kind}_session",
+                )
+                setattr(card, f"{kind}_id", parent.pk)
+                if kind == "manga":
+                    card.media_type = "manga_chapter"
+                    card.chapter_number = session.chapter_number
+                elif kind == "comic":
+                    card.media_type = "comic_issue"
+                    card.issue_number = session.issues_read
+                else:
+                    card.session_number = selected[kind][session.pk] if selected is not None else number
+                cards.append(card)
+        else:
+            for card in rows.select_related("item"):
+                if card.end_date:
+                    card.item = display_metadata(card.item, user)
+                    if getattr(card, "runtime", None) is None:
+                        card.runtime = card.item.runtime
+                    cards.append(card)
+    timeline = defaultdict(list)
+    for card in sorted(cards, key=lambda row: row.end_date, reverse=True):
+        day = timezone.localdate(card.end_date)
+        timeline[f"{calendar.month_name[day.month]} {day.year}"].append(card)
+    return dict(timeline)
 
 
 def get_daily_consumption(user, hours=None, start=None, end=None):

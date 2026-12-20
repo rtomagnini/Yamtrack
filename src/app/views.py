@@ -1959,9 +1959,7 @@ def delete_history_record(request, media_type, history_id):
         return HttpResponse("Record not found", status=404)
 
 
-@require_GET
-def statistics(request):
-    """Return the statistics page."""
+def _statistics_dates(request):
     # Set default date range to today
     timeformat = "%Y-%m-%d"
     today = timezone.localdate()
@@ -1990,6 +1988,26 @@ def statistics(request):
         else:
             start_date = end_date = None
 
+    return start_date, end_date
+
+
+@require_GET
+def statistics_timeline(request):
+    start, end = _statistics_dates(request)
+    kind = request.GET.get("kind", "")
+    try:
+        timeline, page = stats.timeline_page(request.user, start, end, kind, request.GET.get("page"))
+    except ValueError as exc:
+        raise Http404 from exc
+    return render(request, "app/components/statistics_timeline.html", {
+        "timeline": timeline, "timeline_page": page,
+    })
+
+
+@require_GET
+def statistics(request):
+    """Return the statistics page."""
+    start_date, end_date = _statistics_dates(request)
     # Get all user media data in a single operation
     user_media, media_count, items_watched, total_watch_minutes = stats.get_user_media(
         request.user,
@@ -2007,7 +2025,18 @@ def statistics(request):
     watch_time_distribution_pie_chart_data = stats.get_watch_time_distribution_pie_chart_data(
         user_media, request.user, start_date, end_date
     )
-    timeline = stats.get_timeline(user_media, start_date, end_date, user=request.user)
+    # Keep short timelines immediately available. Defer larger histories until visible.
+    total = media_count["total"]
+    defer_timeline = total > 2 * stats.TIMELINE_PAGE_SIZE
+    timeline, timeline_page = {}, None
+    if 0 < total <= stats.TIMELINE_PAGE_SIZE:
+        timeline = stats.get_timeline(user_media, start_date, end_date, user=request.user)
+    elif not defer_timeline and total:
+        timeline, timeline_page = stats.timeline_page(request.user, start_date, end_date, "", 1)
+    timeline_types = {
+        kind: {"tv": "TV shows", "youtube": "YouTube"}.get(kind) or app_tags.media_type_readable_plural(kind)
+        for kind, count in media_count.items() if count and kind != "total"
+    }
     music_end = end_date + timedelta(microseconds=1) if end_date else None
     listening = music.summary(request.user, start_date, music_end)
     spotify = recent_snapshot(request.user)
@@ -2074,6 +2103,9 @@ def statistics(request):
         "media_type_distribution": media_type_distribution,
         "score_distribution": score_distribution,
         "watch_time_timeseries": watch_time_timeseries,
+        "timeline_types": timeline_types,
+        "defer_timeline": defer_timeline,
+        "timeline_page": timeline_page,
         "has_trend": any(watch_time_timeseries["activities"]),
         "spotify": spotify,
         "music": listening,
