@@ -14,6 +14,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from app import music
 from app.models import AnnualWrapped
 from app.wrapped import publication_date
+from integrations.spotify import track_covers
 
 
 @never_cache
@@ -34,8 +35,10 @@ def timeline(request):
         raise Http404 from exc
     entries = rows.order_by("-ended_at", "-pk") if day else music.timeline_days(rows)
     page = Paginator(entries, 50 if day else 10).get_page(request.GET.get("page"))
+    covers = track_covers(request.user, {entry.uri for entry in page}) if day else {}
     for entry in page:
         if day:
+            entry.cover = covers.get(entry.uri)
             entry.time = music.duration(entry.duration_ms or entry.ms_played)
             entry.url = music.track_url(entry.uri)
         else:

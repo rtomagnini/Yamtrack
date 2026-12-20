@@ -2,6 +2,9 @@
   {% if day %}
     <div class="music-entry">
       <time class="text-gray-400">{{ entry.ended_at|date:"H:i" }}</time>
+      <span class="listen-cover" aria-hidden="true">
+        {% if entry.cover %}<img width="40" height="40" loading="lazy" decoding="async" src="{{ entry.cover }}" alt="">{% else %}♫{% endif %}
+      </span>
       <span class="min-w-0 flex-1 break-words">
         {% if entry.url %}<a class="hover:underline" href="{{ entry.url }}" target="_blank" rel="noopener noreferrer">{{ entry.title }}</a>{% else %}{{ entry.title }}{% endif %}
         <small class="block text-gray-400">{{ entry.artist }}{% if entry.skipped %} · Skipped{% endif %}</small>

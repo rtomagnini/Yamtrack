@@ -184,6 +184,30 @@ def interval(request):
     return redirect("integrations")
 
 
+COVER_TTL = 30 * 86400
+
+
+def _cover_key(user_id, track_id):
+    return f"spotify:cover:{user_id}:{track_id}"
+
+
+def track_covers(user, uris):
+    """Resolve artwork for a page of listens in one cache read."""
+    keys = {}
+    for uri in uris:
+        track_id = uri.removeprefix("spotify:track:")
+        if track_id != uri and track_id.isascii() and track_id.isalnum():
+            keys[uri] = _cover_key(user.pk, track_id)
+    cached = cache.get_many(list(keys.values()))
+    covers = {uri: cached[key] for uri, key in keys.items() if key in cached}
+    if len(covers) < len(keys):
+        snapshot = recent_snapshot(user)
+        for track in (snapshot or {}).get("tracks") or []:
+            if track.get("cover"):
+                covers["spotify:track:" + track["id"]] = track["cover"]
+    return covers
+
+
 def _recent_key(connection):
     stamp = connection.last_synced.timestamp() if connection.last_synced else 0
     return f"spotify-recent:{connection.pk}:{stamp}"
@@ -229,6 +253,9 @@ def fill_durations(connection):
         if len(track_id) == 22 and track_id.isascii() and track_id.isalnum():
             track = _request("GET", f"https://api.spotify.com/v1/tracks/{track_id}", headers=headers)
             duration = track.get("duration_ms") or 0
+            images = (track.get("album") or {}).get("images") or []
+            if images:
+                cache.set(_cover_key(connection.user_id, track_id), images[-1]["url"], timeout=COVER_TTL)
         # Zero marks an unavailable track so it cannot block subsequent batches.
         rows.filter(uri=uri).update(duration_ms=duration)
 
@@ -291,6 +318,10 @@ def refresh(pk, *, scheduled=False):
                 return None
             save_recent(tracks, connection.user_id)
         cache.set(_recent_key(connection), tracks, timeout=8 * 3600)
+        cache.set_many({
+            _cover_key(connection.user_id, track["id"]): track["cover"]
+            for track in tracks if track.get("cover")
+        }, timeout=COVER_TTL)
         cache.delete(previous)
         return tracks
     finally:
