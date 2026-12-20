@@ -181,6 +181,14 @@ def _update_season_progress(season, request, operation):
         complete_season=season.completes_on_next_episode and answer == "yes",
         from_home=True,
     )
+    if season.item.source == Sources.TMDB.value and (
+        watch.item.runtime is None or watch.item.image in {"", settings.IMG_NONE}
+    ):
+        from app.tasks import fill_home_episode_metadata
+
+        transaction.on_commit(
+            lambda: fill_home_episode_metadata.delay(season.item_id), robust=True,
+        )
     return watch
 
 

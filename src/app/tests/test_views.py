@@ -476,6 +476,34 @@ class HomeViewTests(TestCase):
                     season.episodes.filter(item__episode_number=1).count(), 1
                 )
 
+    def test_home_watch_fills_existing_episode_from_cache(self):
+        season = _create_home_season(
+            self.user, "98", [1, 2, 3], watched=(1,), source=Sources.TMDB.value,
+        )
+        Event.objects.bulk_create([
+            Event(item=season.item, content_number=number, datetime=timezone.now())
+            for number in (1, 2, 3)
+        ])
+        url = reverse("progress_edit", args=[MediaTypes.SEASON.value, season.pk])
+        metadata = {"episodes": [
+            {"episode_number": 2, "runtime": 44, "still_path": "/second.jpg"},
+        ]}
+        with (
+            patch("app.providers.tmdb.cached_season", return_value=metadata),
+            patch("app.providers.services.get_media_metadata") as provider,
+            patch("app.tasks.fill_home_episode_metadata.delay") as enqueue,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            result = self.client.post(url, {
+                "operation": "increase", "episode_number": 2, "home_section": "initial",
+            })
+        self.assertEqual(result.status_code, 200)
+        provider.assert_not_called()
+        enqueue.assert_not_called()
+        item = season.episodes.get(item__episode_number=2).item
+        self.assertEqual(item.runtime, 44)
+        self.assertEqual(item.image, "https://image.tmdb.org/t/p/original/second.jpg")
+
     def test_tmdb_watch_creates_missing_episode_item_offline(self):
         season = _create_home_season(
             self.user,
@@ -493,10 +521,15 @@ class HomeViewTests(TestCase):
         with (
             patch("app.providers.tmdb.tv_with_seasons", side_effect=OSError) as tmdb,
             patch("app.providers.services.get_media_metadata", side_effect=OSError) as provider,
+            patch("app.providers.tmdb.cached_season", return_value=None),
+            patch("app.tasks.fill_home_episode_metadata.delay") as enqueue,
+            self.captureOnCommitCallbacks(execute=True),
         ):
             result = self.client.post(url, data)
+            enqueue.assert_not_called()
             retry = self.client.post(url, data)
 
+        enqueue.assert_called_once_with(season.item_id)
         tmdb.assert_not_called()
         provider.assert_not_called()
         self.assertContains(result, "2 / 3")
@@ -504,6 +537,18 @@ class HomeViewTests(TestCase):
         last_watch = season.episodes.get(item__episode_number=2)
         self.assertIsNotNone(last_watch.end_date)
         self.assertIsNone(last_watch.item.runtime)
+        self.assertEqual(last_watch.history.count(), 1)
+
+        from app.tasks import fill_home_episode_metadata
+
+        metadata = {"episodes": [
+            {"episode_number": 2, "runtime": 42, "still_path": "/episode.jpg"},
+        ]}
+        with patch("app.providers.services.get_media_metadata", return_value=metadata):
+            fill_home_episode_metadata(season.item_id)
+        last_watch.item.refresh_from_db()
+        self.assertEqual(last_watch.item.runtime, 42)
+        self.assertEqual(last_watch.item.image, "https://image.tmdb.org/t/p/original/episode.jpg")
         self.assertEqual(last_watch.history.count(), 1)
 
     def test_last_tmdb_episode_respects_the_choice_offline(self):

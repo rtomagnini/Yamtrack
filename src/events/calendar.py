@@ -540,14 +540,14 @@ def process_tv_seasons(tv_item, seasons_to_process, events_bulk):
         )
 
         if tv_item.source == Sources.TMDB.value and season_metadata.get("episodes"):
-            _sync_watched_season(season_item, season_metadata["episodes"], last_season_number)
+            sync_watched_season(season_item, season_metadata["episodes"], last_season_number)
 
         # Process episodes for this season
         process_season_episodes(season_item, season_metadata, events_bulk)
 
 
 @transaction.atomic
-def _sync_watched_season(season_item, episodes, last_season_number):
+def sync_watched_season(season_item, episodes, last_season_number=None):
     """Fill local episode metadata and reconcile completion requested from Home."""
     catalog = {episode["episode_number"]: episode for episode in episodes}
     episode_items = (

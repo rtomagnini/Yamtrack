@@ -181,6 +181,13 @@ def movie(media_id):
     return data
 
 
+def cached_season(media_id, season_number):
+    """Read season metadata without making a network request."""
+    return cache.get(
+        f"{Sources.TMDB.value}_{MediaTypes.SEASON.value}_{media_id}_{season_number}"
+    )
+
+
 def tv_with_seasons(media_id, season_numbers):
     """Return the metadata for the tv show with a season appended to the response."""
     if season_numbers == []:
@@ -193,10 +200,7 @@ def tv_with_seasons(media_id, season_numbers):
 
     uncached_seasons = []
     for season_number in season_numbers:
-        season_cache_key = (
-            f"{Sources.TMDB.value}_{MediaTypes.SEASON.value}_{media_id}_{season_number}"
-        )
-        season_data = cache.get(season_cache_key)
+        season_data = cached_season(media_id, season_number)
         if season_data:
             data[f"season/{season_number}"] = season_data
         else:

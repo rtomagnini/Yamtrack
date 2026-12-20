@@ -1758,9 +1758,14 @@ class Season(Media):
         from_home=False,
     ):
         """Create or add a repeat to an episode of the season."""
-        item = self.get_episode_item(
-            episode_number, {"episodes": []} if from_home else None,
-        )
+        metadata = None
+        if from_home and self.item.source == Sources.TMDB.value:
+            from app.providers import tmdb
+
+            metadata = tmdb.cached_season(
+                self.item.media_id, self.item.season_number,
+            ) or {"episodes": []}
+        item = self.get_episode_item(episode_number, metadata)
 
         episode = Episode(
             related_season=self,
@@ -1928,12 +1933,18 @@ class Season(Media):
             },
         )
 
-        # If the Item already existed but missing air_date/runtime, update it
+        # Preserve existing catalog values when filling an incomplete episode.
         updated_fields = []
         for field in ("air_date", "runtime"):
             if getattr(item, field) is None and fields[field] is not None:
                 setattr(item, field, fields[field])
                 updated_fields.append(field)
+
+        if item.image in {"", settings.IMG_NONE} and fields["image"] not in {
+            None, "", settings.IMG_NONE,
+        }:
+            item.image = fields["image"]
+            updated_fields.append("image")
 
         if updated_fields:
             item.save(update_fields=updated_fields)

@@ -1,11 +1,10 @@
 import pytest
-from django.utils import timezone
 from app.models import Item, Season, MediaTypes, Sources
 from users.models import User
 
 
 @pytest.mark.django_db
-def test_create_episode_item_with_tmdb_fields(monkeypatch):
+def test_create_episode_item_with_tmdb_fields():
     # Prepare season metadata with one episode including air_date and runtime
     season_metadata = {
         "episodes": [
@@ -31,7 +30,7 @@ def test_create_episode_item_with_tmdb_fields(monkeypatch):
         season_number=1,
     )
 
-    season = Season.objects.create(
+    season = Season(
         item=item,
         user=user,
         status="In progress",
@@ -46,7 +45,7 @@ def test_create_episode_item_with_tmdb_fields(monkeypatch):
 
 
 @pytest.mark.django_db
-def test_update_existing_episode_item_with_tmdb_fields(monkeypatch):
+def test_update_existing_episode_item_with_tmdb_fields():
     # Create an existing episode Item without air_date/runtime
     item = Item.objects.create(
         media_id="200",
@@ -70,7 +69,7 @@ def test_update_existing_episode_item_with_tmdb_fields(monkeypatch):
     # Season instance
     user = User.objects.create(username="tester2")
 
-    season = Season.objects.create(
+    season = Season(
         item=item,
         user=user,
         status="In progress",
@@ -83,7 +82,7 @@ def test_update_existing_episode_item_with_tmdb_fields(monkeypatch):
                 "episode_number": 1,
                 "air_date": "2021-05-05",
                 "runtime": 55,
-                "still_path": None,
+                "still_path": "/new.jpg",
                 "name": "Episode 1",
                 "overview": "",
             }
@@ -95,3 +94,4 @@ def test_update_existing_episode_item_with_tmdb_fields(monkeypatch):
     assert updated_item.id == ep_item.id
     assert updated_item.air_date == "2021-05-05"
     assert updated_item.runtime == 55
+    assert updated_item.image == "http://example.com/ep.jpg"

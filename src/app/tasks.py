@@ -5,9 +5,32 @@ from django.contrib.auth import get_user_model
 from django.db import OperationalError
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
+from requests.exceptions import RequestException
 
-from app.models import AnnualWrapped
+from app.models import AnnualWrapped, Item, MediaTypes, Sources
+from app.providers import services
 from app.wrapped import generate_wrapped, publication_date
+
+
+@shared_task(
+    autoretry_for=(OperationalError, RequestException, services.ProviderAPIError),
+    retry_backoff=30,
+    max_retries=3,
+    ignore_result=True,
+)
+def fill_home_episode_metadata(season_item_id):
+    """Backfill incomplete episodes without changing watch or completion state."""
+    from events.calendar import sync_watched_season
+
+    season = Item.objects.filter(
+        pk=season_item_id, source=Sources.TMDB.value, media_type=MediaTypes.SEASON.value,
+    ).first()
+    if season is None:
+        return
+    metadata = services.get_media_metadata(
+        MediaTypes.SEASON.value, season.media_id, season.source, [season.season_number],
+    )
+    sync_watched_season(season, metadata["episodes"])
 
 
 @shared_task(
