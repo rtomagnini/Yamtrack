@@ -112,8 +112,8 @@ def _tokens(**data):
 
 @require_POST
 def connect(request):
-    if not configured() or request.build_absolute_uri(reverse("spotify_callback")) != settings.SPOTIFY_REDIRECT_URI:
-        messages.error(request, "Open Yamtrack at the address configured for the Spotify callback.")
+    if not configured():
+        messages.error(request, "Spotify integration is not configured on this server.")
         return redirect("integrations")
     state = secrets.token_urlsafe(32)
     request.session[STATE] = [state, time.time()]
