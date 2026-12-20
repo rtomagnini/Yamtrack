@@ -259,7 +259,8 @@ def integrations(request):
     return render(request, "users/integrations.html", {
         "service_configuration": services,
         "spotify_configured": spotify.configured(),
-        "spotify_connected": spotify.SpotifyConnection.objects.filter(user=request.user).exists(),
+        "spotify_connected": spotify.SpotifyConnection.objects.filter(user=request.user).defer("credentials").first(),
+        "spotify_intervals": spotify.SpotifyConnection.Interval.choices,
     })
 
 

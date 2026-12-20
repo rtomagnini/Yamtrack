@@ -1,4 +1,4 @@
-"""Read the current Spotify history on demand without retaining listening data."""
+"""Refresh Spotify's recent tracks independently of imported history."""
 
 import base64
 import hashlib
@@ -6,6 +6,7 @@ import json
 import secrets
 import time
 import uuid
+from datetime import timedelta
 from urllib.parse import urlencode
 
 import requests
@@ -16,9 +17,10 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from integrations.imports.spotify import FIELDS
 from integrations.models import SpotifyConnection
@@ -141,7 +143,10 @@ def callback(request):
         messages.error(request, str(exc))
         return redirect("integrations")
     SpotifyConnection.objects.update_or_create(
-        user=request.user, defaults={"credentials": _cipher(request.user).encrypt(json.dumps(tokens).encode()).decode()},
+        user=request.user, defaults={
+            "credentials": _cipher(request.user).encrypt(json.dumps(tokens).encode()).decode(),
+            "last_synced": None, "next_sync": timezone.now(), "sync_error": "",
+        },
     )
     return redirect("spotify_recent")
 
@@ -149,47 +154,121 @@ def callback(request):
 @require_POST
 def disconnect(request):
     request.session.pop(STATE, None)
+    connection = SpotifyConnection.objects.filter(user=request.user).first()
+    if connection:
+        cache.delete(_recent_key(connection))
     SpotifyConnection.objects.filter(user=request.user).delete()
     messages.success(request, "Spotify disconnected from Yamtrack.")
     return redirect("integrations")
 
 
-@never_cache
-@require_GET
-def recent(request):
-    connection = SpotifyConnection.objects.filter(user=request.user).first()
-    if not connection or not configured():
+def _next_sync(minutes):
+    return timezone.now() + timedelta(minutes=minutes) if minutes else None
+
+
+@require_POST
+def interval(request):
+    try:
+        minutes = SpotifyConnection.Interval(int(request.POST.get("interval", "")))
+    except ValueError:
+        messages.error(request, "Choose a valid refresh interval.")
         return redirect("integrations")
-    cipher = _cipher(request.user)
+    if SpotifyConnection.objects.filter(user=request.user).update(interval=minutes, next_sync=_next_sync(minutes)):
+        messages.success(request, "Spotify refresh preference saved.")
+    return redirect("integrations")
+
+
+def _recent_key(connection):
+    stamp = connection.last_synced.timestamp() if connection.last_synced else 0
+    return f"spotify-recent:{connection.pk}:{stamp}"
+
+
+def _load_tracks(connection):
+    cipher = _cipher(connection.user)
     try:
         tokens = json.loads(cipher.decrypt(connection.credentials.encode()))
         if tokens["expires"] <= time.time() + 60:
             tokens = _tokens(grant_type="refresh_token", refresh_token=tokens["refresh"])
             # Do not recreate a connection removed while Spotify was responding.
+            renewed = cipher.encrypt(json.dumps(tokens).encode()).decode()
             updated = SpotifyConnection.objects.filter(pk=connection.pk, credentials=connection.credentials).update(
-                credentials=cipher.encrypt(json.dumps(tokens).encode()).decode(),
+                credentials=renewed,
             )
             if not updated:
-                return redirect("integrations")
+                raise SpotifyError("Spotify connection changed. Please refresh.")
+            connection.credentials = renewed
         result = _request(
             "GET", "https://api.spotify.com/v1/me/player/recently-played",
             headers={"Authorization": "Bearer " + tokens["access"]}, params={"limit": 50},
         )
-    except InvalidToken:
-        messages.error(request, "Spotify credentials have changed. Please reconnect.")
-        return redirect("integrations")
-    except SpotifyError as exc:
-        messages.error(request, str(exc))
-        return redirect("integrations")
+    except InvalidToken as exc:
+        raise SpotifyError("Spotify credentials have changed. Please reconnect.") from exc
 
     tracks = []
+    seen = set()
     for item in result.get("items", []):
         track = item.get("track") or {}
         if track.get("type") != "track" or not track.get("id"):
             continue
+        played = parse_datetime(item["played_at"])
+        key = (track["id"], played)
+        if not played or key in seen:
+            continue
+        seen.add(key)
         tracks.append({
             "id": track["id"], "name": track["name"],
             "artists": ", ".join(artist["name"] for artist in track.get("artists", [])),
-            "played": parse_datetime(item["played_at"]),
+            "played": played,
         })
-    return render(request, "integrations/spotify.html", {"tracks": tracks})
+    return tracks
+
+
+def refresh(pk, *, scheduled=False):
+    lock = f"spotify-refresh:{pk}"
+    if not cache.add(lock, True, timeout=90):
+        raise SpotifyError("Spotify refresh already in progress.")
+    try:
+        connections = SpotifyConnection.objects.filter(pk=pk)
+        if scheduled:
+            connections = connections.filter(next_sync__lte=timezone.now()).exclude(interval=0)
+        connection = connections.select_related("user").first()
+        if not connection:
+            return None
+        try:
+            tracks = _load_tracks(connection)
+        except SpotifyError as exc:
+            SpotifyConnection.objects.filter(pk=pk, credentials=connection.credentials,
+                                             interval=connection.interval).update(
+                sync_error=str(exc), next_sync=_next_sync(connection.interval),
+            )
+            raise
+        previous = _recent_key(connection)
+        connection.last_synced = timezone.now()
+        updated = SpotifyConnection.objects.filter(
+            pk=pk, credentials=connection.credentials, interval=connection.interval,
+        ).update(last_synced=connection.last_synced, next_sync=_next_sync(connection.interval), sync_error="")
+        if not updated:
+            return None
+        cache.set(_recent_key(connection), tracks, timeout=8 * 3600)
+        cache.delete(previous)
+        return tracks
+    finally:
+        cache.delete(lock)
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def recent(request):
+    connection = SpotifyConnection.objects.filter(user=request.user).first()
+    if not connection or not configured():
+        return redirect("integrations")
+    tracks = cache.get(_recent_key(connection))
+    if tracks is None or request.method == "POST":
+        try:
+            tracks = refresh(connection.pk)
+        except SpotifyError as exc:
+            messages.error(request, str(exc))
+        if tracks is None:
+            return redirect("integrations")
+        connection.refresh_from_db(fields=["last_synced"])
+    return render(request, "integrations/spotify.html", {"tracks": tracks, "updated": connection.last_synced})

@@ -27,7 +27,7 @@ El navegador lee cada archivo por separado y envía solo los campos necesarios e
 
 ## 4. Conexión directa con Spotify (A)
 
-Implementada en Settings → Integrations → Spotify. OAuth solicita únicamente `user-read-recently-played`. La vista Recently played consulta hasta 50 pistas bajo demanda, muestra fecha local y abre cada canción en Spotify. Solo se guardan las credenciales cifradas por usuario. Disconnect elimina la conexión local. Si cambia el secreto de la aplicación, hay que volver a conectar.
+Implementada en Settings → Integrations → Spotify. OAuth solicita únicamente `user-read-recently-played`. Auto-refresh admite modo manual e intervalos de 15, 30, 60, 180 o 360 minutos. El valor inicial es una hora. Celery Beat revisa cada minuto qué cuentas toca actualizar. Recently played muestra hasta 50 pistas en caché temporal durante un máximo de ocho horas. Cada actualización sustituye la lista y elimina repeticiones de la misma pista con la misma marca temporal. Los totales proceden exclusivamente de la importación. Disconnect elimina la conexión local. Si cambia el secreto de la aplicación, hay que volver a conectar.
 
 ### Configuración local
 

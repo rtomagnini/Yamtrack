@@ -22,10 +22,22 @@ class SpotifyListen(models.Model):
 
 
 class SpotifyConnection(models.Model):
-    """OAuth credentials for on-demand access to the user's recent tracks."""
+    """OAuth credentials and per-user refresh preferences."""
+
+    class Interval(models.IntegerChoices):
+        MANUAL = 0, "Manual"
+        QUARTER = 15, "15 minutes"
+        HALF = 30, "30 minutes"
+        HOURLY = 60, "1 hour"
+        THREE_HOURS = 180, "3 hours"
+        SIX_HOURS = 360, "6 hours"
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     credentials = models.TextField()
+    interval = models.PositiveSmallIntegerField(choices=Interval.choices, default=Interval.HOURLY)
+    last_synced = models.DateTimeField(null=True)
+    next_sync = models.DateTimeField(default=timezone.now, null=True, db_index=True)
+    sync_error = models.CharField(max_length=180, blank=True)
 
 
 class YouTubeWatchSync(models.Model):

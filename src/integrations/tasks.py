@@ -142,6 +142,23 @@ def import_kitsu(username, user_id, mode):
     return import_media(kitsu.importer, username, user_id, mode)
 
 
+@shared_task(name="Refresh Spotify recent tracks", ignore_result=True)
+def refresh_spotify_recent():
+    from django.utils import timezone
+
+    from integrations import spotify as spotify_api
+    from integrations.models import SpotifyConnection
+
+    if not spotify_api.configured():
+        return
+    due = SpotifyConnection.objects.filter(next_sync__lte=timezone.now()).exclude(interval=0)
+    for pk in due.values_list("pk", flat=True):
+        try:
+            spotify_api.refresh(pk, scheduled=True)
+        except spotify_api.SpotifyError:
+            logger.warning("Spotify refresh failed for connection %s", pk)
+
+
 @shared_task(name="Import from Spotify")
 def import_spotify(user_id, job):
     key = f"spotify-import:{user_id}:{job}"

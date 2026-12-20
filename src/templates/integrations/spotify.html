@@ -5,8 +5,12 @@
     <a class="text-sm text-indigo-400" href="{% url 'integrations' %}">← Integrations</a>
     <div class="flex items-center justify-between gap-3 mt-4 mb-4">
       <h2 class="text-xl font-semibold">Recently played on Spotify</h2>
-      <a class="theme-field rounded-md px-3 py-2 text-sm" href="{% url 'spotify_recent' %}">Refresh</a>
+      <form method="post" action="{% url 'spotify_recent' %}">
+        {% csrf_token %}
+        <button class="theme-field rounded-md px-3 py-2 text-sm cursor-pointer">Refresh</button>
+      </form>
     </div>
+    {% if updated %}<p class="text-sm text-gray-400 mb-4">Last updated {{ updated|date:"M j, Y · H:i" }}</p>{% endif %}
     <ol class="space-y-2">
       {% for track in tracks %}
         <li>

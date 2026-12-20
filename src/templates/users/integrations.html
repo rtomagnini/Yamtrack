@@ -33,7 +33,25 @@
           {% if not spotify_configured %}Not configured{% elif spotify_connected %}Connected{% else %}Not connected{% endif %}
         </span>
       </div>
-      <p class="text-sm text-gray-400 mb-3">View up to 50 recently played tracks. Yamtrack stores your encrypted connection credentials and loads tracks on demand.</p>
+      <p class="text-sm text-gray-400 mb-3">View up to 50 recently played tracks. Import your extended history for listening totals.</p>
+      {% if spotify_configured and spotify_connected %}
+        <form method="post" action="{% url 'spotify_interval' %}" class="flex flex-wrap gap-3 items-center mb-3">
+          {% csrf_token %}
+          <label for="spotify-interval" class="text-sm">Auto-refresh</label>
+          <select id="spotify-interval" name="interval" class="theme-surface rounded-md px-3 py-2 text-sm">
+            {% for minutes, label in spotify_intervals %}
+              <option value="{{ minutes }}" {% if spotify_connected.interval == minutes %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="theme-surface rounded-md px-4 py-2 text-sm cursor-pointer">Save</button>
+        </form>
+        {% if spotify_connected.last_synced %}
+          <p class="text-sm text-gray-400 mb-3">Last updated {{ spotify_connected.last_synced|date:"M j, Y · H:i" }}</p>
+        {% endif %}
+        {% if spotify_connected.sync_error %}
+          <p class="text-sm text-red-400 mb-3">{{ spotify_connected.sync_error }}</p>
+        {% endif %}
+      {% endif %}
       <div class="flex flex-wrap gap-3 items-center">
         {% if spotify_configured %}
           {% if spotify_connected %}

@@ -535,6 +535,10 @@ DAILY_DIGEST_HOUR = config(
     cast=int,
 )
 CELERY_BEAT_SCHEDULE = {
+    "refresh_spotify_recent": {
+        "task": "Refresh Spotify recent tracks",
+        "schedule": 60,
+    },
     "queue_annual_wrapped": {
         "task": "Queue annual Wrapped",
         "schedule": crontab(hour=3, minute=15),
