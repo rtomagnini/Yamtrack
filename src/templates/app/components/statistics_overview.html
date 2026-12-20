@@ -37,13 +37,14 @@
   <section class="stats-trend theme-surface">
     <div class="stats-subheading">
       <h2>Activity trend</h2>
-      <div class="filter-segments" role="group" aria-label="Chart metric">
-        <button type="button" data-metric="time" aria-pressed="true">Time</button>
-        <button type="button" data-metric="activities" aria-pressed="false">Activities</button>
+      <div class="filter-segments" role="radiogroup" aria-label="Chart metric">
+        <label><input type="radio" name="trend-metric" value="time" checked>Time</label>
+        <label><input type="radio" name="trend-metric" value="activities">Activities</label>
       </div>
     </div>
     <p class="stats-caption">
       {% if watch_time_timeseries.extended %}30 days ending {{ end_date|date:"M j, Y" }}{% else %}Grouped by {{ watch_time_timeseries.group }}{% endif %}
+      <span class="trend-total" aria-live="polite"></span>
     </p>
     <div class="trend-plot">
       <canvas id="watchTimeChart" role="img" aria-label="Time over the period"></canvas>

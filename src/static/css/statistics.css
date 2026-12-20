@@ -91,6 +91,19 @@
 .stats-insights section { border-radius:1rem; padding:clamp(1rem,1.8vw,1.5rem) }
 .stats-insights h2 { font-weight:650; font-size:1.15rem }
 .stats-trend { display:flex; flex-direction:column; gap:.65rem }
+.stats-trend .filter-segments label {
+  position:relative; display:inline-flex; align-items:center; justify-content:center;
+  min-height:2.25rem; padding:.375rem clamp(.375rem,1.5vw,.75rem);
+  font-size:.875rem; border-radius:.625rem; cursor:pointer;
+}
+.stats-trend .filter-segments input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+.stats-trend .filter-segments label:has(:checked) {
+  background:var(--theme-selected); color:var(--theme-on-selected);
+  font-weight:600; box-shadow:inset 0 0 0 1px rgb(166 164 255 / 20%);
+}
+.stats-trend label:has(:focus-visible) { outline:2px solid var(--theme-focus); outline-offset:-2px }
+.trend-total { color:var(--theme-focus); font-weight:600; display:inline-block }
+.trend-total:not(:empty)::before { content:"·"; margin-inline:.35rem }
 .trend-plot { flex:1; min-height:220px; position:relative }
 .trend-plot canvas { position:absolute; inset:0 }
 .time-leaders ol { margin-top:.75rem }
@@ -123,7 +136,7 @@
   .statistics-dashboard,.stats-insights { gap:1rem }
   .statistics-dashboard .p-6 { padding:1rem }
   .stats-subheading { gap:.45rem }
-  .stats-subheading .filter-segments button { padding:.4rem .5rem; font-size:.78rem }
+  .stats-trend .filter-segments label { padding:.4rem .5rem; font-size:.78rem }
   .time-leaders a { gap:.5rem }
 }
 .statistics-bar-value { white-space:nowrap }

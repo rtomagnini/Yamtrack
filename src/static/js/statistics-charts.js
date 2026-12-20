@@ -153,10 +153,23 @@ document.addEventListener("DOMContentLoaded", function () {
     const data = readChartData("watch_time_timeseries");
     const fewPeriods = data.labels.length <= 7;
 
+    const trend = watchTimeChart.closest('.stats-trend');
+    const metrics = trend.querySelector('[role="radiogroup"]');
+    const total = trend.querySelector('.trend-total');
     const series = data.datasets[0];
     series.backgroundColor = accent;
     const durations = series.data;
-    let time = true;
+    const selectedTime = () => metrics.querySelector(':checked').value === 'time';
+    const formatActivities = n => numberFormat.format(n) + (n === 1 ? ' activity' : ' activities');
+    let time = selectedTime();
+    function selectSeries() {
+      series.data = time ? durations : data.activities;
+      series.label = time ? 'Time' : 'Activities';
+      const sum = series.data.reduce((acc, value) => acc + value, 0);
+      total.textContent = time ? formatDuration(sum) : formatActivities(sum);
+      watchTimeChart.setAttribute('aria-label', series.label + ' over the period: ' + total.textContent);
+    }
+    selectSeries();
     const format = value => time ? formatDuration(value) : numberFormat.format(value);
     const chart = new Chart(watchTimeChart, {
       type: "bar",
@@ -200,26 +213,23 @@ document.addEventListener("DOMContentLoaded", function () {
           legend: { display: false },
           tooltip: {
             callbacks: {
-              label: item => formatDuration(durations[item.dataIndex]),
-              afterLabel: item => {
-                const n = data.activities[item.dataIndex];
-                return n + (n === 1 ? ' activity' : ' activities');
-              },
+              label: item => time ? formatDuration(item.raw) : formatActivities(item.raw),
+              afterLabel: item => time
+                ? formatActivities(data.activities[item.dataIndex])
+                : formatDuration(durations[item.dataIndex]),
             },
           },
         },
       },
     });
-    const buttons = document.querySelectorAll('[data-metric]');
-    for (const button of buttons) {
-      button.onclick = () => {
-        time = button.dataset.metric === 'time';
-        for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
-        series.data = time ? durations : data.activities;
-        series.label = button.textContent;
-        watchTimeChart.setAttribute('aria-label', series.label + ' over the period');
-        chart.update();
-      };
+    function syncMetric() {
+      if (time === selectedTime()) return;
+      time = selectedTime();
+      selectSeries();
+      chart.update('none');
     }
+    metrics.addEventListener('change', syncMetric);
+    window.addEventListener('pageshow', syncMetric);
+    window.addEventListener('popstate', () => setTimeout(syncMetric, 0));
   }
 });
