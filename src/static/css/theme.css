@@ -503,13 +503,50 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
 }
 
 .rail-group { padding: .9rem 1rem .35rem; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: #999fb5; font-weight: 650; }
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+  text-decoration: none;
+}
+.app-brand-mark {
+  width: 2rem;
+  height: 2rem;
+  border-radius: .5rem;
+  flex-shrink: 0;
+  display: block;
+}
+.app-brand-name {
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-gray-100, #f3f4f6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-brand-entrance {
+  justify-content: center;
+  gap: .75rem;
+  margin-bottom: .5rem;
+}
+.app-brand-entrance .app-brand-mark {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: .75rem;
+}
+.app-brand-entrance .app-brand-name {
+  font-size: 1.875rem;
+  font-weight: 700;
+}
 .app-rail nav a { border-radius: .75rem; min-height: 2.55rem; }
 .app-rail nav a.theme-selected { box-shadow: inset 3px 0 #aa98ff; }
 .rail-toggle { display: none; }
 @media (min-width: 64rem) {
   .rail-toggle { display: grid; place-items: center; margin-left: auto; width: 2.5rem; height: 2.5rem; color: #c8c8db; }
   .app-rail.collapsed { width: 5rem; }
-  .app-rail.collapsed :is(h1, a span, form span,.rail-group) { display:none; }
+  .app-rail.collapsed :is(h1, .app-brand, a span, form span,.rail-group) { display:none; }
   .app-rail.collapsed :is(nav a, form button, a.theme-selected, a[href*="settings"]) { justify-content:center; padding-inline:0; }
   .app-rail.collapsed svg { margin: 0; }
 }
