@@ -1,9 +1,24 @@
-<div class="music-bars" x-show="chart === '{{ key }}'" x-cloak>
-  {% for bar in bars %}
-    <div title="{{ bar.label }} · {{ bar.time }}" tabindex="0" aria-label="{{ bar.label }} · {{ bar.time }}">
-      <span>{{ bar.time }}</span>
-      <i style="height:{{ bar.height }}%"></i>
-      <small>{{ bar.label }}</small>
+<div class="music-plot" x-show="chart === '{{ key }}'" x-cloak
+     x-data="{index:0, peak:0, labels:[], select(i){this.index=i; this.$refs.plot.style.setProperty('--pos', (i+.5)*100/this.labels.length+'%')}}"
+     x-init="labels = Array.from($refs.plot.children, el => el.dataset.label); peak = Number($refs.plot.dataset.peak); select(peak)">
+  <div class="music-readout">
+    <span x-text="index === peak ? 'Peak' : 'Selected'"></span>
+    <strong x-text="labels[index]"></strong>
+  </div>
+  <div class="music-scroll">
+    <div class="music-series" style="--count:{{ bars|length }}">
+      <div class="music-bars{% if key == 'trend' and music.group == 'Monthly' %} monthly{% endif %}" x-ref="plot" data-peak="{% for bar in bars %}{% if bar.peak %}{{ forloop.counter0 }}{% endif %}{% endfor %}" aria-hidden="true">
+        {% for bar in bars %}
+          <div data-label="{{ bar.label }} · {{ bar.time }}">
+            <i style="height:{{ bar.height }}%"></i>
+            {% if bar.tick or key == "days" %}<small>{{ bar.label }}</small>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <input type="range" min="0" max="{{ bars|length|add:'-1' }}" :value="index"
+             aria-label="Listening time by {{ key }}" :aria-valuetext="labels[index]"
+             @input="select(Number($event.target.value))"
+             @pointermove="if ($event.pointerType === 'mouse') select(Math.min(labels.length-1,Math.max(0,Math.floor($event.offsetX*labels.length/$el.clientWidth))))">
     </div>
-  {% endfor %}
+  </div>
 </div>

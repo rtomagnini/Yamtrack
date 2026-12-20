@@ -70,10 +70,14 @@ def _buckets(rows, expression):
 
 
 def _bars(values):
-    peak = max((ms for _, ms in values), default=0)
+    peak = max(range(len(values)), key=lambda index: values[index][1], default=None)
+    maximum = max(1, values[peak][1]) if peak is not None else 1
+    ticks = {round(i * (len(values) - 1) / 4) for i in range(5)}
     return [
-        {"label": label, "time": duration(ms), "height": round(100 * ms / max(peak, 1))}
-        for label, ms in values
+        {"label": label, "time": duration(ms), "peak": index == peak,
+         "tick": index in ticks,
+         "height": max(1 if ms else 0, round(100 * ms / maximum))}
+        for index, (label, ms) in enumerate(values)
     ]
 
 

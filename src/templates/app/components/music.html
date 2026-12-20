@@ -1,43 +1,96 @@
 {% load humanize %}
-<section class="theme-surface rounded-lg p-6 music-panel" id="music" x-data="{metric:'{% if music.plays %}plays{% else %}ms{% endif %}', chart:'trend'}">
-  <div class="stats-subheading">
-    <h2>Music</h2>
-    <a class="text-sm text-indigo-400" href="{% url 'import_data' %}#spotify-history">Spotify · Latest listen {{ music_latest|date:"M j, Y" }}</a>
-  </div>
-  {% if music.provisional %}
-    <p class="text-sm text-gray-400 mt-3">Full track length unavailable for {{ music.provisional|intcomma }} play{{ music.provisional|pluralize }}. Using recorded time where available.</p>
-  {% endif %}
-  <div class="music-totals">
-    <div>Listening time<strong>{{ music.time }}</strong></div>
-    <div>Plays<strong>{{ music.plays|intcomma }}</strong></div>
-    <div>Tracks<strong>{{ music.tracks|intcomma }}</strong></div>
-    <div>Artists<strong>{{ music.artists|intcomma }}</strong></div>
-    <div>Albums<strong>{{ music.albums|intcomma }}</strong></div>
-  </div>
-  <div class="stats-subheading">
-    <h3 class="font-semibold">Listening time</h3>
-    <select aria-label="Listening time grouped by" x-model="chart" class="filter-control theme-field">
-      <option value="trend">{{ music.group }}</option><option value="hours">Hour of day</option><option value="days">Weekday</option>
-    </select>
-  </div>
-  {% include "app/components/music_bars.html" with key="trend" bars=music.trend %}
-  {% include "app/components/music_bars.html" with key="hours" bars=music.hours %}
-  {% include "app/components/music_bars.html" with key="days" bars=music.days %}
-  <div class="stats-subheading">
-    <h3 class="font-semibold">Top 5</h3>
-    <div class="filter-segments">
-      <button type="button" :aria-pressed="metric === 'plays'" @click="metric='plays'">Plays</button>
-      <button type="button" :aria-pressed="metric === 'ms'" @click="metric='ms'">Time</button>
+<section id="music" class="music-panel theme-surface" aria-labelledby="music-title"
+         x-data="{metric:'plays', chart:'trend', category:'Tracks'}">
+  <header class="music-hero">
+    <div class="music-record" aria-hidden="true"></div>
+    <h2 id="music-title"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg> Music</h2>
+    {% if music %}
+      <p>Listening time</p>
+      <strong>{% if music.provisional %}≈ {% endif %}{{ music.time }}</strong>
+    {% else %}
+      <p>No music in this period</p>
+      {% if music_latest %}<a href="?start-date=all&amp;end-date=all#music">View all time →</a>{% endif %}
+    {% endif %}
+  </header>
+  {% if music %}
+    <dl class="music-totals">
+      <div><dt>Plays</dt><dd>{{ music.plays|intcomma }}</dd></div>
+      <div><dt>Tracks</dt><dd>{{ music.tracks|intcomma }}</dd></div>
+      <div><dt>Artists</dt><dd>{{ music.artists|intcomma }}</dd></div>
+      <div><dt>Albums</dt><dd>{{ music.albums|intcomma }}</dd></div>
+    </dl>
+    {% if music.provisional %}
+      <p class="music-note">≈ Recorded time used where track length is missing ({{ music.provisional|intcomma }} play{{ music.provisional|pluralize }}).</p>
+    {% endif %}
+    <div class="music-block">
+      <div class="stats-subheading">
+        <h3>Listening trend</h3>
+        <div class="music-switch" role="group" aria-label="Group listening time">
+          <button type="button" :aria-pressed="chart === 'trend'" @click="chart='trend'">{{ music.group }}</button>
+          <button type="button" :aria-pressed="chart === 'hours'" @click="chart='hours'">Hour</button>
+          <button type="button" :aria-pressed="chart === 'days'" @click="chart='days'">Weekday</button>
+        </div>
+      </div>
+      {% include "app/components/music_bars.html" with key="trend" bars=music.trend %}
+      {% include "app/components/music_bars.html" with key="hours" bars=music.hours %}
+      {% include "app/components/music_bars.html" with key="days" bars=music.days %}
     </div>
-  </div>
-  {% for key, groups in music.rankings.items %}
-    <div class="music-tops" x-show="metric === '{{ key }}'" x-cloak>
-      {% for name, entries in groups.items %}
-        <div>
-          <h4 class="text-sm text-gray-400 mb-3">{{ name }}</h4>
-          {% include "app/components/music_list.html" %}
+    <div class="music-block">
+      <div class="stats-subheading">
+        <h3>Top 5</h3>
+        <div class="music-switch" role="group" aria-label="Rank by">
+          <button type="button" :aria-pressed="metric === 'plays'" @click="metric='plays'">Plays</button>
+          <button type="button" :aria-pressed="metric === 'ms'" @click="metric='ms'">Time</button>
+        </div>
+      </div>
+      <div class="music-switch music-categories" role="group" aria-label="Top 5 category">
+        {% for name in music.rankings.plays %}
+          <button type="button" :aria-pressed="category === '{{ name }}'" @click="category='{{ name }}'">{{ name }}</button>
+        {% endfor %}
+      </div>
+      {% for key, groups in music.rankings.items %}
+        <div class="music-tops" x-show="metric === '{{ key }}'" x-cloak>
+          {% for name, entries in groups.items %}
+            <div :class="{'is-current':category === '{{ name }}'}">
+              <h4>{{ name }}</h4>
+              <ol>
+                {% for row in entries %}
+                  <li>
+                    <b>{{ forloop.counter }}</b>
+                    {% if row.cover %}<img src="{{ row.cover }}" alt="" loading="lazy" width="38" height="38">{% endif %}
+                    <div>
+                      {% if row.url %}<a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}
+                      {% if row.artist %}<small>{{ row.artist }}</small>{% endif %}
+                      <i style="--share:{{ row.width }}%"></i>
+                    </div>
+                    <span>{% if key == "ms" %}{{ row.time }}{% else %}{{ row.plays|intcomma }} play{{ row.plays|pluralize }}{% endif %}</span>
+                  </li>
+                {% empty %}
+                  <li>No {{ name|lower }} found for this period.</li>
+                {% endfor %}
+              </ol>
+            </div>
+          {% endfor %}
         </div>
       {% endfor %}
     </div>
-  {% endfor %}
+  {% endif %}
+  {% if spotify %}
+    <div class="music-block" id="spotify-recent">
+      <div class="stats-subheading">
+        <h3>Recently played</h3>
+        <a href="{% url 'spotify_recent' %}">View all →</a>
+      </div>
+      <p>Spotify · All dates{% if spotify.updated %} · Updated {{ spotify.updated|date:"M j, H:i" }}{% endif %}</p>
+      {% if spotify.error %}<a href="{% url 'integrations' %}" class="text-red-400">{{ spotify.error }}</a>{% endif %}
+      {% if spotify.tracks %}
+        {% include "app/components/spotify_tracks.html" with recent_tracks=spotify.tracks show_date=True only %}
+      {% elif spotify.tracks == None %}
+        <a href="{% url 'spotify_recent' %}">Load recent tracks</a>
+      {% else %}
+        <p>Spotify returned no recent tracks.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+  <footer><span>{% if music_latest %}Latest listen · {{ music_latest|date:"M j, Y" }}{% endif %}</span><a href="{% url 'import_data' %}#spotify-history">Import history →</a></footer>
 </section>
