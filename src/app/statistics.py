@@ -651,7 +651,9 @@ def get_activity_data(user, start_date, end_date):
     end_day = end_date.date()
     hours = [0] * 24
     start = start_date.date() if start_date else None
-    date_counts = get_daily_consumption(user, hours, start, end_day)
+    # Patterns use at least 30 inclusive calendar days. All-time stays unbounded.
+    pattern_start = min(start, end_day - datetime.timedelta(days=29)) if start else None
+    date_counts = get_daily_consumption(user, hours, pattern_start, end_day)
 
     if start_date is None:
         first_day = min((day for day in date_counts if day <= min(today, end_day)), default=end_day)
@@ -668,15 +670,20 @@ def get_activity_data(user, start_date, end_date):
         previous_end = start - datetime.timedelta(days=1)
         previous = sum(n for day, n in date_counts.items() if previous_start <= day <= previous_end)
 
+    extended = pattern_start is not None and pattern_start < start
+    pattern_days = period
+    if extended:
+        pattern_days = {day: n for day, n in date_counts.items() if pattern_start <= day <= end_day and n}
+
     weekdays = [0] * 7
     monthly = defaultdict(int)
-    for day, count in period.items():
+    for day, count in pattern_days.items():
         weekdays[day.weekday()] += count
         monthly[day.replace(day=1)] += count
     month_bars = []
-    if period:
+    if pattern_days:
         # Keep inactive months visible so gaps do not look like continuous activity.
-        first_month = period_start.replace(day=1)
+        first_month = (pattern_start or period_start).replace(day=1)
         months_in_range = (end_day.year - first_month.year) * 12 + end_day.month - first_month.month + 1
         for offset in range(months_in_range):
             month = first_month + relativedelta(months=offset)
@@ -708,11 +715,8 @@ def get_activity_data(user, start_date, end_date):
         for month, weeks in itertools.groupby(days[::7], key=lambda day: day.strftime("%b"))
     ]
 
-    active_day_start = (
-        min(start_date, end_date.replace(hour=0, minute=0, second=0, microsecond=0) - datetime.timedelta(days=27))
-        if start_date else None
-    )
-    most_active_day, day_percentage = calculate_day_of_week_stats(user, active_day_start, end_date)
+    pattern_since = timezone.make_aware(datetime.datetime.combine(pattern_start, datetime.time.min)) if pattern_start else None
+    most_active_day, day_percentage = calculate_day_of_week_stats(user, pattern_since, end_date)
     current_streak, longest_streak = calculate_streaks(
         {day: count for day, count in date_counts.items() if day <= today},
         today,
@@ -727,9 +731,11 @@ def get_activity_data(user, start_date, end_date):
         "average": total / span,
         "peak_hour": hours.index(max(hours)) if any(hours) else None,
         "active_days": len(period),
-        "peak": max(period, key=period.get, default=None),
-        "peak_count": max(period.values(), default=0),
-        "extended": bool(start_date and active_day_start < start_date),
+        "pattern_active_days": len(pattern_days),
+        "pattern_start": pattern_start,
+        "peak": max(pattern_days, key=pattern_days.get, default=None),
+        "peak_count": max(pattern_days.values(), default=0),
+        "extended": extended,
         "patterns": [
             ("By weekday", list(zip(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), weekdays)), max(weekdays)),
             ("By hour", [(f"{h:02d}", n) for h, n in enumerate(hours)], max(hours)),

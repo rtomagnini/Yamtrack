@@ -165,8 +165,8 @@
     {% if music or spotify or music_latest %}
       {% include "app/components/music.html" %}
     {% endif %}
-    {% if activity_data.active_days %}
-    <details class="activity-patterns theme-surface" x-data="{group: {% if activity_data.active_days == 1 %}1{% else %}0{% endif %}}">
+    {% if activity_data.pattern_active_days %}
+    <details class="activity-patterns theme-surface" x-data="{group: {% if activity_data.pattern_active_days == 1 %}1{% else %}0{% endif %}}">
       <summary class="stats-banner patterns-banner">
         <span class="patterns-title">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg>
@@ -179,13 +179,16 @@
         <svg class="patterns-toggle" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </summary>
       <div class="patterns-body">
+        {% if activity_data.extended %}
+          <p class="stats-caption mb-4">30 days · {{ activity_data.pattern_start|date:"M j, Y" }} – {{ end_date|date:"M j, Y" }}</p>
+        {% endif %}
         <dl class="patterns-facts">
-          <div><dt>Active days</dt><dd>{{ activity_data.active_days }}</dd></div>
+          <div><dt>Active days</dt><dd>{{ activity_data.pattern_active_days }}</dd></div>
           <div><dt>Peak hour</dt><dd>{{ activity_data.peak_hour|stringformat:"02d" }}:00</dd></div>
           <div><dt>Most activities</dt><dd>{{ activity_data.peak|date:"M j, Y" }}</dd><small>{{ activity_data.peak_count }} activit{{ activity_data.peak_count|pluralize:"y,ies" }}</small></div>
           {% if activity_data.stats.most_active_day %}
             <div><dt>Most time spent</dt><dd>{{ activity_data.stats.most_active_day }}</dd>
-              <small>{{ activity_data.stats.most_active_day_percentage }}% of time{% if activity_data.extended %} · 28 days ending {{ end_date|date:"M j" }}{% endif %}</small>
+              <small>{{ activity_data.stats.most_active_day_percentage }}% of time</small>
             </div>
           {% endif %}
         </dl>
