@@ -4,6 +4,7 @@
 {% block title %}Wrapped {{ year|unlocalize }} · Yamtrack{% endblock title %}
 
 {% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/music.css' %}{% get_static_file_mtime 'css/music.css' %}">
   <style>{% include "app/components/wrapped_styles.html" %}</style>
   {% if data.activity_count %}
     <script defer src="{% static 'js/wrapped.js' %}{% get_static_file_mtime 'js/wrapped.js' %}"></script>
@@ -147,6 +148,7 @@
           {% if data.habits %}
             {% include "app/components/wrapped_habits.html" with habits=data.habits only %}
           {% endif %}
+          {% if data.music %}{% include "app/components/wrapped_music.html" with music=data.music %}{% endif %}
           <section class="scene rhythm" data-wrapped-slide>
             <p class="eyebrow">Activities by month</p>
             <h2>{{ data.peak_month }} was your peak</h2>
@@ -194,6 +196,8 @@
           </section>
         </div>
       </div>
+    {% elif data.music %}
+      {% include "app/components/wrapped_music.html" with music=data.music %}
     {% elif recap %}
       <section class="scene">
         <p class="eyebrow">{{ year|unlocalize }}</p>

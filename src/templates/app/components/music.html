@@ -1,0 +1,40 @@
+{% load humanize %}
+<section class="theme-surface rounded-lg p-6 music-panel" id="music" x-data="{metric:'{% if music.plays %}plays{% else %}ms{% endif %}', chart:'trend'}">
+  <div class="stats-subheading">
+    <h2>Music</h2>
+    <a class="text-sm text-indigo-400" href="{% url 'import_data' %}#spotify-history">Spotify · Imported through {{ music_latest|date:"M j, Y" }}</a>
+  </div>
+  <div class="music-totals">
+    <div>Listening time<strong>{{ music.time }}</strong></div>
+    <div title="Listens of at least 30 seconds">Plays (30s+)<strong>{{ music.plays|intcomma }}</strong></div>
+    <div>Tracks<strong>{{ music.tracks|intcomma }}</strong></div>
+    <div>Artists<strong>{{ music.artists|intcomma }}</strong></div>
+    <div>Albums<strong>{{ music.albums|intcomma }}</strong></div>
+  </div>
+  <div class="stats-subheading">
+    <h3 class="font-semibold">Listening time</h3>
+    <select aria-label="Listening time grouped by" x-model="chart" class="filter-control theme-field">
+      <option value="trend">{{ music.group }}</option><option value="hours">Hour of day</option><option value="days">Weekday</option>
+    </select>
+  </div>
+  {% include "app/components/music_bars.html" with key="trend" bars=music.trend %}
+  {% include "app/components/music_bars.html" with key="hours" bars=music.hours %}
+  {% include "app/components/music_bars.html" with key="days" bars=music.days %}
+  <div class="stats-subheading">
+    <h3 class="font-semibold">Top 5</h3>
+    <div class="filter-segments">
+      <button type="button" :aria-pressed="metric === 'plays'" @click="metric='plays'">Plays</button>
+      <button type="button" :aria-pressed="metric === 'ms'" @click="metric='ms'">Time</button>
+    </div>
+  </div>
+  {% for key, groups in music.rankings.items %}
+    <div class="music-tops" x-show="metric === '{{ key }}'" x-cloak>
+      {% for name, entries in groups.items %}
+        <div>
+          <h4 class="text-sm text-gray-400 mb-3">{{ name }}</h4>
+          {% include "app/components/music_list.html" %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</section>

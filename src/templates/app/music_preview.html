@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load static app_tags %}
+{% block title %}Music preview · Wrapped {{ year }}{% endblock %}
+{% block extra_head %}
+  <style>{% include "app/components/wrapped_styles.html" %}</style>
+  <link rel="stylesheet" href="{% static 'css/music.css' %}{% get_static_file_mtime 'css/music.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="wrapped">
+    <header class="wrap-heading"><strong>Wrapped {{ year }} · Music preview</strong><a href="{% url 'import_data' %}#spotify-history">Back to import</a></header>
+    {% if music %}
+      {% include "app/components/wrapped_music.html" %}
+      <form method="post" class="flex flex-wrap gap-3 items-center mt-4">
+        {% csrf_token %}
+        <input type="hidden" name="preview" value="{{ preview }}">
+        <button class="filter-control" type="submit">Save music to Wrapped {{ year }}</button>
+        <p class="text-sm text-gray-400">Updates the music chapter only, through {{ recap.period_end|date:"M j, Y" }}.</p>
+      </form>
+    {% else %}
+      <p>No imported music through {{ recap.period_end|date:"M j, Y" }} for this recap.</p>
+    {% endif %}
+  </div>
+{% endblock %}

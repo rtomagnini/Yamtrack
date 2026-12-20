@@ -7,6 +7,7 @@
 {% endblock title %}
 
 {% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/music.css' %}{% get_static_file_mtime 'css/music.css' %}">
   <link rel="stylesheet"
         href="{% static 'css/statistics.css' %}{% get_static_file_mtime 'css/statistics.css' %}">
 {% endblock extra_head %}
@@ -161,6 +162,12 @@
   </div>
   <div class="statistics-dashboard">
     {% include "app/components/statistics_overview.html" %}
+    {% if music %}
+      {% include "app/components/music.html" %}
+    {% elif music_latest %}
+      <p class="theme-surface rounded-lg p-4 text-sm">Music · No listens in this period. Latest listen {{ music_latest|date:"M j, Y" }}.
+        <a class="text-indigo-400" href="?start-date=all&amp;end-date=all#music">View all time</a></p>
+    {% endif %}
     <details class="activity-patterns theme-surface rounded-lg p-6">
       <summary>Activity patterns</summary>
       <div class="pattern-facts">
@@ -356,6 +363,13 @@
     <div id="media-timeline" tabindex="-1" class="theme-surface rounded-lg p-6">
       <h2 class="text-xl font-semibold mb-6 md:mb-10">Media Timeline</h2>
 
+      {% if music %}
+        <details class="theme-field rounded-xl p-4 mb-5">
+          <summary class="cursor-pointer font-semibold">Music by day · {{ music.time }}</summary>
+          <div hx-get="{% url 'music_timeline' %}?start={{ start_date|date:'Y-m-d' }}&amp;end={{ end_date|date:'Y-m-d' }}"
+               hx-trigger="toggle once from:closest details">Loading…</div>
+        </details>
+      {% endif %}
       {% if timeline %}
         <div class="w-full">
           {% for month_year, media_list in timeline.items %}
@@ -418,7 +432,7 @@
             </div>
           {% endfor %}
         </div>
-      {% else %}
+      {% elif not music %}
         {% if start_date %}
           {% include "app/components/empty_state.html" with icon="calendar" compact=True heading="No activity in this period" href="?start-date=all&end-date=all" action="View all time" only %}
         {% else %}

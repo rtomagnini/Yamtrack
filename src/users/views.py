@@ -12,7 +12,7 @@ from django.template.defaultfilters import pluralize
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django_celery_beat.models import PeriodicTask
 
-from app.models import Item, MediaTypes
+from app.models import AnnualWrapped, Item, MediaTypes
 from integrations import spotify
 from integrations.models import SpotifyListen
 from users.forms import NotificationSettingsForm, PasswordChangeForm, UserUpdateForm
@@ -275,6 +275,7 @@ def import_data(request):
     music["hours"], music["minutes"] = divmod((music["ms"] or 0) // 60000, 60)
     return render(request, "users/import_data.html", {
         "import_tasks": import_tasks, "music": music, "spotify_fields": spotify.FIELDS,
+        "music_recaps": AnnualWrapped.objects.filter(user=request.user).order_by("-year").values_list("year", flat=True),
     })
 
 

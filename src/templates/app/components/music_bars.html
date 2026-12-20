@@ -1,0 +1,9 @@
+<div class="music-bars" x-show="chart === '{{ key }}'" x-cloak>
+  {% for bar in bars %}
+    <div title="{{ bar.label }} · {{ bar.time }}" tabindex="0" aria-label="{{ bar.label }} · {{ bar.time }}">
+      <span>{{ bar.time }}</span>
+      <i style="height:{{ bar.height }}%"></i>
+      <small>{{ bar.label }}</small>
+    </div>
+  {% endfor %}
+</div>

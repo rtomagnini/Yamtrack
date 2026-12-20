@@ -14,16 +14,17 @@ El navegador lee cada archivo por separado y envía solo los campos necesarios e
 - Indexar por usuario y fecha. Evitar duplicados al reimportar mediante una huella de usuario, pista, fecha de fin y tiempo escuchado. Conservar repeticiones legítimas.
 - Sumar los milisegundos reales antes de redondear. Agrupar por fecha local de Yamtrack. Propuesta inicial para los rankings por reproducciones: contar escuchas de al menos 30 segundos y mantener todos los segundos en el tiempo total.
 
-## 2. Statistics
+## 2. Home, Statistics y Timeline (implementado)
 
-- Añadir Music con el filtro de fechas existente, tiempo escuchado, reproducciones, canciones únicas, artistas y álbumes. Mostrar hasta qué fecha hay datos.
-- Mostrar evolución diaria o mensual y top 5 de canciones, artistas y álbumes por minutos o reproducciones. Enlazar a Spotify mediante la URI disponible.
-- Calcular los agregados en la base de datos. Dejar para después la Timeline agrupada por día con detalle bajo demanda.
+- Home muestra hasta 12 canciones recientes de la caché de la API con portada y enlace.
+- Statistics → Music usa el filtro de fechas y el historial importado. Muestra tiempo escuchado, reproducciones de 30 segundos o más, canciones únicas, artistas, álbumes y fecha de la última escucha importada.
+- La evolución diaria o mensual se complementa con la distribución por hora y día de la semana. El top 5 de canciones, artistas y álbumes se ordena por tiempo o reproducciones.
+- Media Timeline → Music by day carga los días y sus escuchas bajo demanda.
 
-## 3. Wrapped
+## 3. Wrapped (implementado)
 
-- Precalcular un bloque opcional `music` en el JSON de `AnnualWrapped`. Incluir tiempo total, favoritos y hábitos por hora y día. Omitir las pantallas si faltan datos. Abrir sin consultas externas.
-- Respetar el corte actual del 28 de diciembre a las 00:00. Si el historial llega tarde, permitir previsualizar y confirmar la regeneración del año elegido, conservando el resto del resumen. Nunca sobrescribir automáticamente un Wrapped publicado.
+- El bloque opcional `music` en `AnnualWrapped` incluye tiempo, favoritos por duración y hábitos hasta el 28 de diciembre a las 00:00, hora local.
+- Para un resumen existente, usar Settings → Import → Spotify → Preview Wrapped y confirmar el capítulo musical. Se conserva el resto del resumen.
 
 ## 4. Conexión directa con Spotify (A)
 

@@ -183,6 +183,13 @@ def _recent_key(connection):
     return f"spotify-recent:{connection.pk}:{stamp}"
 
 
+def home_tracks(user):
+    connection = SpotifyConnection.objects.filter(user=user).only("last_synced").first()
+    if not connection or not connection.last_synced:
+        return []
+    return cache.get(_recent_key(connection)) or []
+
+
 def _load_tracks(connection):
     cipher = _cipher(connection.user)
     try:
@@ -215,7 +222,9 @@ def _load_tracks(connection):
         if not played or key in seen:
             continue
         seen.add(key)
+        images = (track.get("album") or {}).get("images") or []
         tracks.append({
+            "cover": images[-1]["url"] if images else "",
             "id": track["id"], "name": track["name"],
             "artists": ", ".join(artist["name"] for artist in track.get("artists", [])),
             "played": played,

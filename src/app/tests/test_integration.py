@@ -91,6 +91,17 @@ class IntegrationTest(StaticLiveServerTestCase):
         expect(panel.locator("li").first).to_contain_text("1 added")
         panel.get_by_text("Refresh totals").click()
         expect(panel).to_contain_text("0 h 1 min")
+        panel.get_by_text("Music statistics").click()
+        music = page.locator("#music")
+        expect(music).to_be_visible()
+        music.get_by_role("button", name="Time", exact=True).click()
+        expect(music.locator(".music-tops:visible")).to_contain_text("1 min 00 s")
+        music.get_by_label("Listening time grouped by").select_option("hours")
+        expect(music.locator(".music-bars:visible > div")).to_have_count(24)
+        timeline = page.locator("#media-timeline")
+        timeline.get_by_text("Music by day", exact=False).click()
+        timeline.locator("details details summary").first.click()
+        expect(timeline.get_by_text("Song", exact=True)).to_be_visible()
 
     def test_statistics_metric_switch_and_calendar_navigation(self):
         page = self.page

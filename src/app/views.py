@@ -1,5 +1,6 @@
 ﻿import logging
 from collections import deque
+from datetime import timedelta
 
 from copy import deepcopy
 from urllib.parse import unquote, urlencode
@@ -28,7 +29,8 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django.views.decorators.vary import vary_on_headers
 from django.contrib.auth.decorators import login_required
 
-from app import helpers, history_processor
+from app import helpers, history_processor, music
+from integrations.spotify import home_tracks
 from app import statistics as stats
 from app.metadata import display_metadata, override_for, save_artwork_overrides
 from app.forms import EpisodeTrackingForm, ItemMetadataForm, ManualItemForm, get_form_class
@@ -73,6 +75,7 @@ def home(request):
         "list_by_type": list_by_type,
         "caught_up": caught_up,
         "current_sort": sort_by,
+        "recent_tracks": [] if sort_fragment else home_tracks(request.user),
         "sort_choices": HomeSortChoices.choices,
     }
     # Preferred order for sections on the Home page
@@ -2043,6 +2046,8 @@ def statistics(request):
         "media_type_distribution": media_type_distribution,
         "score_distribution": score_distribution,
         "watch_time_timeseries": watch_time_timeseries,
+        "music": music.summary(request.user, start_date, end_date + timedelta(microseconds=1) if end_date else None),
+        "music_latest": music.listens(request.user).order_by("-ended_at").values_list("ended_at", flat=True).first(),
         "status_distribution": status_distribution,
         "watch_time_distribution_pie_chart_data": watch_time_distribution_pie_chart_data,
         "time_leaders": leaders,

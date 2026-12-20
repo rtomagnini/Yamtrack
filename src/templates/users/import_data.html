@@ -110,6 +110,12 @@
       <section id="spotify-history" class="theme-field p-5 rounded-lg mb-4" x-show="importFrequency === 'once'">
         <h3 class="font-semibold mb-2">Spotify · Extended streaming history</h3>
         {% if music.first %}
+          <div class="flex flex-wrap gap-3 mb-3 text-sm text-indigo-400">
+            <a href="{% url 'statistics' %}?start-date=all&amp;end-date=all#music">Music statistics</a>
+            {% for year in music_recaps %}
+              <a href="{% url 'wrapped_music' year %}">Preview Wrapped {{ year }} · Music</a>
+            {% endfor %}
+          </div>
           <p class="text-sm mb-2">{{ music.first|date:"M j, Y" }} – {{ music.last|date:"M j, Y" }}
             · <strong>{{ music.hours }} h {{ music.minutes }} min</strong> · {{ music.plays }} plays (30s+)</p>
         {% endif %}

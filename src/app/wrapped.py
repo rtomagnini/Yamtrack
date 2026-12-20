@@ -7,6 +7,7 @@ from datetime import date, datetime, time, timedelta
 from django.utils import timezone
 
 from app.helpers import minutes_to_hhmm
+from app import music
 from app.metadata import display_metadata, runtime_expression
 from app.models import (
     AnnualWrapped,
@@ -332,6 +333,9 @@ def generate_wrapped(user, year, *, preview=False):
         return existing
 
     summary = _build_summary(user, year, min(now, end) if preview else end)
+    listening = music.summary(user, music.midnight(date(year, 1, 1)), min(now, end), annual=True)
+    if listening:
+        summary["music"] = listening
     fields = {
         "period_end": min(now.date(), cutoff - timedelta(days=1)),
         "generated_at": now,

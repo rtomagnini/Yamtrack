@@ -1,0 +1,33 @@
+{% load humanize %}
+<section class="scene media-story music-story" data-wrapped-slide x-data="{category:'Tracks'}">
+  <div>
+    <p class="eyebrow">Music · {{ year }}</p>
+    <h2>Your soundtrack</h2>
+    <strong class="music-time">{{ music.time }}</strong>
+    <p>{{ music.plays|intcomma }} plays · {{ music.tracks|intcomma }} tracks · {{ music.artists|intcomma }} artists</p>
+    <dl class="music-favorites">
+      {% if music.rankings.ms.Artists %}
+        <dt>Artist of the year</dt><dd>{{ music.rankings.ms.Artists.0.name }}</dd>
+      {% endif %}
+      <dt>Track of the year</dt><dd>{{ music.rankings.ms.Tracks.0.name }}</dd>
+    </dl>
+    <div class="music-wave" aria-hidden="true">
+      {% for bar in music.hours %}<i style="height:{{ bar.height }}%"></i>{% endfor %}
+    </div>
+    <p class="note">Most listening time in <strong>{{ music.month }}</strong></p>
+    <p class="note">Top weekday · {{ music.day }} &nbsp; Peak hour · {{ music.hour }}</p>
+  </div>
+  <div class="music-chart">
+    <p class="eyebrow mb-3">Top 5 by listening time</p>
+    <div class="music-tabs">
+      {% for name in music.rankings.ms %}
+        <button type="button" @click="category='{{ name }}'" :aria-pressed="category === '{{ name }}'">{{ name }}</button>
+      {% endfor %}
+    </div>
+    {% for name, entries in music.rankings.ms.items %}
+      <div x-show="category === '{{ name }}'" x-cloak>
+        {% include "app/components/music_list.html" with key="ms" %}
+      </div>
+    {% endfor %}
+  </div>
+</section>

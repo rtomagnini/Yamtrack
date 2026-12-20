@@ -1,0 +1,16 @@
+{% load humanize %}
+<ol class="music-list">
+  {% for row in entries %}
+    <li>
+      <b>{{ forloop.counter }}</b>
+      <div>
+        {% if row.url %}<a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}
+        {% if row.artist %}<small>{{ row.artist }}</small>{% endif %}
+        <i style="width:{{ row.width }}%"></i>
+      </div>
+      <span>{% if key == "ms" %}{{ row.time }}{% else %}{{ row.plays|intcomma }} play{{ row.plays|pluralize }}{% endif %}</span>
+    </li>
+  {% empty %}
+    <li>No qualifying listens</li>
+  {% endfor %}
+</ol>

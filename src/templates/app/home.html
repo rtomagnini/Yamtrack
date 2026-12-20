@@ -58,6 +58,28 @@
     </div>
 
     {% include "app/components/home_feed.html" %}
+    {% if recent_tracks %}
+      <section class="mt-6 mb-8">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xl font-semibold">Recently played</h2>
+          <a class="text-sm text-indigo-400" href="{% url 'spotify_recent' %}">Spotify →</a>
+        </div>
+        <div class="flex gap-3 overflow-x-auto pb-2">
+          {% for track in recent_tracks|slice:":12" %}
+            <a href="https://open.spotify.com/track/{{ track.id|urlencode }}" target="_blank" rel="noopener noreferrer"
+               class="theme-surface theme-hover-field flex items-center rounded-xl gap-3 p-2 shrink-0" style="width:15rem">
+              {% if track.cover %}
+                <img src="{{ track.cover }}" loading="lazy" alt="" width="56" height="56" class="rounded-lg shrink-0">
+              {% else %}
+                <span class="theme-field rounded-lg p-4" aria-hidden="true">♫</span>
+              {% endif %}
+              <span class="min-w-0 text-sm"><strong class="block truncate">{{ track.name }}</strong>
+                <span class="block truncate text-gray-400">{{ track.artists }}</span></span>
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
     <dialog id="home-settings" aria-labelledby="home-settings-title" class="theme-surface">
       <form method="dialog">
         <h2 class="text-xl font-bold" id="home-settings-title">Customize Home</h2>

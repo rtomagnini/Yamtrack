@@ -1,6 +1,6 @@
 from django.urls import path, register_converter
 
-from app import converters, views, views_metadata, views_wrapped, views_youtubes
+from app import converters, views, views_metadata, views_music, views_wrapped, views_youtubes
 
 register_converter(converters.MediaTypeChecker, "media_type")
 register_converter(converters.SourceChecker, "source")
@@ -101,6 +101,8 @@ urlpatterns = [
         name="get_next_episode_number",
     ),
     path("statistics", views.statistics, name="statistics"),
+    path("statistics/music/", views_music.timeline, name="music_timeline"),
+    path("wrapped/<int:year>/music/", views_music.wrapped_music, name="wrapped_music"),
     path("wrapped", views_wrapped.wrapped, name="wrapped"),
     path("wrapped/<int:year>", views_wrapped.wrapped, name="wrapped_year"),
     path("game-sessions/<int:game_id>", views.game_sessions, name="game_sessions"),
