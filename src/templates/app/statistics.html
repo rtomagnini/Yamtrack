@@ -179,9 +179,6 @@
         {% else %}
           <p class="text-sm text-gray-400">Spotify returned no recent tracks.</p>
         {% endif %}
-        {% if not music_latest %}
-          <a class="block text-sm mt-3 text-indigo-400" href="{% url 'import_data' %}#spotify-history">Import extended history for listening time and rankings →</a>
-        {% endif %}
       </section>
     {% endif %}
     {% if music %}
@@ -387,7 +384,7 @@
 
       {% if music %}
         <details class="theme-field rounded-xl p-4 mb-5">
-          <summary class="cursor-pointer font-semibold">Music by day · {{ music.time }}</summary>
+          <summary class="cursor-pointer font-semibold">Music by day · {% if music.provisional %}≈ {% endif %}{{ music.time }}</summary>
           <div hx-get="{% url 'music_timeline' %}?start={{ start_date|date:'Y-m-d' }}&amp;end={{ end_date|date:'Y-m-d' }}"
                hx-trigger="toggle once from:closest details">Loading…</div>
         </details>

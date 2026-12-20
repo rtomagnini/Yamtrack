@@ -41,7 +41,7 @@ class SpotifyHistoryTests(TestCase):
         self.assertTrue(SpotifyListen.objects.get(ms_played=29999).skipped)
         page = self.client.get(reverse("import_data"))
         self.assertContains(page, "0 h 1 min")
-        self.assertEqual(page.context["music"]["plays"], 1)
+        self.assertEqual(page.context["music"]["plays"], 3)
         self.client.force_login(get_user_model().objects.create_user(username="other"))
         self.assertEqual(self.client.get(url).status_code, 404)
         self.upload([self.row])

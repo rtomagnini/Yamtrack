@@ -36,7 +36,7 @@ def timeline(request):
     page = Paginator(entries, 50 if day else 10).get_page(request.GET.get("page"))
     for entry in page:
         if day:
-            entry.time = music.duration(entry.ms_played)
+            entry.time = music.duration(entry.duration_ms or entry.ms_played)
             entry.url = music.track_url(entry.uri)
         else:
             entry["time"] = music.duration(entry["ms"])

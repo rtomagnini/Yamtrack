@@ -4,7 +4,7 @@ from django.utils import timezone
 
 
 class SpotifyListen(models.Model):
-    """One track from the user's extended streaming history."""
+    """One listen, provisional until matched with an extended history export."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     ended_at = models.DateTimeField()
@@ -13,6 +13,8 @@ class SpotifyListen(models.Model):
     artist = models.TextField(blank=True)
     album = models.TextField(blank=True)
     ms_played = models.PositiveIntegerField()
+    from_api = models.BooleanField(default=False)
+    duration_ms = models.PositiveIntegerField(null=True)
     skipped = models.BooleanField(null=True)
     fingerprint = models.CharField(max_length=64)
 

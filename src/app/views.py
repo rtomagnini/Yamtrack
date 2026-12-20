@@ -2007,6 +2007,14 @@ def statistics(request):
         user_media, request.user, start_date, end_date
     )
     timeline = stats.get_timeline(user_media, start_date, end_date, user=request.user)
+    music_end = end_date + timedelta(microseconds=1) if end_date else None
+    listening = music.summary(request.user, start_date, music_end)
+    if listening and listening["minutes"]:
+        distribution = watch_time_distribution_pie_chart_data
+        distribution["labels"].append("Music")
+        distribution["legend_labels"].append(f"Music ({listening['time']})")
+        distribution["datasets"][0]["data"].append(listening["minutes"])
+        distribution["datasets"][0]["backgroundColor"].append("#32b98b")
 
     activity_data = stats.get_activity_data(request.user, start_date, end_date)
 
@@ -2047,7 +2055,7 @@ def statistics(request):
         "score_distribution": score_distribution,
         "watch_time_timeseries": watch_time_timeseries,
         "spotify": recent_snapshot(request.user),
-        "music": music.summary(request.user, start_date, end_date + timedelta(microseconds=1) if end_date else None),
+        "music": listening,
         "music_latest": music.listens(request.user).order_by("-ended_at").values_list("ended_at", flat=True).first(),
         "status_distribution": status_distribution,
         "watch_time_distribution_pie_chart_data": watch_time_distribution_pie_chart_data,

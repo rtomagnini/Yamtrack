@@ -2,11 +2,14 @@
 <section class="theme-surface rounded-lg p-6 music-panel" id="music" x-data="{metric:'{% if music.plays %}plays{% else %}ms{% endif %}', chart:'trend'}">
   <div class="stats-subheading">
     <h2>Music</h2>
-    <a class="text-sm text-indigo-400" href="{% url 'import_data' %}#spotify-history">Spotify · Imported through {{ music_latest|date:"M j, Y" }}</a>
+    <a class="text-sm text-indigo-400" href="{% url 'import_data' %}#spotify-history">Spotify · Latest listen {{ music_latest|date:"M j, Y" }}</a>
   </div>
+  {% if music.provisional %}
+    <p class="text-sm text-gray-400 mt-3">Full track length unavailable for {{ music.provisional|intcomma }} play{{ music.provisional|pluralize }}. Using recorded time where available.</p>
+  {% endif %}
   <div class="music-totals">
     <div>Listening time<strong>{{ music.time }}</strong></div>
-    <div title="Listens of at least 30 seconds">Plays (30s+)<strong>{{ music.plays|intcomma }}</strong></div>
+    <div>Plays<strong>{{ music.plays|intcomma }}</strong></div>
     <div>Tracks<strong>{{ music.tracks|intcomma }}</strong></div>
     <div>Artists<strong>{{ music.artists|intcomma }}</strong></div>
     <div>Albums<strong>{{ music.albums|intcomma }}</strong></div>

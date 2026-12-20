@@ -1,16 +1,17 @@
-"""Listening statistics from user-supplied Spotify exports."""
+"""Listening statistics across Spotify refreshes and extended history."""
 
 import calendar
 import re
 from datetime import datetime, time, timedelta
 
 from django.db.models import Count, Max, Min, Q, Sum
-from django.db.models.functions import ExtractHour, ExtractIsoWeekDay, TruncDate, TruncMonth
+from django.db.models.functions import Coalesce, ExtractHour, ExtractIsoWeekDay, NullIf, TruncDate, TruncMonth
 from django.utils import timezone
 
 from integrations.models import SpotifyListen
 
-PLAY = Q(ms_played__gte=30000)
+TRACK_TIME = Coalesce(NullIf("duration_ms", 0), "ms_played")
+UNKNOWN_LENGTH = Q(duration_ms=None) | Q(duration_ms=0)
 
 
 def duration(ms):
@@ -44,7 +45,7 @@ def midnight(day):
 
 def _rank(rows, fields, metric):
     groups = rows.exclude(**{fields[0]: ""}).values(*fields).annotate(
-        ms=Sum("ms_played"), plays=Count("pk", filter=PLAY),
+        ms=Sum(TRACK_TIME), plays=Count("pk"),
     )
     if metric == "plays":
         groups = groups.filter(plays__gt=0)
@@ -64,7 +65,7 @@ def _rank(rows, fields, metric):
 
 def _buckets(rows, expression):
     return rows.annotate(bucket=expression).values("bucket").annotate(
-        ms=Sum("ms_played"), plays=Count("pk", filter=PLAY),
+        ms=Sum(TRACK_TIME), plays=Count("pk"),
     ).order_by("bucket")
 
 
@@ -78,14 +79,16 @@ def _bars(values):
 
 def summary(user, start, end, *, annual=False):
     rows = listens(user, start, end)
-    totals = rows.aggregate(ms=Sum("ms_played"), plays=Count("pk", filter=PLAY),
+    totals = rows.aggregate(ms=Sum(TRACK_TIME), plays=Count("pk"),
+                            provisional=Count("pk", filter=UNKNOWN_LENGTH),
                             first=Min("ended_at"), last=Max("ended_at"))
     if totals["ms"] is None:
         return None
     first = timezone.localdate(totals["first"])
     last = timezone.localdate(totals["last"])
     result = {
-        "time": duration(totals["ms"]), "plays": totals["plays"],
+        "time": duration(totals["ms"]), "minutes": totals["ms"] // 60000,
+        "plays": totals["plays"], "provisional": totals["provisional"],
         "first": first.isoformat(), "last": last.isoformat(),
         "tracks": rows.values("title", "artist", "uri").distinct().count(),
         "artists": rows.exclude(artist="").values("artist").distinct().count(),
@@ -121,4 +124,6 @@ def summary(user, start, end, *, annual=False):
 
 
 def timeline_days(rows):
-    return _buckets(rows, TruncDate("ended_at")).order_by("-bucket")
+    return _buckets(rows, TruncDate("ended_at")).annotate(
+        provisional=Count("pk", filter=UNKNOWN_LENGTH),
+    ).order_by("-bucket")

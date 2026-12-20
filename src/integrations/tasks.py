@@ -157,6 +157,16 @@ def refresh_spotify_recent():
             spotify_api.refresh(pk, scheduled=True)
         except spotify_api.SpotifyError:
             logger.warning("Spotify refresh failed for connection %s", pk)
+    for connection in SpotifyConnection.objects.exclude(interval=0).select_related("user"):
+        lock = f"spotify-refresh:{connection.pk}"
+        if not cache.add(lock, True, timeout=150):
+            continue
+        try:
+            spotify_api.fill_durations(connection)
+        except spotify_api.SpotifyError:
+            logger.warning("Spotify duration lookup failed for connection %s", connection.pk)
+        finally:
+            cache.delete(lock)
 
 
 @shared_task(name="Import from Spotify")

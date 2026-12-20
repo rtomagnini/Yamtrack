@@ -155,6 +155,12 @@ def _duration(queryset, user):
     return runtime_expression(user) if queryset.model in (Episode, Movie) else models.F("minutes")
 
 
+def _sum_ms(rows, user):
+    if rows.model is SpotifyListen:
+        return models.Sum(TRACK_TIME)
+    return models.Sum(_duration(rows, user)) * 60000
+
+
 def get_time_leaders(user, start_date, end_date, limit=5):
     """Combine seasons under their show and sessions under their title."""
     from app.models import Item
@@ -204,16 +210,16 @@ def get_watch_time_timeseries(user, start_date, end_date):
             return day - datetime.timedelta(days=day.weekday())
         return day
 
-    minutes = defaultdict(int)
+    elapsed_ms = defaultdict(int)
     activities = defaultdict(int)
-    for rows, field in get_consumption_querysets(user):
+    for rows, field in _statistics_sources(user):
         if query_start:
             since = timezone.make_aware(datetime.datetime.combine(query_start, datetime.time.min))
             rows = rows.filter(**{f"{field}__gte": since})
         if end_date:
             rows = rows.filter(**{f"{field}__lte": end_date})
         daily = rows.order_by().values(day=TruncDate(field)).annotate(
-            duration=models.Sum(_duration(rows, user)), count=models.Count("pk"),
+            duration=_sum_ms(rows, user), count=models.Count("pk"),
         )
         for row in daily:
             day = row["day"]
@@ -222,12 +228,12 @@ def get_watch_time_timeseries(user, start_date, end_date):
                 previous += duration
             if not chart_start or day >= chart_start:
                 key = bucket(day)
-                minutes[key] += duration
+                elapsed_ms[key] += duration
                 activities[key] += row["count"]
 
     # Keep inactive intervals on the axis so gaps remain visible.
-    first = bucket(chart_start) if chart_start else min(minutes, default=None)
-    last = bucket(end) if end else max(minutes, default=None)
+    first = bucket(chart_start) if chart_start else min(elapsed_ms, default=None)
+    last = bucket(end) if end else max(elapsed_ms, default=None)
     step = relativedelta(**{group + "s": 1})
     keys = []
     while first and last and first <= last:
@@ -240,11 +246,11 @@ def get_watch_time_timeseries(user, start_date, end_date):
             max(key, chart_start or key).strftime("%Y-%m" if group == "month" else "%Y-%m-%d")
             for key in keys
         ],
-        "datasets": [{"label": "Time", "data": [minutes[key] for key in keys]}],
+        "datasets": [{"label": "Time", "data": [elapsed_ms[key] // 60000 for key in keys]}],
         "activities": [activities[key] for key in keys],
         "group": group,
         "extended": bool(span and span < 30),
-        "previous_minutes": previous,
+        "previous_minutes": previous // 60000 if previous is not None else None,
     }
 
 
@@ -267,6 +273,8 @@ from django.db.models.functions import ExtractHour, TruncDate
 from django.utils import timezone
 
 from app import media_type_config
+from app.music import TRACK_TIME
+from integrations.models import SpotifyListen
 from app.metadata import display_metadata, runtime_expression
 from app.models import (
     TV,
@@ -306,6 +314,10 @@ def get_consumption_querysets(user):
         (BookSession.objects.filter(book__user=user), "session_date"),
         (manga_sessions(user), "session_date"),
     )
+
+
+def _statistics_sources(user):
+    return (*get_consumption_querysets(user), (SpotifyListen.objects.filter(user=user), "ended_at"))
 
 
 def get_user_media(user, start_date, end_date):
@@ -425,7 +437,7 @@ def get_user_media(user, start_date, end_date):
         user,
         "for all time" if start_date is None else f"from {start_date} to {end_date}",
     )
-    consumption = get_consumption_querysets(user)
+    consumption = _statistics_sources(user)
     if start_date is not None or end_date is not None:
         querysets = tuple(
             queryset.filter(**{f"{field}__range": (start_date, end_date)})
@@ -433,13 +445,13 @@ def get_user_media(user, start_date, end_date):
         )
     else:
         querysets = tuple(queryset for queryset, _ in consumption)
-    items_watched = total_watch_minutes = 0
+    items_watched = total_ms = 0
     for rows in querysets:
-        totals = rows.aggregate(count=models.Count("pk"), duration=models.Sum(_duration(rows, user)))
+        totals = rows.aggregate(count=models.Count("pk"), duration=_sum_ms(rows, user))
         items_watched += totals["count"]
-        total_watch_minutes += totals["duration"] or 0
+        total_ms += totals["duration"] or 0
 
-    return user_media, media_count, items_watched, total_watch_minutes
+    return user_media, media_count, items_watched, total_ms // 60000
 
 
 def get_media_type_distribution(media_count):
@@ -814,7 +826,7 @@ def time_line_sort_key(media):
 def get_daily_consumption(user, hours=None, start=None, end=None):
     """Count watched episodes and movies and reading and play sessions by local date."""
     counts = defaultdict(int)
-    for queryset, field in get_consumption_querysets(user):
+    for queryset, field in _statistics_sources(user):
         fields = {"day": TruncDate(field)}
         if hours is not None:
             fields["local_hour"] = ExtractHour(field)
@@ -935,13 +947,13 @@ def calculate_day_of_week_stats(user, start_date, end_date):
     from django.db.models.functions import ExtractIsoWeekDay
 
     totals = [0] * 7
-    for rows, field in get_consumption_querysets(user):
+    for rows, field in _statistics_sources(user):
         if start_date:
             rows = rows.filter(**{f"{field}__gte": start_date})
         if end_date:
             rows = rows.filter(**{f"{field}__lte": end_date})
         groups = rows.order_by().values(weekday=ExtractIsoWeekDay(field)).annotate(
-            duration=models.Sum(_duration(rows, user)),
+            duration=_sum_ms(rows, user),
         )
         for row in groups:
             totals[row["weekday"] - 1] += row["duration"] or 0

@@ -3,7 +3,8 @@
   <div>
     <p class="eyebrow">Music · {{ year }}</p>
     <h2>Your soundtrack</h2>
-    <strong class="music-time">{{ music.time }}</strong>
+    <strong class="music-time">{% if music.provisional %}≈ {% endif %}{{ music.time }}</strong>
+    {% if music.provisional %}<p class="note">Full track length unavailable for {{ music.provisional }} play{{ music.provisional|pluralize }}.</p>{% endif %}
     <p>{{ music.plays|intcomma }} plays · {{ music.tracks|intcomma }} tracks · {{ music.artists|intcomma }} artists</p>
     <dl class="music-favorites">
       {% if music.rankings.ms.Artists %}

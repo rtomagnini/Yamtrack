@@ -33,7 +33,7 @@
           {% if not spotify_configured %}Not configured{% elif spotify_connected %}Connected{% else %}Not connected{% endif %}
         </span>
       </div>
-      <p class="text-sm text-gray-400 mb-3">View up to 50 recently played tracks. Import your extended history for listening totals.</p>
+      <p class="text-sm text-gray-400 mb-3">Each refresh adds recent tracks to your history. Every play counts the full song length, including skipped tracks.</p>
       {% if spotify_configured and spotify_connected %}
         <form method="post" action="{% url 'spotify_interval' %}" class="flex flex-wrap gap-3 items-center mb-3">
           {% csrf_token %}

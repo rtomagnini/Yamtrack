@@ -1,4 +1,4 @@
-"""Refresh Spotify's recent tracks independently of imported history."""
+"""Refresh Spotify tracks and resolve durations for imported history."""
 
 import base64
 import hashlib
@@ -13,7 +13,9 @@ import requests
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -22,8 +24,8 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
-from integrations.imports.spotify import FIELDS
-from integrations.models import SpotifyConnection
+from integrations.imports.spotify import FIELDS, save_recent
+from integrations.models import SpotifyConnection, SpotifyListen
 from integrations.tasks import import_spotify
 
 SCOPE = "user-read-recently-played"
@@ -88,7 +90,11 @@ class SpotifyError(Exception):
 def _request(method, url, **kwargs):
     try:
         response = requests.request(method, url, timeout=10, allow_redirects=False, **kwargs)
+        if response.status_code == 404 and "/v1/tracks/" in url:
+            return {}
         if response.status_code == 429:
+            retry = response.headers.get("Retry-After", "60")
+            cache.set("spotify:pause", True, max(60, int(retry) if str(retry).isdigit() else 60))
             raise SpotifyError("Spotify rate limit reached. Try again later.")
         if response.status_code in (400, 401, 403):
             raise SpotifyError("Spotify denied access. Check your app permissions and reconnect.")
@@ -192,7 +198,7 @@ def recent_snapshot(user):
     return {"tracks": tracks, "updated": connection.last_synced, "error": connection.sync_error}
 
 
-def _load_tracks(connection):
+def _access_token(connection):
     cipher = _cipher(connection.user)
     try:
         tokens = json.loads(cipher.decrypt(connection.credentials.encode()))
@@ -206,13 +212,32 @@ def _load_tracks(connection):
             if not updated:
                 raise SpotifyError("Spotify connection changed. Please refresh.")
             connection.credentials = renewed
-        result = _request(
-            "GET", "https://api.spotify.com/v1/me/player/recently-played",
-            headers={"Authorization": "Bearer " + tokens["access"]}, params={"limit": 50},
-        )
+        return tokens["access"]
     except InvalidToken as exc:
         raise SpotifyError("Spotify credentials have changed. Please reconnect.") from exc
 
+def fill_durations(connection):
+    """Resolve a small batch outside the page request, once per distinct track."""
+    rows = SpotifyListen.objects.filter(user_id=connection.user_id, duration_ms=None)
+    uris = list(rows.filter(uri__startswith="spotify:track:").values_list("uri", flat=True).distinct()[:10])
+    if not uris or cache.get("spotify:pause"):
+        return
+    headers = {"Authorization": "Bearer " + _access_token(connection)}
+    for uri in uris:
+        track_id = uri.removeprefix("spotify:track:")
+        duration = 0
+        if len(track_id) == 22 and track_id.isascii() and track_id.isalnum():
+            track = _request("GET", f"https://api.spotify.com/v1/tracks/{track_id}", headers=headers)
+            duration = track.get("duration_ms") or 0
+        # Zero marks an unavailable track so it cannot block subsequent batches.
+        rows.filter(uri=uri).update(duration_ms=duration)
+
+
+def _load_tracks(connection):
+    result = _request(
+        "GET", "https://api.spotify.com/v1/me/player/recently-played",
+        headers={"Authorization": "Bearer " + _access_token(connection)}, params={"limit": 50},
+    )
     tracks = []
     seen = set()
     for item in result.get("items", []):
@@ -226,6 +251,8 @@ def _load_tracks(connection):
         seen.add(key)
         images = (track.get("album") or {}).get("images") or []
         tracks.append({
+            "album": (track.get("album") or {}).get("name") or "",
+            "duration_ms": track.get("duration_ms") or 0,
             "cover": images[-1]["url"] if images else "",
             "id": track["id"], "name": track["name"],
             "artists": ", ".join(artist["name"] for artist in track.get("artists", [])),
@@ -255,11 +282,14 @@ def refresh(pk, *, scheduled=False):
             raise
         previous = _recent_key(connection)
         connection.last_synced = timezone.now()
-        updated = SpotifyConnection.objects.filter(
-            pk=pk, credentials=connection.credentials, interval=connection.interval,
-        ).update(last_synced=connection.last_synced, next_sync=_next_sync(connection.interval), sync_error="")
-        if not updated:
-            return None
+        with transaction.atomic():
+            get_user_model().objects.select_for_update().get(pk=connection.user_id)
+            updated = SpotifyConnection.objects.filter(
+                pk=pk, credentials=connection.credentials, interval=connection.interval,
+            ).update(last_synced=connection.last_synced, next_sync=_next_sync(connection.interval), sync_error="")
+            if not updated:
+                return None
+            save_recent(tracks, connection.user_id)
         cache.set(_recent_key(connection), tracks, timeout=8 * 3600)
         cache.delete(previous)
         return tracks

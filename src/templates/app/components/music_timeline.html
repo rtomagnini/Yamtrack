@@ -6,11 +6,11 @@
         {% if entry.url %}<a class="hover:underline" href="{{ entry.url }}" target="_blank" rel="noopener noreferrer">{{ entry.title }}</a>{% else %}{{ entry.title }}{% endif %}
         <small class="block text-gray-400">{{ entry.artist }}{% if entry.skipped %} · Skipped{% endif %}</small>
       </span>
-      <span>{{ entry.time }}</span>
+      <span>{% if not entry.duration_ms %}≈ {% endif %}{{ entry.time }}</span>
     </div>
   {% else %}
     <details class="mt-3">
-      <summary class="cursor-pointer text-sm">{{ entry.bucket|date:"D, M j, Y" }} · {{ entry.time }} · {{ entry.plays }} play{{ entry.plays|pluralize }}</summary>
+      <summary class="cursor-pointer text-sm">{{ entry.bucket|date:"D, M j, Y" }} · {% if entry.provisional %}≈ {% endif %}{{ entry.time }} · {{ entry.plays }} play{{ entry.plays|pluralize }}</summary>
       <div hx-get="{% url 'music_timeline' %}?day={{ entry.bucket|date:'Y-m-d' }}" hx-trigger="toggle once from:closest details">Loading…</div>
     </details>
   {% endif %}
