@@ -79,11 +79,27 @@ class IntegrationTest(StaticLiveServerTestCase):
 
     def test_statistics_metric_switch_and_calendar_navigation(self):
         page = self.page
-        page.goto(self.live_server_url + reverse("statistics"))
-        page.locator("[data-metric=activities]").click()
-        expect(page.locator("#watchTimeChart")).to_have_attribute("aria-label", "Activities over the period")
-        page.locator("[data-metric=time]").click()
-        expect(page.locator("[data-metric=time]")).to_have_attribute("aria-pressed", "true")
+        series = {
+            "labels": ["2026-01-01", "2026-01-02"],
+            "datasets": [{"label": "Time", "data": [120, 30]}],
+            "activities": [1, 4], "group": "day", "previous_minutes": 0,
+        }
+        with patch("app.statistics.get_watch_time_timeseries", return_value=series):
+            page.goto(self.live_server_url + reverse("statistics"))
+        canvas = page.locator("#watchTimeChart")
+        for metric in ("activities", "time") * 3:
+            canvas.hover()
+            page.locator(f'input[name="trend-metric"][value="{metric}"]').check()
+            ticks, taller = canvas.evaluate("""canvas => {
+                const chart = Chart.getChart(canvas);
+                const [first, second] = chart.getDatasetMeta(0).data;
+                const ratio = chart.currentDevicePixelRatio;
+                const y = (first.y + second.y) / 2;
+                const alpha = bar => chart.ctx.getImageData(bar.x * ratio, y * ratio, 1, 1).data[3];
+                return [chart.scales.y.ticks.map(t => t.label), alpha(first) > alpha(second)];
+            }""")
+            assert ("min" in ticks[0]) == (metric == "time")
+            assert taller == (metric == "time")
         last = page.locator(".activity-calendar a").last
         last.focus()
         page.keyboard.press("ArrowLeft")

@@ -5,7 +5,8 @@ document.addEventListener("DOMContentLoaded", function () {
   const gridColor = light ? '#17234118' : '#ffffff14';
   const accent = getComputedStyle(document.querySelector('.stats-period a')).color;
   const animate = root.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  Chart.defaults.animation = animate ? {duration:350} : false;
+  if (animate) Chart.defaults.animation.duration = 350;
+  else Chart.defaults.animation = false;
   const calendar = document.querySelector('.calendar-scroll');
   const summary = document.getElementById('day-summary');
   const days = [...calendar.querySelectorAll('[data-day]')];
@@ -175,6 +176,8 @@ document.addEventListener("DOMContentLoaded", function () {
       type: "bar",
       data,
       options: {
+        // Keep the canvas in sync with the metric even during hover or rapid toggles.
+        animation: false,
         responsive: true,
         maintainAspectRatio: false,
         datasets: {
