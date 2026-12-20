@@ -1,0 +1,11 @@
+{% load humanize %}
+<section class="scene gaming-story media-story" data-wrapped-slide>
+  <div>
+    <p class="eyebrow">{{ gaming.days }} gaming day{{ gaming.days|pluralize }}</p>
+    <h2>Your most played</h2>
+    <p class="game-total">{{ games.time|default:"0min" }}</p>
+    <p>{{ games.count|intcomma }} session{{ games.count|pluralize }} · {{ gaming.average }} on average</p>
+  </div>
+  {% include "app/components/wrapped_show_list.html" with rows=games.top order="games" unit="session" only %}
+  {% include "app/components/wrapped_records.html" with records=gaming.records only %}
+</section>

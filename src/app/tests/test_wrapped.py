@@ -10,6 +10,8 @@ from django.utils import timezone
 from app.models import (
     TV,
     AnnualWrapped,
+    Book,
+    BookSession,
     Comic,
     ComicSession,
     Episode,
@@ -17,6 +19,8 @@ from app.models import (
     GameSession,
     Item,
     ItemMetadataOverride,
+    Manga,
+    MangaSession,
     Movie,
     Season,
 )
@@ -394,7 +398,79 @@ def test_snapshot_counts_dated_activity_and_freezes_at_publication(django_user_m
         assert generate_wrapped(user, 2026, preview=True).data == official.data
 
 
-def test_youtube_categories_count_replays_and_keep_only_top_five(django_user_model):
+def test_reading_counts_distinct_days_and_format_units(client, django_user_model):
+    user = django_user_model.objects.create_user(username="reader")
+    start = datetime(2026, 3, 5, 14, tzinfo=MADRID)
+    for model in (Book, Comic, Manga):
+        title = model.__name__
+        item = Item.objects.create(
+            source="manual", media_id="1", media_type=title.lower(), title=title
+        )
+        media = model.objects.bulk_create([model(user=user, item=item)])[0]
+        if model is Book:
+            BookSession.objects.create(book=media, session_date=start, minutes=20)
+        elif model is Comic:
+            ComicSession.objects.create(
+                comic=media, session_date=start, minutes=30, issues_read=5
+            )
+        else:
+            for number in (1, 2):
+                MangaSession.objects.create(
+                    manga=media,
+                    chapter_number=number,
+                    session_date=start + timedelta(days=number - 1),
+                )
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        data = generate_wrapped(user, 2026).data
+    assert data["reading_days"] == 2
+    assert [(row["count"], row["reading_days"]) for row in data["counts"]] == [
+        (1, 1),
+        (5, 1),
+        (2, 2),
+    ]
+    client.force_login(user)
+    page = client.get(reverse("wrapped_year", args=[2026]))
+    assert b"Between the pages" in page.content
+    assert b"5 issues" in page.content
+    assert b"2 chapters" in page.content
+    assert b"1 session" in page.content
+    assert b"What you enjoyed" not in page.content
+
+
+def test_game_comeback_and_session_records(client, django_user_model):
+    user = django_user_model.objects.create_user(username="gamer")
+    item = Item.objects.create(
+        source="igdb", media_type="game", media_id="1", title="Game"
+    )
+    game = Game.objects.bulk_create([Game(user=user, item=item)])[0]
+    start = datetime(2026, 1, 5, 14, tzinfo=MADRID)
+    GameSession.objects.bulk_create(
+        [
+            GameSession(
+                game=game, session_date=start + timedelta(hours=offset), minutes=minutes
+            )
+            for offset, minutes in [(-960, 200), (0, 60), (3, 10), (24, 20)]
+        ]
+    )
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        data = generate_wrapped(user, 2026).data
+    assert data["gaming"]["average"] == "30min"
+    assert data["gaming"]["days"] == 2
+    assert [row["value"] for row in data["gaming"]["records"]] == [
+        "1h 00min · Jan 5",
+        "3 sessions",
+        "2 days",
+        "After 40 days",
+    ]
+    client.force_login(user)
+    page = client.get(reverse("wrapped_year", args=[2026]))
+    assert b"Your most played" in page.content
+    assert b"After 40 days" in page.content
+
+
+def test_youtube_categories_count_replays_and_keep_only_top_five(
+    django_user_model, client
+):
     user = django_user_model.objects.create_user(username="videos")
     channel_item = Item.objects.create(
         source="youtube",
@@ -476,6 +552,61 @@ def test_youtube_categories_count_replays_and_keep_only_top_five(django_user_mod
     assert (other["label"], other["count"], other["minutes"]) == ("Uncategorized", 1, 7)
     assert recap.data["youtube_distinct"] == 7
     assert recap.data["counts"][0]["minutes"] == 47
+    channels = recap.data["channels"]
+    assert channels["by_views"][0]["count"] == 8
+    assert channels["by_time"][0]["time"] == "47min"
+    assert [record["value"] for record in channels["records"]] == [
+        "10min",
+        "2 views",
+        "47min",
+        "8 views",
+    ]
+    client.force_login(user)
+    assert (
+        b"Your top channels" in client.get(reverse("wrapped_year", args=[2026])).content
+    )
+
+
+def test_channel_discoveries_and_rankings_use_different_metrics(django_user_model):
+    user = django_user_model.objects.create_user(username="channels")
+    for key, title, minutes, offsets in [
+        ("1", "Returning", 20, [-1, 1, 2]),
+        ("2", "New channel", 30, [3]),
+        ("3", "Short clips", 1, [1, 2, 3]),
+    ]:
+        fields = {"source": "youtube", "media_id": key, "title": title}
+        item = Item.objects.create(media_type="youtube", **fields)
+        channel = TV.objects.bulk_create([TV(user=user, item=item)])[0]
+        season_item = Item.objects.create(
+            media_type="season", season_number=2026, **fields
+        )
+        season = Season.objects.bulk_create(
+            [Season(user=user, item=season_item, related_tv=channel)]
+        )[0]
+        video = Item.objects.create(
+            media_type="episode",
+            season_number=2026,
+            episode_number=1,
+            runtime=minutes,
+            **fields,
+        )
+        Episode.objects.bulk_create(
+            [
+                Episode(
+                    related_season=season,
+                    item=video,
+                    end_date=datetime(2026, 1, 1, tzinfo=MADRID)
+                    + timedelta(days=offset),
+                )
+                for offset in offsets
+            ]
+        )
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        story = generate_wrapped(user, 2026).data["channels"]
+    assert story["by_views"][0]["title"] == "Short clips"
+    assert story["by_time"][0]["title"] == "Returning"
+    assert story["records"][0]["title"] == "New channel"
+    assert story["records"][2]["title"] == "New channel"
 
 
 def test_youtube_category_lookup_batches_and_reuses_resolved_videos(settings):

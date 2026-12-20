@@ -1,0 +1,17 @@
+<section class="scene channel-story media-story" data-wrapped-slide x-data="{ timed: false }">
+  <div>
+    <p class="eyebrow">YouTube</p>
+    <h2>Your top channels</h2>
+    {% if channels.by_time %}
+      <div class="show-switch" role="group" aria-label="Rank channels by" x-cloak>
+        <button type="button" :aria-pressed="!timed" @click="timed = false">Views</button>
+        <button type="button" :aria-pressed="timed" @click="timed = true">Watch time</button>
+      </div>
+    {% endif %}
+  </div>
+  {% include "app/components/wrapped_show_list.html" with rows=channels.by_views order="episodes" unit="view" only %}
+  {% if channels.by_time %}
+    {% include "app/components/wrapped_show_list.html" with rows=channels.by_time order="time" unit="view" only %}
+  {% endif %}
+  {% include "app/components/wrapped_records.html" with records=channels.records only %}
+</section>

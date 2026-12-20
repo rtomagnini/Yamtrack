@@ -178,6 +178,18 @@
 .show-calendar b { display: block; font-size: 1.25rem; }
 .show-calendar .active { background: var(--accent); color: var(--ink); }
 .show-days .note { overflow-wrap: anywhere; }
+.media-story { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: center; column-gap: 4cqw; }
+.channel-story { --glow: #92204b; --accent: #ffba97; }
+.gaming-story { --glow: #164690; --accent: #8dffe9; }
+.reading-story { --glow: #644026; --accent: #ffe09f; }
+.media-story h2 { margin: .65rem 0 1.25rem; }
+.channel-story .show-list img { aspect-ratio: 1; border-radius: 50%; width: clamp(2.2rem, 5cqw, 3.5rem); }
+.game-total { font-size: clamp(1.7rem, 4.2cqw, 3rem); color: var(--accent); font-weight: 800; letter-spacing: -.05em; }
+.media-records { grid-column: 1/-1; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 11rem),1fr)); gap: .9rem; }
+.media-records > div { padding-top: .75rem; border-top: 1px solid #ffffff36; overflow-wrap: anywhere; }
+.media-records dt { font-size: .82rem; color: #ded8ef; }
+.media-records strong { display: block; margin: .25rem 0; line-height: 1.25; }
+.media-records span { color: var(--accent); font-size: .87rem; font-weight: 700; }
 .year-compare { --glow: #253f85; --accent: #82f2d0; }
 .year-compare h2 { margin-top: .55rem; }
 .year-compare table { width: 100%; text-align: right; color: #fffaf9; font-variant-numeric: tabular-nums; }
@@ -214,6 +226,12 @@
 .habit-week .peak { color: var(--accent); }
 .habit-week .peak span { background: var(--accent); }
 @container (max-width: 40rem) {
+  .media-story { grid-template-columns: minmax(0,1fr); font-size: .9rem; }
+  .media-story h2 { margin: .4rem 0 .75rem; }
+  .media-records { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .media-records > div:only-child { grid-column: 1/-1; }
+  .media-records span { font-size: .8rem; }
+  .gaming-story .show-list img { width: 2.15rem; }
   .year-compare table { font-size: clamp(.74rem,3.55cqw,.95rem); }
   .year-compare th:first-child { width: 33%; }
   .year-compare th, .year-compare td { padding: .65rem .12rem; }

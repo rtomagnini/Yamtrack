@@ -1,0 +1,10 @@
+{% if records %}
+  <dl class="media-records">
+    {% for record in records %}
+      <div>
+        <dt>{{ record.label }}</dt>
+        <dd><strong>{{ record.title }}</strong><span>{{ record.value }}</span></dd>
+      </div>
+    {% endfor %}
+  </dl>
+{% endif %}

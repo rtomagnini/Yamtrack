@@ -22,6 +22,7 @@ from app.providers.youtube import video_categories, video_id_from_thumbnail
 from app.statistics import calculate_streaks, get_consumption_querysets
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits
+from app.wrapped_media import MediaStories
 from app.wrapped_series import Screening, series_stories
 
 
@@ -137,11 +138,15 @@ def _youtube_breakdown(user, videos):
 
 def _build_summary(user, year, end):
     reading_types = {
-        ComicSession: ("comic", "Comic issues read"),
-        MangaSession: ("manga", "Manga chapters read"),
-        BookSession: ("book", "Book reading sessions"),
+        ComicSession: ("comic", "Comic issues read", "issue"),
+        MangaSession: ("manga", "Manga chapters read", "chapter"),
+        BookSession: ("book", "Book reading sessions", "session"),
     }
     activity_titles = defaultdict(dict)
+    channels = {}
+    stories = MediaStories(
+        user, timezone.make_aware(datetime.combine(date(year, 1, 1), time.min))
+    )
     rankings = {"series": Counter(), "channel": Counter(), "game": Counter()}
     ranking_items = {}
     ratings = {}
@@ -169,7 +174,10 @@ def _build_summary(user, year, end):
             media = event.related_season.related_tv or event.related_season
             rankings[group][media.item_id] += 1
             ranking_items[media.item_id] = media.item
-            if not is_youtube:
+            if is_youtube:
+                stories.video(day, event.item, minutes)
+                _record(channels, media.item_id, media.item, 1, minutes)
+            else:
                 screenings.append(
                     Screening(
                         event.end_date,
@@ -186,10 +194,12 @@ def _build_summary(user, year, end):
         elif model is GameSession:
             label = "Play sessions"
             media = event.game
+            stories.play(day, media.item_id, minutes)
             rankings["game"][media.item_id] += event.minutes
             ranking_items[media.item_id] = media.item
         else:
-            relation, label = reading_types[model]
+            relation, label, _ = reading_types[model]
+            stories.reading_days[label].add(day)
             media = getattr(event, relation)
 
         daily_formats[day].add(label)
@@ -221,6 +231,21 @@ def _build_summary(user, year, end):
         for label, titles in sorted(activity_titles.items())
     ]
     videos = activity_titles["YouTube videos watched"]
+    channel_story = None
+    if channels:
+        timed_channels = {key: row for key, row in channels.items() if row.minutes}
+        channel_story = {
+            "by_views": _ranked_group(user, "Channels", channels)["top"],
+            "by_time": _ranked_group(user, "Channels", timed_channels, by_time=True)[
+                "top"
+            ],
+            "records": stories.youtube_records(channels, videos),
+        }
+    reading_units = {label: unit for _, label, unit in reading_types.values()}
+    for group in counts:
+        if group["label"] in stories.reading_days:
+            group["unit"] = reading_units[group["label"]]
+            group["reading_days"] = len(stories.reading_days[group["label"]])
     youtube_categories = _youtube_breakdown(user, videos)
     shows = activity_titles["Episodes watched"]
     timed = {key: title for key, title in shows.items() if title.minutes}
@@ -228,6 +253,9 @@ def _build_summary(user, year, end):
     series = series_stories(user, shows, screenings, by_time)
     return {
         "series": series,
+        "channels": channel_story,
+        "gaming": stories.gaming(activity_titles.get("Play sessions")),
+        "reading_days": len(set().union(*stories.reading_days.values())),
         "comparison": annual_comparison(user, end, comparison_totals, len(days)),
         "habits": build_habits(
             timestamps, longest_streak, len(series.get("marathons", []))

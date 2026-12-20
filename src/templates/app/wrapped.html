@@ -96,10 +96,11 @@
           {% if data.series %}
             {% include "app/components/wrapped_series.html" with series=data.series %}
           {% endif %}
+          {% if library %}
           <section class="scene library" data-wrapped-slide>
             <h2>What you enjoyed</h2>
             <div class="rankings">
-              {% for item in data.counts %}
+              {% for item in library %}
                 {% if item.top %}
                   {% include "app/components/wrapped_ranking.html" with group=item ranking_label="Top titles" expanded=forloop.first only %}
                 {% else %}
@@ -108,6 +109,10 @@
               {% endfor %}
             </div>
           </section>
+          {% endif %}
+          {% if data.channels %}
+            {% include "app/components/wrapped_channels.html" with channels=data.channels only %}
+          {% endif %}
           {% if data.youtube_categories %}
             <section class="scene videos" data-wrapped-slide>
               <p class="eyebrow">{{ data.youtube_distinct|intcomma }} distinct video{{ data.youtube_distinct|pluralize }}</p>
@@ -118,6 +123,20 @@
                 {% endfor %}
               </div>
               <p class="note">Watch time uses available video durations.</p>
+            </section>
+          {% endif %}
+          {% if games %}
+            {% include "app/components/wrapped_games.html" with games=games gaming=data.gaming only %}
+          {% endif %}
+          {% if reading %}
+            <section class="scene reading-story" data-wrapped-slide>
+              <p class="eyebrow">{{ data.reading_days }} reading day{{ data.reading_days|pluralize }}</p>
+              <h2>Between the pages</h2>
+              <div class="rankings">
+                {% for group in reading %}
+                  {% include "app/components/wrapped_ranking.html" with group=group ranking_label="Most read" expanded=forloop.first only %}
+                {% endfor %}
+              </div>
             </section>
           {% endif %}
           {% if total_time %}

@@ -1,15 +1,15 @@
 {% load humanize %}
-<ol class="show-list" {% if order == "time" %}x-show="timed" x-cloak{% else %}x-show="!timed"{% endif %}>
+<ol class="show-list" {% if order == "time" %}x-show="timed" x-cloak{% elif order == "episodes" %}x-show="!timed"{% endif %}>
   {% for row in rows %}
     <li>
       <b>0{{ forloop.counter }}</b>
       {% if row.image %}<img src="{{ row.image }}" loading="lazy" alt="" @error="$el.hidden = true">{% endif %}
       <strong>{{ row.title }}</strong>
       <span>
-        {% if order == "time" %}
-          <b>{{ row.time }}</b><small>{{ row.count|intcomma }} ep{{ row.count|pluralize }}</small>
+        {% if order == "time" or order == "games" %}
+          <b>{{ row.time|default:"—" }}</b><small>{{ row.count|intcomma }} {{ unit|default:"ep" }}{{ row.count|pluralize }}</small>
         {% else %}
-          <b>{{ row.count|intcomma }} ep{{ row.count|pluralize }}</b><small>{{ row.time }}</small>
+          <b>{{ row.count|intcomma }} {{ unit|default:"ep" }}{{ row.count|pluralize }}</b><small>{{ row.time }}</small>
         {% endif %}
       </span>
     </li>

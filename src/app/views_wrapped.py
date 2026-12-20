@@ -29,10 +29,19 @@ def wrapped(request, year=None):
     total = watch + data.get("recorded_minutes", 0)
     covers = []
     series_top = []
+    library = []
+    reading = []
+    games = None
     for item in data.get("favorites", []):
         if item.get("image") and item["image"] not in covers:
             covers.append(item["image"])
     for group in data.get("counts", []):
+        if group.get("reading_days"):
+            reading.append(group)
+        elif group.get("label") == "Play sessions" and data.get("gaming"):
+            games = group
+        else:
+            library.append(group)
         if group.get("label") == "Episodes watched":
             series_top = group.get("top", [])
         for item in group.get("top", []):
@@ -46,6 +55,9 @@ def wrapped(request, year=None):
             "data": data,
             "covers": covers[:3],
             "series_top": series_top,
+            "library": library,
+            "reading": reading,
+            "games": games,
             "total_time": minutes_to_hhmm(total) if total else "",
             "watch_share": round(100 * watch / total) if total else 0,
             "year": year,

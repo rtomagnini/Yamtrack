@@ -22,9 +22,9 @@ Objetivo: contar el año con historias breves y datos personales, fáciles de le
 
 ## Bloque 4 · YouTube, juegos y lectura
 
-- [ ] Canales por minutos y vídeos, vídeo más largo, repeticiones, descubrimientos y día más activo.
-- [ ] Sesión de juego más larga, top por horas, frecuencia, duración media y regresos.
-- [ ] Lectura por formato, títulos más leídos y días de lectura. Diferenciar sesiones, capítulos y números.
+- [x] Top 5 de canales por minutos y visualizaciones, vídeo más largo, repeticiones, canal con más tiempo entre los registrados por primera vez y día más activo.
+- [x] Sesión de juego más larga, top por horas, frecuencia, duración media y regreso tras al menos 30 días. Incluir la última sesión del año anterior o de años previos al calcular la pausa.
+- [x] Lectura por formato, títulos más leídos y días de lectura sin duplicar fechas compartidas. Diferenciar sesiones, capítulos y números.
 
 ## Bloque 5 · Reencuentros
 
