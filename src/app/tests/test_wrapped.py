@@ -10,6 +10,8 @@ from django.utils import timezone
 from app.models import (
     TV,
     AnnualWrapped,
+    Comic,
+    ComicSession,
     Episode,
     Game,
     GameSession,
@@ -21,6 +23,7 @@ from app.models import (
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
 from app.wrapped import generate_wrapped
+from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits
 from app.wrapped_series import Screening, _marathons, _runs
 
@@ -28,6 +31,96 @@ pytestmark = pytest.mark.django_db
 
 MADRID = ZoneInfo("Europe/Madrid")
 CUTOFF = datetime(2026, 12, 28, tzinfo=MADRID)
+
+
+def test_comparison_uses_same_local_cutoff_and_units(client, django_user_model):
+    user = django_user_model.objects.create_user(username="comparison")
+    other = django_user_model.objects.create_user(username="other")
+    item = Item.objects.create(
+        source="igdb", media_type="game", media_id="1", title="Game"
+    )
+    game, unrelated = Game.objects.bulk_create(
+        [Game(user=u, item=item) for u in (user, other)]
+    )
+    end = datetime(2026, 7, 9, 15, 30, tzinfo=MADRID)
+    last = end.replace(year=2025)
+    with timezone.override(MADRID):
+        assert annual_comparison(user, end, {}, 3) is None
+    GameSession.objects.bulk_create(
+        [
+            GameSession(
+                game=game, minutes=minutes, session_date=stop - timedelta(days=i)
+            )
+            for stop, minutes in [(end, 30), (last, 20)]
+            for i in [1, 2, 3]
+        ]
+        + [
+            GameSession(game=game, minutes=999, session_date=last),
+            GameSession(game=game, minutes=999, session_date=end),
+            GameSession(
+                game=unrelated, minutes=999, session_date=last - timedelta(hours=1)
+            ),
+        ]
+    )
+    comic_item = Item.objects.create(
+        source="manual", media_type="comic", media_id="2", title="Comic"
+    )
+    comic = Comic.objects.bulk_create([Comic(user=user, item=comic_item)])[0]
+    ComicSession.objects.bulk_create(
+        [
+            ComicSession(
+                comic=comic,
+                session_date=last - timedelta(seconds=1),
+                issues_read=7,
+                minutes=25,
+            )
+        ]
+    )
+    movie = Item.objects.create(
+        source="tmdb", media_type="movie", media_id="3", title="Film"
+    )
+    Movie.objects.bulk_create(
+        [Movie(user=user, item=movie, end_date=end - timedelta(hours=1))]
+    )
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=end):
+        comparison = generate_wrapped(user, 2026, preview=True).data["comparison"]
+    assert comparison["previous_days"] == 4
+    assert comparison["through"] == "Jul 09, 15:30"
+    film, gaming, issues = comparison["rows"]
+    assert film["change"] == "New"
+    assert (gaming["before"], gaming["now"], gaming["change"]) == (
+        "1h 00min",
+        "1h 30min",
+        "+50%",
+    )
+    assert (issues["before"], issues["now"], issues["change"]) == ("7", "0", "-100%")
+    client.force_login(user)
+    response = client.get(reverse("wrapped_year", args=[2026]))
+    assert b"Year over year" in response.content
+    assert b"+50%" in response.content
+
+
+def test_comparison_on_leap_day_excludes_march(django_user_model):
+    user = django_user_model.objects.create_user(username="leap")
+    end = datetime(2024, 2, 29, 12, tzinfo=MADRID)
+    item = Item.objects.create(
+        source="igdb", media_type="game", media_id="2", title="Game"
+    )
+    game = Game.objects.bulk_create([Game(user=user, item=item)])[0]
+    GameSession.objects.bulk_create(
+        [
+            GameSession(
+                game=game,
+                session_date=datetime(2023, 3, 1, tzinfo=MADRID) - timedelta(days=i),
+                minutes=10,
+            )
+            for i in range(4)
+        ]
+    )
+    with timezone.override(MADRID):
+        assert annual_comparison(user, end, {}, 2) is None
+        comparison = annual_comparison(user, end, {GameSession: 30}, 3)
+    assert comparison["rows"][0]["change"] == "0%"
 
 
 def test_habits_use_local_time_and_ignore_batches_and_midnight(settings):

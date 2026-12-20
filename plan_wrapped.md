@@ -17,7 +17,8 @@ Objetivo: contar el año con historias breves y datos personales, fáciles de le
 
 ## Bloque 3 · Comparativa anual
 
-- [ ] Comparar el mismo periodo del año anterior por categoría, con unidades y variaciones. Omitir porcentajes sin base y años con historial insuficiente.
+- [x] Comparar por categoría desde enero hasta el mismo corte local en ambos años. Usar minutos de juego, números de cómics, capítulos de manga, sesiones de libros y recuentos de películas, episodios y vídeos.
+- [x] Mostrar «New» sin porcentaje cuando la base sea cero. Exigir tres días activos por periodo e indicar los días registrados. El 29 de febrero se compara con el año anterior hasta el final del 28.
 
 ## Bloque 4 · YouTube, juegos y lectura
 

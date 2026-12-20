@@ -135,6 +135,9 @@
               </div>
             </section>
           {% endif %}
+          {% if data.comparison %}
+            {% include "app/components/wrapped_comparison.html" with comparison=data.comparison year=year days=data.active_days only %}
+          {% endif %}
           {% if data.habits %}
             {% include "app/components/wrapped_habits.html" with habits=data.habits only %}
           {% endif %}

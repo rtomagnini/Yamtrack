@@ -20,6 +20,7 @@ from app.models import (
 )
 from app.providers.youtube import video_categories, video_id_from_thumbnail
 from app.statistics import calculate_streaks, get_consumption_querysets
+from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits
 from app.wrapped_series import Screening, series_stories
 
@@ -145,6 +146,7 @@ def _build_summary(user, year, end):
     ranking_items = {}
     ratings = {}
     days = Counter()
+    comparison_totals = Counter()
     timestamps = Counter()
     daily_formats = defaultdict(set)
     screenings = []
@@ -192,6 +194,9 @@ def _build_summary(user, year, end):
 
         daily_formats[day].add(label)
         count = event.issues_read if model is ComicSession else 1
+        comparison_totals["youtube" if is_youtube else model] += (
+            minutes if model is GameSession else count
+        )
         title = event.item if is_youtube else media.item
         key = title.pk
         if is_youtube:
@@ -223,6 +228,7 @@ def _build_summary(user, year, end):
     series = series_stories(user, shows, screenings, by_time)
     return {
         "series": series,
+        "comparison": annual_comparison(user, end, comparison_totals, len(days)),
         "habits": build_habits(
             timestamps, longest_streak, len(series.get("marathons", []))
         ),

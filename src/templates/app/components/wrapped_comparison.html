@@ -1,0 +1,35 @@
+{% load l10n %}
+<section class="scene year-compare" data-wrapped-slide>
+  <div>
+    <p class="eyebrow">Jan 1 to {{ comparison.through }} · Both years</p>
+    <h2>Year over year</h2>
+  </div>
+  <table>
+    <caption class="sr-only">Activity by category for the same period in both years</caption>
+    <thead>
+      <tr>
+        <th scope="col">Category</th>
+        <th scope="col" class="earlier">{{ comparison.previous_year|unlocalize }}</th>
+        <th scope="col" class="latest">{{ year|unlocalize }}</th>
+        <th scope="col">Change</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in comparison.rows %}
+        <tr>
+          <th scope="row">
+            {{ row.label }}
+            <span class="year-lines" aria-hidden="true">
+              <i class="earlier" style="width: {{ row.previous_width|unlocalize }}%"></i>
+              <i class="latest" style="width: {{ row.current_width|unlocalize }}%"></i>
+            </span>
+          </th>
+          <td>{{ row.before }}</td>
+          <td>{{ row.now }}</td>
+          <td><span class="delta {{ row.direction }}">{{ row.change }}</span></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">Based on logged activity across {{ comparison.previous_days }} days in {{ comparison.previous_year|unlocalize }} and {{ days }} days in {{ year|unlocalize }}.</p>
+</section>
