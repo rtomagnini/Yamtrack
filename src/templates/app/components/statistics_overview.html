@@ -6,8 +6,8 @@
     <div>
       <p>Total time</p>
       <strong>{{ total_watch_time }}</strong>
-      {% if activity_data.previous != None %}
-        <small><b>{{ activity_data.time_delta }}</b> vs {{ activity_data.previous_time }}</small>
+      {% if activity_data.previous or items_watched and activity_data.previous != None %}
+        <small><b>{{ activity_data.time_delta }}</b>{% if activity_data.time_change %} <span class="stats-change">{{ activity_data.time_change }}</span>{% endif %} <span>vs {{ activity_data.previous_time }}</span></small>
       {% endif %}
     </div>
   </header>
@@ -15,8 +15,8 @@
     <div>
       <h2>Activities</h2>
       <strong>{{ items_watched|intcomma }}</strong>
-      {% if activity_data.previous != None %}
-        <small><b>{% if activity_data.difference > 0 %}+{% endif %}{{ activity_data.difference }}</b> vs {{ activity_data.previous }}</small>
+      {% if activity_data.previous or items_watched and activity_data.previous != None %}
+        <small><b>{% if activity_data.difference > 0 %}+{% endif %}{{ activity_data.difference|intcomma }}</b>{% if activity_data.activity_change %} <span class="stats-change">{{ activity_data.activity_change }}</span>{% endif %} <span>vs {{ activity_data.previous|intcomma }}</span></small>
       {% endif %}
     </div>
     <div>
@@ -26,12 +26,12 @@
     </div>
     <div>
       <h2>Current streak</h2>
-      <strong>{{ activity_data.stats.current_streak|default:0 }} day{{ activity_data.stats.current_streak|pluralize }}</strong>
-      <small>Longest &middot; {{ activity_data.stats.longest_streak|default:0 }} day{{ activity_data.stats.longest_streak|pluralize }}</small>
+      <strong>{{ activity_data.stats.current_streak|default:0|intcomma }} day{{ activity_data.stats.current_streak|pluralize }}</strong>
+      <small>Longest &middot; {{ activity_data.stats.longest_streak|default:0|intcomma }} day{{ activity_data.stats.longest_streak|pluralize }}</small>
     </div>
   </div>
   <div class="stats-period">
-    {% if activity_data.previous != None %}
+    {% if activity_data.previous or items_watched and activity_data.previous != None %}
       <span>Compared with {{ activity_data.previous_start|date:"M j, Y" }}{% if activity_data.previous_end != activity_data.previous_start %} &ndash; {{ activity_data.previous_end|date:"M j, Y" }}{% endif %}</span>
     {% endif %}
     <nav aria-label="Statistics sections">
@@ -42,7 +42,15 @@
     </nav>
   </div>
 </section>
+{% if not items_watched and not timeline %}
+  <div class="stats-quiet">
+    <strong>No activity {% if start_date %}in this period{% else %}yet{% endif %}</strong>
+    {% if start_date %}<a href="?start-date=all&amp;end-date=all">View all time →</a>{% else %}<a href="{% url 'home' %}">Go to Home →</a>{% endif %}
+  </div>
+{% endif %}
+{% if has_trend or time_leaders %}
 <div class="stats-insights">
+  {% if has_trend %}
   <section class="stats-trend theme-surface">
     <div class="stats-subheading">
       <h2>Activity trend</h2>
@@ -59,6 +67,7 @@
       <canvas id="watchTimeChart" role="img" aria-label="Time over the period"></canvas>
     </div>
   </section>
+  {% endif %}
   {% if time_leaders %}
   <section class="time-leaders theme-surface">
     <h2>Most time spent</h2>
@@ -82,3 +91,4 @@
   </section>
   {% endif %}
 </div>
+{% endif %}

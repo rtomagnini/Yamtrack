@@ -2,10 +2,11 @@
 
 import calendar
 import re
+from collections import defaultdict
 from datetime import datetime, time, timedelta
 
 from django.db.models import Count, Max, Min, Q, Sum
-from django.db.models.functions import Coalesce, ExtractHour, ExtractIsoWeekDay, NullIf, TruncDate, TruncMonth
+from django.db.models.functions import Coalesce, ExtractHour, NullIf, TruncDate
 from django.utils import timezone
 
 from integrations.models import SpotifyListen
@@ -106,15 +107,18 @@ def summary(user, start, end, *, annual=False):
         for metric in ("plays", "ms")
     }
     hours = {row["bucket"]: row["ms"] for row in _buckets(rows, ExtractHour("ended_at"))}
-    days = {row["bucket"]: row["ms"] for row in _buckets(rows, ExtractIsoWeekDay("ended_at"))}
+    # One local-day aggregate covers both the trend and weekday breakdown.
+    daily = not annual and (last - first).days < 62
+    days = defaultdict(int)
+    buckets = defaultdict(int)
+    for row in _buckets(rows, TruncDate("ended_at")):
+        day = row["bucket"]
+        days[day.isoweekday()] += row["ms"]
+        buckets[day if daily else day.replace(day=1)] += row["ms"]
     result["hour"] = f"{max(hours, key=hours.get):02}:00"
-    result["day"] = calendar.day_name[max(days, key=days.get) - 1]
+    result["day"] = calendar.day_name[max(sorted(days), key=days.get) - 1]
     result["hours"] = _bars([(f"{i:02}:00", hours.get(i, 0)) for i in range(24)])
     result["days"] = _bars([(calendar.day_abbr[i], days.get(i + 1, 0)) for i in range(7)])
-    daily = not annual and (last - first).days < 62
-    expression = TruncDate("ended_at") if daily else TruncMonth("ended_at")
-    buckets = {row["bucket"].date() if not daily else row["bucket"]: row["ms"]
-               for row in _buckets(rows, expression)}
     cursor = first if daily else first.replace(day=1)
     values = []
     while cursor <= last:

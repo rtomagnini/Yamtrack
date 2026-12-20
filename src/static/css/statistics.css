@@ -171,7 +171,7 @@
   .stats-metrics h2 { font-size:.8rem }
 }
 
-.stats-trend:only-child { grid-column: 1 / -1; }
+.stats-insights section:only-child { grid-column: 1 / -1; }
 
 .stats-insights h2,.activity-history h2,.stats-breakdown h2,#media-timeline h2,.activity-patterns summary {
   font-size:1.12rem; font-weight:650; letter-spacing:-.02em;
@@ -261,4 +261,31 @@
 @container (max-width:24rem) {
   #ranking-type { width:100% }
   .period-hero h2 { font-size:1rem }
+}
+
+.stats-change {
+  display:inline-block; padding:.1rem .42rem; border-radius:.45rem;
+  color:var(--theme-on-selected); background:var(--theme-selected);
+  font-weight:650; white-space:nowrap;
+}
+.period-hero small { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem }
+.period-hero .stats-change { background:#ffffff20; color:white }
+.stats-quiet {
+  display:flex; justify-content:space-between; align-items:center; gap:.6rem; flex-wrap:wrap;
+  padding:1rem var(--panel-pad); background:var(--theme-surface); border-radius:1rem; font-size:.9rem;
+}
+.stats-quiet a { color:var(--theme-focus); font-weight:600 }
+.stats-breakdown > section:last-child:nth-child(odd) { grid-column:1/-1 }
+.timeline-image { width:100%; height:100%; object-fit:cover }
+.timeline-month { content-visibility:auto; contain-intrinsic-block-size:auto 44rem }
+.stats-heading button,.stats-period a,.stats-trend .filter-segments label { min-height:2.75rem }
+.statistics-dashboard :is(select,summary,a,button,.calendar-scroll):focus-visible {
+  outline:2px solid var(--theme-focus); outline-offset:2px;
+}
+.stats-trend .filter-segments,.stats-range > button { border-radius:.9rem }
+.stats-insights section { min-width:0 }
+@media (pointer:coarse) {
+  #timeline-type,#ranking-type,.stats-range input[type=date] { font-size:1rem }
+  .calendar-scroll { scroll-padding-inline-start:2.75rem }
+  .stats-period nav { gap:0 .65rem }
 }

@@ -23,6 +23,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.encoding import iri_to_uri
+from django.utils.functional import SimpleLazyObject
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.timezone import datetime
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -2000,7 +2001,7 @@ def statistics(request):
     media_type_distribution = stats.get_media_type_distribution(
         media_count,
     )
-    score_distribution, _ = stats.get_score_distribution(user_media)
+    score_distribution = SimpleLazyObject(lambda: stats.get_score_distribution(user_media)[0])
     watch_time_timeseries = stats.get_watch_time_timeseries(request.user, start_date, end_date)
     status_distribution = stats.get_status_distribution(user_media, request.user, start_date, end_date)
     watch_time_distribution_pie_chart_data = stats.get_watch_time_distribution_pie_chart_data(
@@ -2034,7 +2035,19 @@ def statistics(request):
     for leader in leaders:
         leader["time"] = format_minutes(leader["minutes"])
     previous_minutes = watch_time_timeseries["previous_minutes"]
+    def change_percent(current, previous):
+        if not previous:
+            return None
+        change = 100 * (current - previous) / previous
+        if not change:
+            return "0%"
+        sign = "+" if change > 0 else "−"
+        magnitude = abs(change)
+        return sign + ("<0.1%" if magnitude < 0.1 else f"{magnitude:.1f}%")
+
     if previous_minutes is not None:
+        activity_data["time_change"] = change_percent(total_watch_minutes, previous_minutes)
+        activity_data["activity_change"] = change_percent(items_watched, activity_data["previous"])
         delta = total_watch_minutes - previous_minutes
         activity_data["previous_time"] = format_minutes(previous_minutes)
         activity_data["time_delta"] = ("+" if delta > 0 else "-" if delta < 0 else "") + format_minutes(abs(delta))
@@ -2061,6 +2074,7 @@ def statistics(request):
         "media_type_distribution": media_type_distribution,
         "score_distribution": score_distribution,
         "watch_time_timeseries": watch_time_timeseries,
+        "has_trend": any(watch_time_timeseries["activities"]),
         "spotify": spotify,
         "music": listening,
         "music_latest": music.listens(request.user).order_by("-ended_at").values_list("ended_at", flat=True).first(),

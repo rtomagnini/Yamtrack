@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     const first = groups.findIndex(group => group.querySelector('ol'));
     ranking.selectedIndex = Math.max(0, first);
-    ranking.hidden = false;
+    ranking.hidden = groups.length < 2;
     function selectRanking() {
       groups.forEach((group, index) => { group.hidden = index !== ranking.selectedIndex; });
     }

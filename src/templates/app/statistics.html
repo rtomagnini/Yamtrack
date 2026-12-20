@@ -165,6 +165,7 @@
     {% if music or spotify or music_latest %}
       {% include "app/components/music.html" %}
     {% endif %}
+    {% if activity_data.active_days %}
     <details class="activity-patterns theme-surface rounded-lg p-6">
       <summary>Activity patterns <span aria-hidden="true">⌄</span></summary>
       <div class="pattern-facts">
@@ -186,6 +187,7 @@
         {% endif %}
       {% endfor %}
     </details>
+    {% endif %}
     {% if wrapped_years %}
       <div class="pattern-facts stats-wrapped">Wrapped
         {% for year in wrapped_years %}<a class="filter-control" href="{% url 'wrapped_year' year %}">{{ year }}</a>{% endfor %}
@@ -197,7 +199,7 @@
         <h2 class="text-xl font-semibold">Activity history</h2>
         <span id="day-summary" class="text-gray-400">Select a day to see its timeline</span>
       </div>
-      <div class="calendar-scroll">
+      <div class="calendar-scroll" role="region" aria-label="Activity by day" tabindex="0">
         <div class="activity-calendar">
           <!-- Months row -->
           <div class="flex mb-2 pl-[36.68px]">
@@ -256,109 +258,51 @@
 
     {% if media_count.total or items_watched or timeline %}
     <div id="breakdown" class="stats-breakdown">
-      <!-- Items by type Section -->
-      <div class="theme-surface rounded-lg p-6">
-        <h2 class="text-xl font-semibold mb-4">Items by type</h2>
-
-        {% if media_type_distribution.labels %}
+      {% if media_type_distribution.labels %}
+        <section>
+          <h2>Items by type</h2>
           <ul id="media-type-bars" class="statistics-bar-list statistics-distribution" role="list"></ul>
-        {% else %}
-          <div class="flex flex-col items-center justify-center py-16">
-            <div class="theme-field rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg"
-                   width="24"
-                   height="24"
-                   viewBox="0 0 24 24"
-                   fill="none"
-                   stroke="currentColor"
-                   stroke-width="2"
-                   stroke-linecap="round"
-                   stroke-linejoin="round"
-                   class="w-8 h-8 text-gray-400">
-                <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
-                <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
-              </svg>
-            </div>
-            <h3 class="text-lg font-medium mb-2">No media types to display</h3>
-            <p class="text-gray-400 text-center max-w-md">Add different types of media to see their distribution.</p>
-          </div>
-        {% endif %}
-      </div>
-
-      <!-- Time by type Section -->
-      <div class="theme-surface rounded-lg p-6">
-        <h2 class="text-xl font-semibold mb-4">Time by type</h2>
-
-        {% if watch_time_distribution_pie_chart_data.labels %}
+        </section>
+      {% endif %}
+      {% if watch_time_distribution_pie_chart_data.labels %}
+        <section>
+          <h2>Time by type</h2>
           <ul id="watch-time-bars" class="statistics-bar-list statistics-distribution" role="list"></ul>
-        {% else %}
-          <div class="flex flex-col items-center justify-center py-16">
-            <div class="theme-field rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg"
-                   width="24"
-                   height="24"
-                   viewBox="0 0 24 24"
-                   fill="none"
-                   stroke="currentColor"
-                   stroke-width="2"
-                   stroke-linecap="round"
-                   stroke-linejoin="round"
-                   class="w-8 h-8 text-gray-400">
-                <line x1="12" x2="12" y1="20" y2="10"></line><line x1="18" x2="18" y1="20" y2="4"></line><line x1="6" x2="6" y1="20" y2="16"></line>
-              </svg>
-            </div>
-            <h3 class="text-lg font-medium mb-2">No watch time data to display</h3>
-            <p class="text-gray-400 text-center max-w-md">Watch media to see your time distribution by type.</p>
-          </div>
-        {% endif %}
-      </div>
-
-      <!-- Status by type Section -->
-      <div class="theme-surface rounded-lg p-6">
-        <h2 class="text-xl font-semibold mb-4">Status by type</h2>
-
-        {% if status_distribution.labels %}
+        </section>
+      {% elif items_watched %}
+        <section>
+          <h2>Time by type</h2>
+          <p class="stats-caption">No duration recorded for this period.</p>
+        </section>
+      {% endif %}
+      {% if status_distribution.labels %}
+        <section>
+          <h2>Status by type</h2>
           <div class="relative h-80">
             <canvas id="statusStackedChart" role="img" aria-label="Status distribution by media type"></canvas>
           </div>
-        {% else %}
-          <div class="flex flex-col items-center justify-center py-16">
-            <div class="theme-field rounded-full p-4 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg"
-                   width="24"
-                   height="24"
-                   viewBox="0 0 24 24"
-                   fill="none"
-                   stroke="currentColor"
-                   stroke-width="2"
-                   stroke-linecap="round"
-                   stroke-linejoin="round"
-                   class="w-8 h-8 text-gray-400">
-                <line x1="18" x2="18" y1="20" y2="10"></line><line x1="12" x2="12" y1="20" y2="4"></line><line x1="6" x2="6" y1="20" y2="14"></line>
-              </svg>
-            </div>
-            <h3 class="text-lg font-medium mb-2">No data available</h3>
-            <p class="text-gray-400 text-center max-w-md">
-              Add media items with different statuses to see their distribution by type.
-            </p>
-          </div>
-        {% endif %}
-      </div>
-
+        </section>
+      {% endif %}
+      {% if top_games or top_tv_shows or top_youtube_channels %}
       <section id="most-watched" class="statistics-ranking theme-surface rounded-lg p-6" aria-labelledby="most-watched-title">
         <div class="stats-subheading ranking-heading">
           <h2 id="most-watched-title">Top 5 by category</h2>
           <select id="ranking-type" aria-label="Top 5 category" hidden></select>
         </div>
         <div class="statistics-ranking-groups">
-          {% include "app/components/statistics_ranking.html" with heading="Games" heading_id="top-games" unit="Minutes" entries=top_games empty_message="No games played" only %}
-          {% include "app/components/statistics_ranking.html" with heading="TV Shows" heading_id="top-tv-shows" unit="Episodes" entries=top_tv_shows empty_message="No TV shows watched" only %}
-          {% include "app/components/statistics_ranking.html" with heading="YouTube Channels" heading_id="top-youtube-channels" unit="Videos" entries=top_youtube_channels empty_message="No YouTube channels watched" only %}
+          {% if top_games %}
+            {% include "app/components/statistics_ranking.html" with heading="Games" heading_id="top-games" unit="Minutes" entries=top_games empty_message="No games played" only %}
+          {% endif %}
+          {% if top_tv_shows %}
+            {% include "app/components/statistics_ranking.html" with heading="TV Shows" heading_id="top-tv-shows" unit="Episodes" entries=top_tv_shows empty_message="No TV shows watched" only %}
+          {% endif %}
+          {% if top_youtube_channels %}
+            {% include "app/components/statistics_ranking.html" with heading="YouTube Channels" heading_id="top-youtube-channels" unit="Videos" entries=top_youtube_channels empty_message="No YouTube channels watched" only %}
+          {% endif %}
         </div>
       </section>
+      {% endif %}
     </div>
-
-
     {% endif %}
     <div id="media-timeline" tabindex="-1" class="theme-surface rounded-lg p-6">
       <div class="stats-subheading">
@@ -390,9 +334,8 @@
                         <div data-cover="wide" class="overflow-hidden rounded-lg theme-field flex-shrink-0">
                       {% endif %}
                         <img alt="{{ media.item }}"
-                             class="lazyload w-full h-full object-cover hover:opacity-80 transition-opacity"
-                             src="{{ IMG_NONE }}"
-                             data-src="{{ media.item.image }}">
+                             class="timeline-image" loading="lazy" decoding="async"
+                             src="{{ media.item.image|default:IMG_NONE }}">
                       </div>
                     </a>
                     <div class="flex-1 min-w-0 w-full text-left">

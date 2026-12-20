@@ -697,7 +697,7 @@ def get_timeline(user_media, start_date=None, end_date=None, user=None):
                 
                 for idx, session in enumerate(sessions, 1):
                     # Create entry for this session
-                    issue_entry = type('ComicIssue', (), {})()
+                    issue_entry = SimpleNamespace()
                     issue_entry.item = session.comic.item
                     issue_entry.media_type = 'comic_issue'
                     issue_entry.issue_number = session.issues_read
@@ -723,7 +723,7 @@ def get_timeline(user_media, start_date=None, end_date=None, user=None):
                 
                 for idx, session in enumerate(sessions, 1):
                     # Create entry for this session
-                    session_entry = type('GameSessionEntry', (), {})()
+                    session_entry = SimpleNamespace()
                     session_entry.item = session.game.item
                     session_entry.media_type = 'game_session'
                     session_entry.session_number = idx
@@ -749,7 +749,7 @@ def get_timeline(user_media, start_date=None, end_date=None, user=None):
                 
                 for idx, session in enumerate(sessions, 1):
                     # Create entry for this session
-                    session_entry = type('BookSessionEntry', (), {})()
+                    session_entry = SimpleNamespace()
                     session_entry.item = session.book.item
                     session_entry.media_type = 'book_session'
                     session_entry.session_number = idx
@@ -829,7 +829,12 @@ def get_daily_consumption(user, hours=None, start=None, end=None):
     for queryset, field in _statistics_sources(user):
         fields = {"day": TruncDate(field)}
         if hours is not None:
-            fields["local_hour"] = ExtractHour(field)
+            # Streaks need every date, but only the selected period needs hourly detail.
+            hour = ExtractHour(field)
+            if start:
+                since = timezone.make_aware(datetime.datetime.combine(start, datetime.time.min))
+                hour = models.Case(models.When(**{f"{field}__gte": since}, then=hour))
+            fields["local_hour"] = hour
         days = queryset.order_by().values(**fields).annotate(count=models.Count("pk"))
         for day in days:
             date = day["day"]
