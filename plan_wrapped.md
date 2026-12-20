@@ -28,7 +28,9 @@ Objetivo: contar el año con historias breves y datos personales, fáciles de le
 
 ## Bloque 5 · Reencuentros
 
-- [ ] Repeticiones, mayor intervalo entre dos visionados y primeras y últimas actividades del periodo por categoría.
+- [x] Contar repeticiones de películas, episodios y vídeos. Agrupar los episodios repetidos por serie sin duplicar el total. Usar el último visionado anterior al año para detectar regresos.
+- [x] Mostrar el mayor intervalo entre dos visionados consecutivos del mismo contenido en días del calendario local, con fechas y portada.
+- [x] Primera y última actividad de cada categoría con fecha, título y episodio o capítulo si procede. Mostrar una sola ficha cuando solo hay una entrada.
 
 ## Bloque 6 · Presentación y exportación
 

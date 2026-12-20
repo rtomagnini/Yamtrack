@@ -23,6 +23,7 @@ from app.statistics import calculate_streaks, get_consumption_querysets
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits
 from app.wrapped_media import MediaStories
+from app.wrapped_revisits import Revisits
 from app.wrapped_series import Screening, series_stories
 
 
@@ -147,6 +148,7 @@ def _build_summary(user, year, end):
     stories = MediaStories(
         user, timezone.make_aware(datetime.combine(date(year, 1, 1), time.min))
     )
+    revisits = Revisits(user, stories.start)
     rankings = {"series": Counter(), "channel": Counter(), "game": Counter()}
     ranking_items = {}
     ratings = {}
@@ -212,6 +214,7 @@ def _build_summary(user, year, end):
         if is_youtube:
             key = title.youtube_video_id or video_id_from_thumbnail(title.image) or key
         _record(activity_titles[label], key, title, count, minutes)
+        revisits.add(event, "youtube" if is_youtube else model, stamp, title, key)
         if media.score is not None:
             previous = ratings.get(media.item_id)
             if previous is None or media.score > previous[0]:
@@ -253,6 +256,8 @@ def _build_summary(user, year, end):
     series = series_stories(user, shows, screenings, by_time)
     return {
         "series": series,
+        "milestones": revisits.milestones(),
+        "revisits": revisits.summary(),
         "channels": channel_story,
         "gaming": stories.gaming(activity_titles.get("Play sessions")),
         "reading_days": len(set().union(*stories.reading_days.values())),

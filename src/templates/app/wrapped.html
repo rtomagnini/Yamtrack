@@ -179,6 +179,12 @@
               {% endfor %}
             </div>
           </section>
+          {% if data.revisits %}
+            {% include "app/components/wrapped_revisits.html" with story=data.revisits only %}
+          {% endif %}
+          {% if data.milestones %}
+            {% include "app/components/wrapped_milestones.html" with rows=data.milestones only %}
+          {% endif %}
           <section class="scene finale" data-wrapped-slide>
             <p class="eyebrow">Yamtrack Wrapped · {{ year|unlocalize }}</p>
             <h2>Your year at a glance</h2>

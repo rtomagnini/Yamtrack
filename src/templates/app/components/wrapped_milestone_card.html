@@ -1,0 +1,7 @@
+<div class="milestone-card{% if single %} single{% endif %}">
+  {% if card.image %}<img src="{{ card.image }}" alt="" loading="lazy" @error="$el.hidden = true">{% endif %}
+  <div>
+    <small><span{% if not single %} class="sr-only"{% endif %}>{{ label }} · </span>{{ card.date }}{% if card.detail %} · {{ card.detail }}{% endif %}</small>
+    <strong>{{ card.title }}</strong>
+  </div>
+</div>

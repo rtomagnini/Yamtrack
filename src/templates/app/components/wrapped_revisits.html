@@ -1,0 +1,30 @@
+{% load humanize %}
+<section class="scene revisit-story" data-wrapped-slide>
+  <p class="eyebrow">{{ story.count|intcomma }} repeat viewing{{ story.count|pluralize }} this year</p>
+  <h2>Worth another watch</h2>
+  {% with gap=story.longest %}
+    {% if gap %}
+      <div class="show-feature">
+        {% if gap.image %}<img src="{{ gap.image }}" alt="" loading="lazy" @error="$el.hidden = true">{% endif %}
+        <div>
+          <strong>{{ gap.title }}{% if gap.detail %} · {{ gap.detail }}{% endif %}</strong>
+          <p class="show-stat">{{ gap.days|intcomma }} <span>day{{ gap.days|pluralize }} apart</span></p>
+          <p>{{ gap.from_date }} → {{ gap.to_date }}</p>
+        </div>
+      </div>
+    {% endif %}
+  {% endwith %}
+  <p class="eyebrow">Most replayed by category</p>
+  <dl class="media-records">
+    {% for row in story.winners %}
+      <div>
+        <dt>{{ row.label }}</dt>
+        <dd>
+          <strong>{{ row.title }}{% if row.detail %} · {{ row.detail }}{% endif %}</strong>
+          <span>{{ row.count|intcomma }} {% if row.label == "Series" %}episode replay{{ row.count|pluralize }}{% else %}replay{{ row.count|pluralize }}{% endif %}</span>
+        </dd>
+      </div>
+    {% endfor %}
+  </dl>
+  <p class="note">Includes returns to earlier years. Series totals combine replays of individual episodes.</p>
+</section>

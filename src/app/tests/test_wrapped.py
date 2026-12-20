@@ -300,6 +300,41 @@ def test_marathon_top_five_breaks_ties_by_duration_then_date():
     assert [row["date"] for row in rows[2:4]] == ["Jan 2", "Jan 3"]
 
 
+def test_revisits_use_consecutive_watches_and_personal_history(
+    client, django_user_model
+):
+    user = django_user_model.objects.create_user(username="repeat")
+    other = django_user_model.objects.create_user(username="someone-else")
+    film = Item.objects.create(
+        media_type="movie", source="tmdb", media_id="1", title="Film"
+    )
+    ItemMetadataOverride.objects.create(user=user, item=film, title="Personal title")
+    start = datetime(2026, 1, 1, tzinfo=MADRID)
+    Movie.objects.bulk_create(
+        [
+            Movie(item=film, user=user, end_date=start + timedelta(days=offset))
+            for offset in (99, -500, 60, -10, 0)
+        ]
+        + [
+            Movie(item=film, user=other, end_date=start + timedelta(days=20)),
+            Movie(item=film, user=user, end_date=CUTOFF),
+        ]
+    )
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        data = generate_wrapped(user, 2026).data
+    story = data["revisits"]
+    assert story["count"] == 3
+    assert story["longest"]["days"] == 60
+    assert story["longest"]["title"] == "Personal title"
+    (row,) = data["milestones"]
+    assert row["first"]["date"] == "Jan 1"
+    assert row["last"]["date"] == "Apr 10"
+    client.force_login(user)
+    page = client.get(reverse("wrapped_year", args=[2026]))
+    assert b"Worth another watch" in page.content
+    assert b"How your year unfolded" in page.content
+
+
 def test_snapshot_counts_dated_activity_and_freezes_at_publication(django_user_model):
     user = django_user_model.objects.create_user(username="wrapped")
     show_item = Item.objects.create(
@@ -382,6 +417,9 @@ def test_snapshot_counts_dated_activity_and_freezes_at_publication(django_user_m
         assert not official.is_preview
         assert official.period_end.isoformat() == "2026-12-27"
         assert official.data["activity_count"] == 4
+        assert official.data["revisits"]["count"] == 2
+        assert official.data["revisits"]["longest"]["detail"] == "S01E01"
+        assert official.data["milestones"][0]["last"] is None
         assert official.data["active_days"] == 3
         assert official.data["longest_streak"] == 2
         assert official.data["estimated_minutes"] == 170
@@ -423,6 +461,8 @@ def test_reading_counts_distinct_days_and_format_units(client, django_user_model
     with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
         data = generate_wrapped(user, 2026).data
     assert data["reading_days"] == 2
+    assert data["revisits"] is None
+    assert data["milestones"][-1]["last"]["detail"] == "Chapter 2"
     assert [(row["count"], row["reading_days"]) for row in data["counts"]] == [
         (1, 1),
         (5, 1),
@@ -551,6 +591,9 @@ def test_youtube_categories_count_replays_and_keep_only_top_five(
     assert gaming["top"][0]["time"] == "20min"
     assert (other["label"], other["count"], other["minutes"]) == ("Uncategorized", 1, 7)
     assert recap.data["youtube_distinct"] == 7
+    assert recap.data["revisits"]["count"] == 1
+    assert recap.data["revisits"]["longest"] is None
+    assert recap.data["revisits"]["winners"][0]["title"] == "Video 1"
     assert recap.data["counts"][0]["minutes"] == 47
     channels = recap.data["channels"]
     assert channels["by_views"][0]["count"] == 8
@@ -662,6 +705,7 @@ def test_wrapped_is_private_and_serves_saved_snapshots(client, django_user_model
     assert response.status_code == 200
     assert "private" in response.headers["Cache-Control"]
     assert b"Private marker" in response.content
+    assert b"How your year unfolded" not in response.content
 
 
 def test_queue_resumes_missing_snapshots_without_regenerating_published_ones(

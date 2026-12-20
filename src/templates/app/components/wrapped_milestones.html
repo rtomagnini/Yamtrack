@@ -1,0 +1,20 @@
+<section class="scene milestones" data-wrapped-slide>
+  <div>
+    <p class="eyebrow">From the first entry to the last</p>
+    <h2>How your year unfolded</h2>
+  </div>
+  <div class="milestone-grid">
+    <div class="milestone-head" aria-hidden="true"><span>First</span><span>Last</span></div>
+    {% for row in rows %}
+      <div class="milestone-row">
+        <h3>{{ row.label }}</h3>
+        {% if row.last %}
+          {% include "app/components/wrapped_milestone_card.html" with card=row.first label="First" only %}
+          {% include "app/components/wrapped_milestone_card.html" with card=row.last label="Last" only %}
+        {% else %}
+          {% include "app/components/wrapped_milestone_card.html" with card=row.first label="Only entry" single=True only %}
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
