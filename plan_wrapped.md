@@ -1,0 +1,38 @@
+# Yamtrack Wrapped
+
+Objetivo: contar el año con historias breves y datos personales, fáciles de leer en móvil. Cada capítulo se muestra solo si hay datos suficientes. Calcular todo durante la generación y guardar el resultado en AnnualWrapped. Respetar el corte del 28 de diciembre, la privacidad por usuario y los resúmenes ya publicados.
+
+## Bloque 1 · Series
+
+- [ ] Top 5 alternable por episodios y por tiempo, con portadas, cifras y cuota del tiempo conocido. Agrupar temporadas de la misma serie y excluir YouTube.
+- [ ] Top 5 de maratones. Destacar la ganadora con su fondo o portada, fecha, episodios y duración estimada. Contar sesiones de tres o más episodios de la misma serie, con pausas de hasta 45 minutos. Admitir cambios de temporada y medianoche. Cortar por película, otra serie, marcas simultáneas o tiempos insuficientes para estimar la continuidad.
+- [ ] Serie que más días distintos acompañó al usuario, racha de días consecutivos y meses con actividad. Mostrar los récords de otras series si son distintos.
+- [ ] Comprobar límites temporales, registros en lote, empates, datos incompletos, móvil y compatibilidad con el JSON anterior.
+
+## Bloque 2 · Hábitos y récords
+
+- [ ] Distribución por hora local y día de la semana. Usar solo registros con hora fiable y distinguir actividad de tiempo consumido.
+- [ ] Perfil del año con criterios explicables y un dato que lo justifique. Destacar récords sin repetir el resumen actual.
+
+## Bloque 3 · Comparativa anual
+
+- [ ] Comparar el mismo periodo del año anterior por categoría, con unidades y variaciones. Omitir porcentajes sin base y años con historial insuficiente.
+
+## Bloque 4 · YouTube, juegos y lectura
+
+- [ ] Canales por minutos y vídeos, vídeo más largo, repeticiones, descubrimientos y día más activo.
+- [ ] Sesión de juego más larga, top por horas, frecuencia, duración media y regresos.
+- [ ] Lectura por formato, títulos más leídos y días de lectura. Diferenciar sesiones, capítulos y números.
+
+## Bloque 5 · Reencuentros
+
+- [ ] Repeticiones, mayor intervalo entre dos visionados y primeras y últimas actividades del periodo por categoría.
+
+## Bloque 6 · Presentación y exportación
+
+- [ ] Revisar el orden de los capítulos, gestos, teclado, contraste, movimiento reducido y títulos largos. Evitar pantallas redundantes.
+- [ ] Tarjeta final descargable de 1080 × 1920 con portadas, favoritos, tiempo y récords. Prever imágenes ausentes o que no permitan exportación.
+
+## Verificación por bloque
+
+Probar con datos sintéticos y una vista previa local. Comprobar que abrir el resumen no requiere consultar proveedores ni recalcular el historial. Hacer un commit por bloque y mantener este plan actualizado.
