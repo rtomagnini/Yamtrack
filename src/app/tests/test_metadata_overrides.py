@@ -740,6 +740,35 @@ def test_youtube_tracking_modal_saves_status_and_logo(client, user, youtube_chan
     assert response.context["form"]["poster_url"].value() == "https://example.com/my-logo.jpg"
 
 
+@pytest.mark.parametrize("kind", ["youtube", "game"])
+def test_personal_background_and_restore_provider(client, user, youtube_channel, provider, kind):
+    client.force_login(user)
+    if kind == "youtube":
+        payload = channel_logo_payload(youtube_channel)
+        details = reverse("youtube_channel_details", args=["youtube", "55", "channel"])
+    else:
+        payload = {"source": "igdb", "media_type": "game", "media_id": "42", "status": "Planning"}
+        details = reverse("media_details", args=["igdb", "game", "42", "game"])
+    original = "https://example.com/provider.jpg"
+    custom = "https://example.com/personal.jpg"
+    provider.return_value = {
+        "source": payload["source"], "media_type": kind, "media_id": payload["media_id"],
+        "title": "Title", "image": "https://example.com/logo.jpg", "backdrop_url": original,
+        "details": {}, "related": {},
+    }
+    modal_url = reverse("track_modal", args=[payload["source"], kind, payload["media_id"]])
+    with patch.object(Item, "fetch_releases"):
+        client.post(reverse("media_save"), {**payload, "backdrop_url": custom})
+        modal = client.get(modal_url, {"return_url": "/"})
+        assert modal.content.count(b'name="backdrop_url"') == 1
+        assert modal.context["form"]["backdrop_url"].value() == custom
+        assert f'class="detail-backdrop" alt="" src="{custom}"'.encode() in client.get(details).content
+        assert provider.return_value["backdrop_url"] == original
+        payload["instance_id"] = modal.context["form"].instance.pk
+        client.post(reverse("media_save"), {**payload, "backdrop_url": ""})
+        assert f'class="detail-backdrop" alt="" src="{original}"'.encode() in client.get(details).content
+
+
 def test_youtube_logo_survives_provider_refresh_and_renders_in_all_views(
     client, user, youtube_channel, provider,
 ):

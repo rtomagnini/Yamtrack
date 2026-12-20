@@ -518,8 +518,8 @@
           </div>
         </div>
 
-        <template x-if="mediaType === 'tv'">
-          {% include "app/components/series_background.html" only %}
+        <template x-if="['tv', 'youtube', 'game'].includes(mediaType)">
+          {% include "app/components/media_background.html" only %}
         </template>
 
         <!-- TMDB ID field (TV Shows only - for Plex integration) -->

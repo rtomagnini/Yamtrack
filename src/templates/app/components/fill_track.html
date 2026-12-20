@@ -127,7 +127,7 @@
       </div>
     {% endif %}
 
-    {% if form.poster_url or metadata_form or media or form.tracking_options %}
+    {% if form.poster_url or form.backdrop_url or metadata_form or media or form.tracking_options %}
       <details class="mt-4 pt-4 border-t border-gray-600" @invalid.capture="$el.open = true">
         <summary class="text-sm text-gray-300 hover:text-white cursor-pointer">More options</summary>
         <div class="mt-4 space-y-4">
@@ -163,7 +163,7 @@
             </div>
           {% endif %}
           {% if form.backdrop_url %}
-            {% include "app/components/series_background.html" with background=form.backdrop_url.value only %}
+            {% include "app/components/media_background.html" with background=form.backdrop_url.value only %}
           {% endif %}
           {% if media %}
             <button type="submit"

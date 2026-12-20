@@ -321,6 +321,10 @@ def game(media_id):
             "title": response["name"],
             "max_progress": None,
             "image": get_image_url(response),
+            "backdrop_url": next((
+                f"https://images.igdb.com/igdb/image/upload/t_1080p/{art['image_id']}.jpg"
+                for art in response.get("artworks", []) if art.get("image_id")
+            ), None),
             "synopsis": response.get("summary", "No synopsis available."),
             "genres": get_list(response, "genres"),
             "score": get_score(response),

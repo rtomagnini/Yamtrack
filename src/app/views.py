@@ -618,7 +618,7 @@ def media_search(request):
 def media_details(request, source, media_type, media_id, title):  # noqa: ARG001 title for URL
     """Return the details page for a media item."""
     media_metadata = services.get_media_metadata(media_type, media_id, source)
-    if media_type in (MediaTypes.MOVIE.value, MediaTypes.TV.value):
+    if media_type in (MediaTypes.MOVIE.value, MediaTypes.TV.value, MediaTypes.GAME.value):
         media_metadata = display_metadata(media_metadata, request.user)
     user_medias = BasicMedia.objects.filter_media_prefetch(
         request.user,
@@ -971,13 +971,13 @@ def track_modal(
     form = get_form_class(media_type)(instance=media, initial=initial_data)
     form.order_fields(["status", "score"])
     original_poster = None
-    if "poster_url" in form.fields:
-        poster_item = media.item if media else metadata
-        correction = override_for(poster_item, request.user)
-        form.initial["poster_url"] = correction.image if correction and correction.image else ""
+    if "poster_url" in form.fields or "backdrop_url" in form.fields:
+        correction = override_for(media.item if media else metadata, request.user)
+        if "poster_url" in form.fields:
+            form.initial["poster_url"] = correction.image if correction and correction.image else ""
+            original_poster = media.item.image if media else metadata.get("image")
         if "backdrop_url" in form.fields and correction:
             form.initial["backdrop_url"] = correction.backdrop_url
-        original_poster = media.item.image if media else metadata.get("image")
 
     metadata_form = None
     if media_type == MediaTypes.MOVIE.value and source in {Sources.TMDB.value, Sources.MANUAL.value}:
@@ -1574,7 +1574,9 @@ def create_entry(request):
         # Prepare and validate the media form
         updated_request = request.POST.copy()
         updated_request.update({"source": item.source, "media_id": item.media_id})
-        initial = {"source": item.source} if item.media_type == MediaTypes.TV.value else {}
+        initial = {"source": item.source} if item.media_type in (
+            MediaTypes.TV.value, MediaTypes.YOUTUBE.value, MediaTypes.GAME.value,
+        ) else {}
         media_form = get_form_class(item.media_type)(updated_request, initial=initial)
 
         if not media_form.is_valid():

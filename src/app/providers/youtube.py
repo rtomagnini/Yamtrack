@@ -368,7 +368,7 @@ def fetch_channel_metadata(channel_identifier):
         params = {
             'key': api_key,
             'id': channel_id,
-            'part': 'snippet,statistics'
+            'part': 'snippet,statistics,brandingSettings'
         }
         
         response = requests.get(url, params=params, timeout=10).json()
@@ -393,6 +393,7 @@ def fetch_channel_metadata(channel_identifier):
             'title': title if title else None,
             'description': description if description else None,
             'thumbnail': best_thumbnail,
+            'backdrop_url': channel_data.get('brandingSettings', {}).get('image', {}).get('bannerExternalUrl'),
             'channel_id': channel_id,
             'subscriber_count': subscriber_count,
         }
@@ -617,6 +618,7 @@ def channel(channel_id):
         return {
             'title': channel_data.get('title', f'Channel {channel_id}'),
             'image': channel_data.get('thumbnail', ''),
+            'backdrop_url': channel_data.get('backdrop_url'),
             'synopsis': channel_data.get('description', ''),
             'media_type': 'youtube',
             'source': 'youtube',

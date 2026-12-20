@@ -292,6 +292,7 @@ class ItemMetadataForm(forms.Form):
 class MediaForm(forms.ModelForm):
     """Base form for all media types."""
 
+    backdrop_sources = ()
     instance_id = forms.CharField(widget=forms.HiddenInput(), required=False)
     media_type = forms.CharField(widget=forms.HiddenInput(), required=True)
     source = forms.CharField(widget=forms.HiddenInput(), required=True)
@@ -301,6 +302,10 @@ class MediaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         item = self.instance.item if self.instance.item_id else None
         source = item.source if item else self.initial.get("source")
+        if source in self.backdrop_sources:
+            self.fields["backdrop_url"] = forms.URLField(
+                label="Background URL", required=False, max_length=2048, assume_scheme="https",
+            )
         if self._meta.model in (TV, Season, Movie) and source in (Sources.MANUAL.value, Sources.TMDB.value):
             is_tmdb = source == Sources.TMDB.value
             is_season = self._meta.model is Season
@@ -325,6 +330,12 @@ class MediaForm(forms.ModelForm):
                 self.initial["tmdb_id"] = item.media_id if item else self.initial.get("media_id")
             elif item:
                 self.initial["tmdb_id"] = item.tmdb_id
+
+    def clean_backdrop_url(self):
+        value = self.cleaned_data["backdrop_url"]
+        if value and not value.lower().startswith(("http://", "https://")):
+            raise forms.ValidationError("Use an HTTP or HTTPS image URL.")
+        return value
 
     def tracking_options(self):
         return [self[name] for name in ("tmdb_id", "broadcast_time") if name in self.fields]
@@ -400,6 +411,7 @@ class MovieForm(MediaForm):
 class GameForm(MediaForm):
     """Form for games."""
 
+    backdrop_sources = (Sources.IGDB.value, Sources.MANUAL.value)
     progress = CustomDurationField(
         required=False,
         widget=forms.TextInput(attrs={"placeholder": "hh:mm"}),
@@ -477,20 +489,7 @@ class TvForm(PosterMediaForm):
     """Form for TV shows."""
 
     poster_label = "Series poster URL"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        source = self.instance.item.source if self.instance.item_id else self.initial.get("source")
-        if source == Sources.MANUAL.value:
-            self.fields["backdrop_url"] = forms.URLField(
-                label="Background URL", required=False, max_length=2048, assume_scheme="https",
-            )
-
-    def clean_backdrop_url(self):
-        value = self.cleaned_data["backdrop_url"]
-        if value and not value.lower().startswith(("http://", "https://")):
-            raise forms.ValidationError("Use an HTTP or HTTPS image URL.")
-        return value
+    backdrop_sources = (Sources.MANUAL.value,)
 
     class Meta(MediaForm.Meta):
         """Bind form to model."""
@@ -593,6 +592,7 @@ class YoutubeForm(PosterMediaForm):
     """Form for YouTube channels."""
 
     poster_sources = (Sources.YOUTUBE.value,)
+    backdrop_sources = (Sources.YOUTUBE.value, Sources.MANUAL.value)
     poster_label = "Channel logo URL"
     poster_help_text = "Your logo is kept when channel data is updated. Leave empty to use the original logo."
     poster_preview_label = "Channel logo preview"
