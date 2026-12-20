@@ -41,12 +41,17 @@ document.addEventListener("DOMContentLoaded", function () {
       const heading = group.querySelector('h3');
       ranking.add(new Option(heading.textContent, heading.id));
     }
-    const first = groups.findIndex(group => group.querySelector('ol'));
-    ranking.selectedIndex = Math.max(0, first);
-    ranking.hidden = groups.length < 2;
+    const compact = window.matchMedia('(display-mode: standalone), (max-width: 40rem)');
+    const youtube = groups.findIndex(group => group.querySelector('#top-youtube-channels'));
+    ranking.selectedIndex = Math.max(0, youtube);
     function selectRanking() {
-      groups.forEach((group, index) => { group.hidden = index !== ranking.selectedIndex; });
+      const single = compact.matches || navigator.standalone === true;
+      ranking.hidden = !single || groups.length < 2;
+      groups.forEach((group, index) => {
+        group.hidden = single && index !== ranking.selectedIndex;
+      });
     }
+    compact.addEventListener('change', selectRanking);
     ranking.addEventListener('change', selectRanking);
     window.addEventListener('pageshow', selectRanking);
     selectRanking();

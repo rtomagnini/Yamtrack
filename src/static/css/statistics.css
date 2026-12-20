@@ -207,7 +207,24 @@
 .statistics-bar-row { gap:.4rem .55rem }
 .statistics-bar-row > span:first-child { overflow-wrap:anywhere }
 .statistics-bar-value { font-size:.8rem }
-.statistics-ranking-groups { display:grid; gap:1.2rem }
+.statistics-ranking-groups {
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
+  gap:1.2rem;
+}
+@container (max-width:34rem) {
+  .statistics-ranking-groups { grid-auto-flow:row }
+  .statistics-ranking-groups > section:not([hidden]) + section:not([hidden]) {
+    border-top:1px solid var(--theme-outline);
+    padding-top:1rem;
+  }
+}
+@container (max-width:78rem) {
+  .stats-breakdown:has(.statistics-ranking-groups > section:not([hidden]) + section:not([hidden])) > section:nth-child(n+3) {
+    grid-column:1/-1;
+  }
+}
 
 .statistics-ranking-groups h3 { font-size:.92rem; color:var(--theme-focus) }
 .rank-name { display:flex; gap:.65rem; line-height:1.3 }
