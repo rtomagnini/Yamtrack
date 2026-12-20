@@ -195,10 +195,14 @@
     {% endif %}
 
     <section id="activity-history" class="activity-history theme-surface rounded-lg p-6">
-      <div class="stats-subheading">
-        <h2 class="text-xl font-semibold">Activity history</h2>
-        <span id="day-summary" class="text-gray-400">Select a day to see its timeline</span>
-      </div>
+      <header class="stats-banner history-banner">
+        <h2>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
+          Activity history
+        </h2>
+        <span id="day-summary">Select a day to see its timeline</span>
+        <div class="history-mosaic" aria-hidden="true"></div>
+      </header>
       <div class="calendar-scroll" role="region" aria-label="Activity by day" tabindex="0">
         <div class="activity-calendar">
           <!-- Months row -->
@@ -257,60 +261,75 @@
     </section>
 
     {% if media_count.total or items_watched or timeline %}
-    <div id="breakdown" class="stats-breakdown">
-      {% if media_type_distribution.labels %}
-        <section>
-          <h2>Items by type</h2>
-          <ul id="media-type-bars" class="statistics-bar-list statistics-distribution" role="list"></ul>
-        </section>
-      {% endif %}
-      {% if watch_time_distribution_pie_chart_data.labels %}
-        <section>
-          <h2>Time by type</h2>
-          <ul id="watch-time-bars" class="statistics-bar-list statistics-distribution" role="list"></ul>
-        </section>
-      {% elif items_watched %}
-        <section>
-          <h2>Time by type</h2>
-          <p class="stats-caption">No duration recorded for this period.</p>
-        </section>
-      {% endif %}
-      {% if status_distribution.labels %}
-        <section>
-          <h2>Status by type</h2>
-          <div class="relative h-80">
-            <canvas id="statusStackedChart" role="img" aria-label="Status distribution by media type"></canvas>
+    <section id="breakdown" aria-labelledby="breakdown-title">
+      <header class="stats-banner breakdown-banner">
+        <h2 id="breakdown-title">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16v-5m7 5V4m7 12V8"/></svg>
+          Breakdown
+        </h2>
+        <div class="breakdown-bars" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+      </header>
+      <div class="stats-breakdown">
+        {% if media_type_distribution.labels %}
+          <section>
+            <h2>Items by type</h2>
+            <ul id="media-type-bars" class="statistics-bar-list statistics-distribution" role="list"></ul>
+          </section>
+        {% endif %}
+        {% if watch_time_distribution_pie_chart_data.labels %}
+          <section>
+            <h2>Time by type</h2>
+            <ul id="watch-time-bars" class="statistics-bar-list statistics-distribution" role="list"></ul>
+          </section>
+        {% elif items_watched %}
+          <section>
+            <h2>Time by type</h2>
+            <p class="stats-caption">No duration recorded for this period.</p>
+          </section>
+        {% endif %}
+        {% if status_distribution.labels %}
+          <section>
+            <h2>Status by type</h2>
+            <div class="relative h-80">
+              <canvas id="statusStackedChart" role="img" aria-label="Status distribution by media type"></canvas>
+            </div>
+          </section>
+        {% endif %}
+        {% if top_games or top_tv_shows or top_youtube_channels %}
+        <section id="most-watched" class="statistics-ranking theme-surface rounded-lg p-6" aria-labelledby="most-watched-title">
+          <div class="stats-subheading ranking-heading">
+            <h2 id="most-watched-title">Top 5 by category</h2>
+            <select id="ranking-type" aria-label="Top 5 category" hidden></select>
+          </div>
+          <div class="statistics-ranking-groups">
+            {% if top_games %}
+              {% include "app/components/statistics_ranking.html" with heading="Games" heading_id="top-games" unit="Minutes" entries=top_games empty_message="No games played" only %}
+            {% endif %}
+            {% if top_tv_shows %}
+              {% include "app/components/statistics_ranking.html" with heading="TV Shows" heading_id="top-tv-shows" unit="Episodes" entries=top_tv_shows empty_message="No TV shows watched" only %}
+            {% endif %}
+            {% if top_youtube_channels %}
+              {% include "app/components/statistics_ranking.html" with heading="YouTube Channels" heading_id="top-youtube-channels" unit="Videos" entries=top_youtube_channels empty_message="No YouTube channels watched" only %}
+            {% endif %}
           </div>
         </section>
-      {% endif %}
-      {% if top_games or top_tv_shows or top_youtube_channels %}
-      <section id="most-watched" class="statistics-ranking theme-surface rounded-lg p-6" aria-labelledby="most-watched-title">
-        <div class="stats-subheading ranking-heading">
-          <h2 id="most-watched-title">Top 5 by category</h2>
-          <select id="ranking-type" aria-label="Top 5 category" hidden></select>
-        </div>
-        <div class="statistics-ranking-groups">
-          {% if top_games %}
-            {% include "app/components/statistics_ranking.html" with heading="Games" heading_id="top-games" unit="Minutes" entries=top_games empty_message="No games played" only %}
-          {% endif %}
-          {% if top_tv_shows %}
-            {% include "app/components/statistics_ranking.html" with heading="TV Shows" heading_id="top-tv-shows" unit="Episodes" entries=top_tv_shows empty_message="No TV shows watched" only %}
-          {% endif %}
-          {% if top_youtube_channels %}
-            {% include "app/components/statistics_ranking.html" with heading="YouTube Channels" heading_id="top-youtube-channels" unit="Videos" entries=top_youtube_channels empty_message="No YouTube channels watched" only %}
-          {% endif %}
-        </div>
-      </section>
-      {% endif %}
-    </div>
+        {% endif %}
+      </div>
+    </section>
     {% endif %}
     <div id="media-timeline" tabindex="-1" class="theme-surface rounded-lg p-6">
-      <div class="stats-subheading">
-        <h2>Media timeline</h2>
+      <header class="stats-banner timeline-banner">
+        <h2>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10"/></svg>
+          Media timeline
+        </h2>
         <select id="timeline-type" aria-label="Filter timeline by media type" hidden>
           <option value="">All activities</option>
         </select>
-      </div>
+        <div class="timeline-film" aria-hidden="true"><i></i><i></i><i></i></div>
+      </header>
 
       {% if music %}
         <details class="timeline-music theme-field rounded-xl p-4 mb-5" data-kind="Music">

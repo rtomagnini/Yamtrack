@@ -220,7 +220,7 @@
 .stats-breakdown .statistics-ranking-groups h3 { font-weight:600 }
 
 #media-timeline { container-type:inline-size }
-#media-timeline .stats-subheading { margin-bottom:1.2rem }
+
 #timeline-type,#ranking-type {
   appearance:none;
   color:inherit;
@@ -245,7 +245,7 @@
   .timeline-card [data-cover=wide] { width:5.25rem }
   .timeline-card [data-cover=portrait] { width:3.6rem }
   .timeline-card { padding:.55rem; gap:.6rem }
-  #timeline-type { width:100% }
+
   .statistics-bar-row { font-size:.8rem }
 }
 @media (max-width:40rem) {
@@ -288,4 +288,91 @@
   #timeline-type,#ranking-type,.stats-range input[type=date] { font-size:1rem }
   .calendar-scroll { scroll-padding-inline-start:2.75rem }
   .stats-period nav { gap:0 .65rem }
+}
+
+/* Section headers share the overview spacing and keep controls above the artwork. */
+#breakdown { container-type:inline-size }
+.stats-banner {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:.65rem;
+  padding:var(--panel-pad);
+  min-height:6rem;
+  margin:calc(-1 * var(--panel-pad)) calc(-1 * var(--panel-pad)) 1.15rem;
+  border-radius:1.2rem 1.2rem 0 0;
+  color:#fff;
+}
+.stats-banner h2,#media-timeline .stats-banner h2 {
+  display:flex; align-items:center; gap:.55rem; margin:0;
+  font-size:clamp(1.05rem,3cqw,1.22rem); font-weight:700; letter-spacing:-.02em;
+}
+.stats-banner h2 svg {
+  width:1.4rem; height:1.4rem; fill:none; stroke:var(--highlight);
+  stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
+}
+.stats-banner > div { position:absolute; z-index:-1; pointer-events:none }
+.history-banner {
+  --highlight:#8edfff;
+  background:radial-gradient(ellipse at 86% 130%,#2c92a8,transparent 58%),linear-gradient(107deg,#121d34,#313887);
+}
+.history-banner #day-summary { color:#d5e6ff; max-width:67%; line-height:1.45 }
+.history-mosaic {
+  right:6%; width:18rem; height:11rem; transform:rotate(-13deg);
+  background:linear-gradient(125deg,#8170ff33 8%,#91adff 42%,#95fff4 63%,#67acfa55 90%);
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='19' height='19' rx='4'/%3E%3C/svg%3E") 0 0/1.5rem 1.5rem;
+}
+.breakdown-banner {
+  --highlight:#ffce90;
+  margin:0 0 1rem; min-height:5rem; border-radius:1.25rem;
+  background:radial-gradient(ellipse at 79% 100%,#af484d,transparent 55%),linear-gradient(115deg,#231a35,#63365c);
+}
+.breakdown-bars {
+  right:7%; bottom:-14%; width:clamp(10rem,28cqw,18rem); height:105%;
+  display:flex; gap:4%; align-items:flex-end; transform:skew(-14deg);
+}
+.breakdown-bars i { flex:1; height:45%; border-radius:.6rem; background:linear-gradient(#ffca8a,#e5567766) }
+.breakdown-bars i:nth-child(2) { height:73% }
+.breakdown-bars i:nth-child(3) { height:58% }
+.breakdown-bars i:nth-child(4) { height:95% }
+.breakdown-bars i:nth-child(5) { height:68% }
+.breakdown-bars i:nth-child(6) { height:84% }
+.breakdown-bars i:nth-child(odd) { background:linear-gradient(#ff92b9,#bc699533) }
+.timeline-banner {
+  --highlight:#e6bcff;
+  background:radial-gradient(ellipse at 85% 130%,#b14b98,transparent 60%),linear-gradient(110deg,#1d1938,#493586);
+}
+.timeline-film {
+  right:3%; width:22rem; height:7.6rem; transform:rotate(-14deg);
+  display:flex; gap:.45rem; padding:1rem .5rem; background:#141126de;
+  box-shadow:0 .7rem 2rem #100e2b55;
+}
+.timeline-film::before,.timeline-film::after {
+  content:""; position:absolute; inset:.3rem 0 auto; height:.38rem;
+  background:repeating-linear-gradient(90deg,transparent 0 .45rem,#d7ccff9c .45rem 1rem);
+}
+.timeline-film::after { top:auto; bottom:.3rem }
+.timeline-film i { flex:1; border-radius:.35rem; background:linear-gradient(135deg,#4055a3,#98e4fa) }
+.timeline-film i:nth-child(2) { background:radial-gradient(circle,#fff 0 4%,transparent 5%),linear-gradient(135deg,#a480ff,#ef91bd); display:grid; place-items:center }
+.timeline-film i:nth-child(2)::after { content:""; border-left:1.45rem solid white; border-block:.92rem solid transparent }
+.timeline-film i:last-child { background:linear-gradient(135deg,#e17499,#ffce8c) }
+.timeline-banner #timeline-type {
+  color:white; background-color:#15132cbd; border-color:#ffffff42;
+  color-scheme:dark; max-width:70%;
+}
+@container (max-width:38rem) {
+  .history-mosaic { right:-10.5rem; opacity:.72; mask-size:1.2rem 1.2rem }
+  .breakdown-bars { right:-1.6rem; height:92% }
+  .timeline-film { right:-4rem; width:17rem; height:6rem }
+}
+@container (max-width:24rem) {
+  .history-mosaic { right:-12.5rem }
+  .breakdown-bars { right:-3.8rem; height:82% }
+  .timeline-film { right:-3.1rem; width:11rem; height:4.7rem; transform:rotate(-16deg) translateY(.5rem) }
+  .timeline-banner #timeline-type { max-width:63%; padding-inline:.65rem 2rem }
+  .history-banner #day-summary { min-height:2.9em }
 }
