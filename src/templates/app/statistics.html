@@ -162,6 +162,28 @@
   </div>
   <div class="statistics-dashboard">
     {% include "app/components/statistics_overview.html" %}
+    {% if spotify %}
+      <section class="theme-surface rounded-lg p-5" id="spotify-recent">
+        <div class="flex flex-wrap gap-3 justify-between items-center mb-3">
+          <h2 class="text-xl font-semibold">Spotify · Recently played</h2>
+          <a class="text-sm text-indigo-400" href="{% url 'spotify_recent' %}">View all →</a>
+        </div>
+        {% if spotify.error %}
+          <a href="{% url 'integrations' %}" class="text-sm text-red-400">{{ spotify.error }}</a>
+        {% endif %}
+        {% if spotify.tracks %}
+          <p class="text-sm text-gray-400 mb-3">Updated {{ spotify.updated|date:"M j, Y · H:i" }} · Latest tracks across all dates</p>
+          {% include "app/components/spotify_tracks.html" with recent_tracks=spotify.tracks show_date=True only %}
+        {% elif spotify.tracks == None %}
+          <a class="text-sm text-indigo-400" href="{% url 'spotify_recent' %}">Load recent tracks</a>
+        {% else %}
+          <p class="text-sm text-gray-400">Spotify returned no recent tracks.</p>
+        {% endif %}
+        {% if not music_latest %}
+          <a class="block text-sm mt-3 text-indigo-400" href="{% url 'import_data' %}#spotify-history">Import extended history for listening time and rankings →</a>
+        {% endif %}
+      </section>
+    {% endif %}
     {% if music %}
       {% include "app/components/music.html" %}
     {% elif music_latest %}

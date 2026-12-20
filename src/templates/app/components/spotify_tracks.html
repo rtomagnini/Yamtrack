@@ -1,0 +1,16 @@
+<div class="flex gap-3 overflow-x-auto pb-2">
+  {% for track in recent_tracks|slice:":12" %}
+    <a href="https://open.spotify.com/track/{{ track.id|urlencode }}" target="_blank" rel="noopener noreferrer"
+       class="{% if show_date %}theme-field{% else %}theme-surface{% endif %} theme-hover-field flex items-center rounded-xl gap-3 p-2 shrink-0" style="width:15rem">
+      {% if track.cover %}
+        <img src="{{ track.cover }}" loading="lazy" alt="" width="56" height="56" class="rounded-lg shrink-0">
+      {% else %}
+        <span class="theme-field rounded-lg p-4" aria-hidden="true">♫</span>
+      {% endif %}
+      <span class="min-w-0 text-sm"><strong class="block truncate">{{ track.name }}</strong>
+        <span class="block truncate text-gray-400">{{ track.artists }}</span>
+        {% if show_date %}<time class="block text-xs text-gray-400" datetime="{{ track.played|date:'c' }}">{{ track.played|date:"M j, Y · H:i" }}</time>{% endif %}
+      </span>
+    </a>
+  {% endfor %}
+</div>

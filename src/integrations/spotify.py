@@ -183,11 +183,13 @@ def _recent_key(connection):
     return f"spotify-recent:{connection.pk}:{stamp}"
 
 
-def home_tracks(user):
-    connection = SpotifyConnection.objects.filter(user=user).only("last_synced").first()
-    if not connection or not connection.last_synced:
-        return []
-    return cache.get(_recent_key(connection)) or []
+def recent_snapshot(user):
+    """Share the last successful refresh without a Spotify request on page load."""
+    connection = SpotifyConnection.objects.filter(user=user).only("last_synced", "sync_error").first()
+    if not connection:
+        return None
+    tracks = cache.get(_recent_key(connection)) if connection.last_synced else None
+    return {"tracks": tracks, "updated": connection.last_synced, "error": connection.sync_error}
 
 
 def _load_tracks(connection):
