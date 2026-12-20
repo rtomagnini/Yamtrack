@@ -11,10 +11,10 @@
 {% endblock title %}
 
 {% block content %}
-  <div class="flex items-center justify-between mb-6"
+  {% include "app/components/module_banner.html" with module="lists" heading=custom_list.name only %}
+  <div class="flex flex-wrap justify-between items-center gap-3 mb-6"
        x-data="{ showModal: false }">
     <div>
-      <h1 class="text-3xl font-bold mb-2">{{ custom_list.name }}</h1>
       <div class="flex items-center gap-4">
         <div class="flex items-center">
           <div class="flex -space-x-2 mr-2">

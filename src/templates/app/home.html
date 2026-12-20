@@ -41,8 +41,8 @@
 {% block content %}
   <div id="home-browsing">
     <form id="home-page-state" hidden></form>
-    <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-8">
-      <h1 class="text-3xl font-bold text-center w-full sm:w-auto">In Progress</h1>
+    <div class="module-heading">
+      {% include "app/components/module_banner.html" with module="home" heading="In Progress" only %}
       <div class="flex items-center gap-2">
         <a class="filter-control" href="{% url 'home' %}?sort=recent"
            hx-get="{% url 'home' %}?sort=recent" hx-target="#home-feed" hx-swap="outerHTML show:none"

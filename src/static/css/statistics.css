@@ -325,45 +325,15 @@
   background:radial-gradient(ellipse at 86% 130%,#2c92a8,transparent 58%),linear-gradient(107deg,#121d34,#313887);
 }
 .history-banner #day-summary { color:#d5e6ff; max-width:67%; line-height:1.45 }
-.history-mosaic {
-  right:6%; width:18rem; height:11rem; transform:rotate(-13deg);
-  background:linear-gradient(125deg,#8170ff33 8%,#91adff 42%,#95fff4 63%,#67acfa55 90%);
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='19' height='19' rx='4'/%3E%3C/svg%3E") 0 0/1.5rem 1.5rem;
-}
 .breakdown-banner {
   --highlight:#ffce90;
   margin:0 0 1rem; min-height:5rem; border-radius:1.25rem;
   background:radial-gradient(ellipse at 79% 100%,#af484d,transparent 55%),linear-gradient(115deg,#231a35,#63365c);
 }
-.breakdown-bars {
-  right:7%; bottom:-14%; width:clamp(10rem,28cqw,18rem); height:105%;
-  display:flex; gap:4%; align-items:flex-end; transform:skew(-14deg);
-}
-.breakdown-bars i { flex:1; height:45%; border-radius:.6rem; background:linear-gradient(#ffca8a,#e5567766) }
-.breakdown-bars i:nth-child(2) { height:73% }
-.breakdown-bars i:nth-child(3) { height:58% }
-.breakdown-bars i:nth-child(4) { height:95% }
-.breakdown-bars i:nth-child(5) { height:68% }
-.breakdown-bars i:nth-child(6) { height:84% }
-.breakdown-bars i:nth-child(odd) { background:linear-gradient(#ff92b9,#bc699533) }
 .timeline-banner {
   --highlight:#e6bcff;
   background:radial-gradient(ellipse at 85% 130%,#b14b98,transparent 60%),linear-gradient(110deg,#1d1938,#493586);
 }
-.timeline-film {
-  right:3%; width:22rem; height:7.6rem; transform:rotate(-14deg);
-  display:flex; gap:.45rem; padding:1rem .5rem; background:#141126de;
-  box-shadow:0 .7rem 2rem #100e2b55;
-}
-.timeline-film::before,.timeline-film::after {
-  content:""; position:absolute; inset:.3rem 0 auto; height:.38rem;
-  background:repeating-linear-gradient(90deg,transparent 0 .45rem,#d7ccff9c .45rem 1rem);
-}
-.timeline-film::after { top:auto; bottom:.3rem }
-.timeline-film i { flex:1; border-radius:.35rem; background:linear-gradient(135deg,#4055a3,#98e4fa) }
-.timeline-film i:nth-child(2) { background:radial-gradient(circle,#fff 0 4%,transparent 5%),linear-gradient(135deg,#a480ff,#ef91bd); display:grid; place-items:center }
-.timeline-film i:nth-child(2)::after { content:""; border-left:1.45rem solid white; border-block:.92rem solid transparent }
-.timeline-film i:last-child { background:linear-gradient(135deg,#e17499,#ffce8c) }
 .timeline-banner #timeline-type {
   color:white; background-color:#15132cbd; border-color:#ffffff42;
   color-scheme:dark; max-width:70%;

@@ -13,8 +13,8 @@
 {% endblock extra_head %}
 
 {% block content %}
-  <div class="stats-heading">
-    <h1 class="text-3xl font-bold">Statistics</h1>
+  <div class="stats-heading module-heading">
+    {% include "app/components/module_banner.html" with module="statistics" heading="Statistics" only %}
     <div x-data="dateRangePicker()" x-disclosure="isOpen" class="relative stats-range">
     <!-- Trigger Button -->
     <button @click="toggleDropdown()" :aria-expanded="isOpen"

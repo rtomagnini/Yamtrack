@@ -1,0 +1,37 @@
+{% load app_tags %}
+<div class="module-banner" data-module="{{ module }}">
+  <div class="module-copy">
+    {% if wrapped %}<strong>{{ heading }}</strong>{% else %}<h1>{{ heading }}</h1>{% endif %}
+    {% if caption %}<p>{{ caption }}</p>{% endif %}
+  </div>
+  <div class="module-art" aria-hidden="true">
+    {% if module == "movie" or module == "youtube_video" or module == "home" %}
+      <div class="timeline-film"><i></i><i></i><i></i></div>
+    {% elif module == "calendar" %}
+      <div class="history-mosaic"></div>
+    {% elif module == "statistics" %}
+      <div class="breakdown-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    {% elif module == "book" or module == "manga" or module == "comic" %}
+      <div class="module-books"><i></i><i></i><i></i><i></i><i></i></div>
+    {% elif module == "game" %}
+      <svg viewBox="0 0 240 100" fill="none" stroke-width="8" stroke-linecap="round">
+        <path stroke="var(--shine)" d="M37 20v38M18 39h38"/>
+        <circle cx="95" cy="68" r="20" stroke="var(--accent)"/>
+        <path d="M153 9l23 40h-46z" stroke="var(--shine)" stroke-linejoin="round"/>
+        <path stroke="var(--accent)" d="M186 61l32 32m0-32-32 32"/>
+      </svg>
+    {% elif wrapped or module == "anime" %}
+      <div class="module-sun"></div>
+    {% else %}
+      <div class="module-stack">
+        {% if module == "search" %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
+          </svg>
+        {% else %}
+          {% icon module False "" %}
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>

@@ -1,0 +1,123 @@
+/* Keep controls and their popovers outside the clipped artwork. */
+.module-heading {
+  display:flex; flex-wrap:wrap; align-items:center; gap:1rem;
+  margin-bottom:1.25rem;
+}
+.module-heading > .module-banner { flex:1 1 24rem; margin:0 }
+.module-banner {
+  --accent:#b296ff;
+  --shine:#85ecff;
+  --glow:#5145a6;
+  position:relative;
+  container-type:inline-size;
+  display:flex;
+  align-items:center;
+  min-height:clamp(4.5rem,7vw,6rem);
+  margin-bottom:1.25rem;
+  overflow:hidden;
+  border-radius:1.15rem;
+  color:white;
+  box-shadow:inset 0 0 0 1px #ffffff18;
+  background:radial-gradient(ellipse at 82% 120%,var(--glow),transparent 65%),
+             linear-gradient(110deg,#16182f,color-mix(in srgb,var(--glow),#16182f 35%));
+}
+.module-banner[data-module=tv] { --glow:#106f80; --accent:#5deac4; --shine:#b8eeff }
+.module-banner[data-module=season] { --glow:#793ab0; --shine:#ffb4f3 }
+.module-banner:is([data-module=youtube],[data-module=youtube_video]) {
+  --glow:#a32e51; --accent:#ff6579; --shine:#ffcd98;
+}
+.module-banner:is([data-module=movie],[data-module=book],[data-module=statistics]) {
+  --glow:#963c5a; --accent:#ff8baa; --shine:#ffcd89;
+}
+.module-banner:is([data-module=game],[data-module=wrapped]) {
+  --glow:#5936a5; --accent:#af96ff; --shine:#dcff80;
+}
+.module-banner:is([data-module=anime],[data-module=manga],[data-module=create]) {
+  --glow:#923c94; --accent:#ff87c6; --shine:#ffdb91;
+}
+.module-banner:is([data-module=calendar],[data-module=search],[data-module=comic],[data-module=settings]) {
+  --glow:#245e9c; --accent:#74baff; --shine:#85ffea;
+}
+.module-copy { position:relative; z-index:1; padding:1rem clamp(1rem,3cqw,1.75rem); max-width:68%; overflow-wrap:anywhere }
+.module-copy :is(h1,strong) { font-size:clamp(1.25rem,3.8cqw,1.8rem); line-height:1.15; font-weight:750; letter-spacing:-.03em }
+.module-copy p { margin-top:.4rem; font-size:.875rem; line-height:1.4; color:#e2e4ff }
+.module-art {
+  position:absolute; right:5%; width:min(28%,17rem); height:100%;
+  display:grid; place-items:center; pointer-events:none;
+}
+.module-art > * { position:absolute; filter:drop-shadow(0 .4rem .65rem #11092844) }
+.module-art > svg { width:100%; transform:rotate(-12deg) }
+.module-art .timeline-film { right:auto; width:115%; height:104% }
+.module-art .history-mosaic { right:auto; width:100%; height:170% }
+.module-art .breakdown-bars { right:auto; width:100% }
+[data-module=youtube_video] .timeline-film i { background:linear-gradient(135deg,#fc4366,#ffae73) }
+[data-module=youtube_video] .timeline-film i:nth-child(2) { background:#ff334e }
+.module-stack {
+  width:47%; aspect-ratio:1.35; display:grid; place-items:center;
+  color:#201945; border-radius:18% / 24%; transform:rotate(-12deg);
+  background:linear-gradient(135deg,var(--shine),var(--accent));
+  box-shadow:0 0 0 2px #ffffff50 inset,1rem .75rem #16163255,2rem 1.5rem var(--accent),-2rem -.6rem #ffffff28,-4rem -1.2rem #ffffff12;
+}
+.module-stack svg { width:51%; height:auto; stroke-width:1.6 }
+.module-books { display:flex; align-items:end; gap:4%; height:115%; width:87%; bottom:-23%; transform:rotate(-11deg) }
+.module-books i {
+  flex:1; height:88%; border-radius:.45rem;
+  background:linear-gradient(90deg,#ffffff52,transparent 28%,#13093035),
+             linear-gradient(transparent 15%,#23193b85 15% 19%,transparent 19% 23%,#23193b85 23% 26%,transparent 26%),var(--accent);
+}
+.module-books i:nth-child(even) { height:105%; background-color:var(--shine) }
+.module-books i:last-child { transform:rotate(22deg); transform-origin:bottom left; height:102% }
+.module-sun {
+  width:56%; aspect-ratio:1; border-radius:50%;
+  background:linear-gradient(var(--shine),var(--accent));
+  mask:linear-gradient(black 44%,transparent 44%),repeating-linear-gradient(black 0 6%,transparent 6% 9%);
+  transform:rotate(-14deg);
+}
+@container (max-width:34rem) {
+  .module-copy { max-width:74%; padding:.85rem 1rem }
+  .module-copy p { font-size:.8rem }
+  .module-art { right:-3%; width:30% }
+  .module-art .timeline-film { width:155%; height:72%; padding:.65rem .3rem; gap:.3rem }
+  .module-art .timeline-film::before,.module-art .timeline-film::after { height:.2rem }
+  .module-art .timeline-film i:nth-child(2)::after { border-width:.5rem 0 .5rem .85rem }
+  .module-art .module-stack { width:60%; right:24% }
+  .module-art .module-sun { width:85% }
+  .module-art > svg { right:15% }
+}
+@media (max-width:40rem) {
+  .module-heading > .module-banner { flex-basis:100% }
+  .module-heading,.module-banner { margin-bottom:1rem }
+  .module-heading { gap:.75rem }
+}
+
+/* Artwork shared with Statistics panels. */
+.history-mosaic {
+  right:6%; width:18rem; height:11rem; transform:rotate(-13deg);
+  background:linear-gradient(125deg,#8170ff33 8%,#91adff 42%,#95fff4 63%,#67acfa55 90%);
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='19' height='19' rx='4'/%3E%3C/svg%3E") 0 0/1.5rem 1.5rem;
+}
+.breakdown-bars {
+  right:7%; bottom:-14%; width:clamp(10rem,28cqw,18rem); height:105%;
+  display:flex; gap:4%; align-items:flex-end; transform:skew(-14deg);
+}
+.breakdown-bars i { flex:1; height:45%; border-radius:.6rem; background:linear-gradient(#ffca8a,#e5567766) }
+.breakdown-bars i:nth-child(2) { height:73% }
+.breakdown-bars i:nth-child(3) { height:58% }
+.breakdown-bars i:nth-child(4) { height:95% }
+.breakdown-bars i:nth-child(5) { height:68% }
+.breakdown-bars i:nth-child(6) { height:84% }
+.breakdown-bars i:nth-child(odd) { background:linear-gradient(#ff92b9,#bc699533) }
+.timeline-film {
+  right:3%; width:22rem; height:7.6rem; transform:rotate(-14deg);
+  display:flex; gap:.45rem; padding:1rem .5rem; background:#141126de;
+  box-shadow:0 .7rem 2rem #100e2b55;
+}
+.timeline-film::before,.timeline-film::after {
+  content:""; position:absolute; inset:.3rem 0 auto; height:.38rem;
+  background:repeating-linear-gradient(90deg,transparent 0 .45rem,#d7ccff9c .45rem 1rem);
+}
+.timeline-film::after { top:auto; bottom:.3rem }
+.timeline-film i { flex:1; border-radius:.35rem; background:linear-gradient(135deg,#4055a3,#98e4fa) }
+.timeline-film i:nth-child(2) { background:radial-gradient(circle,#fff 0 4%,transparent 5%),linear-gradient(135deg,#a480ff,#ef91bd); display:grid; place-items:center }
+.timeline-film i:nth-child(2)::after { content:""; border-left:1.45rem solid white; border-block:.92rem solid transparent }
+.timeline-film i:last-child { background:linear-gradient(135deg,#e17499,#ffce8c) }

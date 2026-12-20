@@ -13,8 +13,8 @@
 
 {% block content %}
   <div class="wrapped">
-    <header class="wrap-heading">
-      <strong>Yamtrack Wrapped</strong>
+    <header class="wrap-heading module-heading">
+      {% include "app/components/module_banner.html" with module="wrapped" heading="Yamtrack Wrapped" wrapped=True only %}
       {% if archive %}
         <nav aria-label="Wrapped archive">
           {% for archived_year in archive %}

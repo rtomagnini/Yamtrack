@@ -20,6 +20,7 @@
     {% if request.user.is_authenticated %}
       <script src="{% static 'js/appearance.js' %}{% get_static_file_mtime 'js/appearance.js' %}" data-account="{{ request.user.pk }}"></script>
     {% endif %}
+    <link rel="stylesheet" href="{% static 'css/banners.css' %}{% get_static_file_mtime 'css/banners.css' %}">
     {% block extra_head %}
     {% endblock extra_head %}
 

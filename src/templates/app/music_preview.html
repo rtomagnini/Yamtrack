@@ -7,7 +7,10 @@
 {% endblock %}
 {% block content %}
   <div class="wrapped">
-    <header class="wrap-heading"><strong>Wrapped {{ year }} · Music preview</strong><a href="{% url 'import_data' %}#spotify-history">Back to import</a></header>
+    <header class="wrap-heading module-heading">
+      {% include "app/components/module_banner.html" with module="wrapped" heading="Music preview" caption=year wrapped=True only %}
+      <a href="{% url 'import_data' %}#spotify-history">Back to import</a>
+    </header>
     {% if music %}
       {% include "app/components/wrapped_music.html" %}
       <form method="post" class="flex flex-wrap gap-3 items-center mt-4">

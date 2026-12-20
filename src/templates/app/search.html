@@ -6,8 +6,8 @@
 {% endblock title %}
 
 {% block content %}
-  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-y-4">
-    <h2 class="text-2xl font-bold">Search Results</h2>
+  <div class="module-heading">
+    {% include "app/components/module_banner.html" with module="search" heading="Search Results" only %}
     <div class="filter-actions">
       <span class="text-sm text-gray-400">Source:</span>
       <div class="filter-segments" role="group" aria-label="Source">

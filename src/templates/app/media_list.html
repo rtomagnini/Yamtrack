@@ -7,7 +7,11 @@
 {% endblock title %}
 
 {% block content %}
-  <h1 class="text-3xl font-bold mb-6">{{ media_type|media_type_readable_plural }}</h1>
+  {% if media_type == "youtube" %}
+    {% include "app/components/module_banner.html" with module="youtube" heading="YouTube Channels" only %}
+  {% else %}
+    {% include "app/components/module_banner.html" with module=media_type heading=media_type|media_type_readable_plural only %}
+  {% endif %}
 
   <div x-data="{ sort: '{{ current_sort }}', status: '{{ current_status }}', layout: '{{ current_layout }}', search: '{{ request.GET.search|default:''|escapejs }}', statusLabels: {
     {% for value, label in status_choices %}

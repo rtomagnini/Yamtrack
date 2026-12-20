@@ -7,10 +7,7 @@
 
 {% block content %}
   <div class="mx-auto max-w-4xl">
-    <div class="mb-8">
-      <h1 class="text-3xl font-bold mb-2">Create Custom Entry</h1>
-      <p class="text-gray-400">Add a custom media entry to your collection if it's not available in the database.</p>
-    </div>
+    {% include "app/components/module_banner.html" with module="create" heading="Create Custom Entry" caption="Add media that isn’t available in the database." only %}
     {# djlint:off #}
     <form method="post" class="space-y-6" x-data="{
   mediaType: '{{ initial_media_type|default:'youtube_video' }}',

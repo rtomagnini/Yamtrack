@@ -4,7 +4,7 @@
 {% block title %}YouTube Videos - Yamtrack{% endblock %}
 
 {% block content %}
-<h1 class="text-3xl font-bold mb-6">YouTube Videos</h1>
+{% include "app/components/module_banner.html" with module="youtube_video" heading="YouTube Videos" only %}
 
 <div x-data="{ search: '{{ search|escapejs }}', status: '{{ current_status|escapejs }}', sort: '{{ current_sort|escapejs }}', layout: '{{ current_layout|default:'grid'|escapejs }}', statusLabels: { all: 'All', watched: 'Watched', unwatched: 'Unwatched' }, sortLabels: { title: 'Title', air_date: 'Air date', runtime: 'Runtime', end_date: 'End date' }, openStatus: false, openSort: false }">
   <form id="youtube-filter-form" x-ref="filterForm" class="hidden"
