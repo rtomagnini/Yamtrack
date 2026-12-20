@@ -76,81 +76,39 @@
             chart_data["datasets"][0]["backgroundColor"].append(media_type_config.get_stats_color(media_type))
     chart_data["legend_labels"] = legend_labels
     return chart_data
-def get_top_tv_shows(user, start_date, end_date, limit=6):
-    """
-    Devuelve los TV Shows con mÃ¡s episodios vistos por el usuario en el periodo filtrado.
-    Agrupa por TV (Season.related_tv) donde source=manual o tmdb, suma episodios vistos.
-    Retorna lista: { 'title': ..., 'count': ..., 'item': ... }
-    """
-    from app.models import Episode, TV
-    from django.db.models import Count
-    filters = {
-        'related_season__related_tv__user': user,
-        'item__media_type': 'episode',
-        'item__source__in': ['tmdb', 'manual'],
-        'end_date__isnull': False,
-    }
-    if start_date:
-        filters['end_date__gte'] = start_date
-    if end_date:
-        filters['end_date__lte'] = end_date
 
-    qs = (
-        Episode.objects.filter(**filters)
-        .values('related_season__related_tv')
-        .annotate(count=Count('id'))
-        .order_by('-count')[:limit]
-    )
-    tv_ids = [row['related_season__related_tv'] for row in qs]
-    tvs = {tv.id: tv for tv in TV.objects.filter(id__in=tv_ids).select_related('item')}
-    result = []
-    for row in qs:
-        tv_obj = tvs.get(row['related_season__related_tv'])
-        if tv_obj:
-            result.append({
-                'title': tv_obj.item.title,
-                'count': row['count'],
-                'item': tv_obj.item,
+
+def category_rankings(user, user_media, start, end):
+    """Compute both rankings from one grouped query per category."""
+    sessions = GameSession.objects.filter(game__user=user)
+    if start and end:
+        sessions = sessions.filter(session_date__range=(start, end))
+
+    rankings = []
+    for heading, slug, unit, rows, parent in (
+        ("Games", "games", "Sessions", sessions, "game__item"),
+        ("TV Shows", "tv-shows", "Episodes", user_media["tv"], "related_season__related_tv__item"),
+        ("YouTube Channels", "youtube-channels", "Videos", user_media["youtube"], "related_season__related_tv__item"),
+    ):
+        groups = list(rows.values(
+            parent_id=models.F(f"{parent}_id"), parent_title=models.F(f"{parent}__title"),
+        ).annotate(plays=models.Count("pk"), minutes=models.Sum(_duration(rows, user))).order_by())
+        if not groups:
+            continue
+        modes = []
+        for metric, field, label in (("items", "plays", unit), ("time", "minutes", "Time")):
+            top = heapq.nsmallest(
+                5, (row for row in groups if row[field] and row[field] > 0),
+                key=lambda row: (-row[field], row["parent_title"], row["parent_id"]),
+            )
+            modes.append({
+                "metric": metric, "unit": label,
+                "entries": [{"title": row["parent_title"], "value": row[field]} for row in top],
             })
-    return result
+        rankings.append({"heading": heading, "id": f"top-{slug}", "modes": modes})
+    return rankings
 
-def get_top_youtube_channels(user, start_date, end_date, limit=6):
-    """
-    Devuelve los canales de YouTube con mÃ¡s episodios vistos por el usuario en el periodo filtrado.
-    Agrupa por TV (Season.related_tv) donde source=youtube, suma episodios vistos.
-    Retorna lista: { 'channel_name': ..., 'count': ..., 'item': ... }
-    """
-    from app.models import Episode, TV
-    from django.db.models import Count
-    filters = {
-        'related_season__related_tv__user': user,
-        'item__media_type': 'episode',
-        'item__source': 'youtube',
-        'end_date__isnull': False,
-    }
-    if start_date:
-        filters['end_date__gte'] = start_date
-    if end_date:
-        filters['end_date__lte'] = end_date
 
-    qs = (
-        Episode.objects.filter(**filters)
-        .values('related_season__related_tv')
-        .annotate(count=Count('id'))
-        .order_by('-count')[:limit]
-    )
-    tv_ids = [row['related_season__related_tv'] for row in qs]
-    tvs = {tv.id: tv for tv in TV.objects.filter(id__in=tv_ids).select_related('item')}
-    result = []
-    for row in qs:
-        tv_obj = tvs.get(row['related_season__related_tv'])
-        if tv_obj:
-            result.append({
-                'channel_name': tv_obj.item.title,
-                'count': row['count'],
-                'item': tv_obj.item,
-            })
-    return result
 def _duration(queryset, user):
     return runtime_expression(user) if queryset.model in (Episode, Movie) else models.F("minutes")
 

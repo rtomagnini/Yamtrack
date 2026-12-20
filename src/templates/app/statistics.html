@@ -304,22 +304,21 @@
             </div>
           </section>
         {% endif %}
-        {% if top_games or top_tv_shows or top_youtube_channels %}
-        <section id="most-watched" class="statistics-ranking theme-surface rounded-lg p-6" aria-labelledby="most-watched-title">
+        {% if category_rankings %}
+        <section id="most-watched" class="statistics-ranking theme-surface rounded-lg p-6"
+                 aria-labelledby="most-watched-title" x-data="{metric:'items'}">
           <div class="stats-subheading ranking-heading">
             <h2 id="most-watched-title">Top 5 by category</h2>
+            <div class="patterns-switch" role="group" aria-label="Rank categories by">
+              <button type="button" :aria-pressed="metric === 'items'" @click="metric='items'">Items</button>
+              <button type="button" :aria-pressed="metric === 'time'" @click="metric='time'">Time</button>
+            </div>
             <select id="ranking-type" aria-label="Top 5 category" hidden></select>
           </div>
           <div class="statistics-ranking-groups">
-            {% if top_games %}
-              {% include "app/components/statistics_ranking.html" with heading="Games" heading_id="top-games" unit="Minutes" entries=top_games empty_message="No games played" only %}
-            {% endif %}
-            {% if top_tv_shows %}
-              {% include "app/components/statistics_ranking.html" with heading="TV Shows" heading_id="top-tv-shows" unit="Episodes" entries=top_tv_shows empty_message="No TV shows watched" only %}
-            {% endif %}
-            {% if top_youtube_channels %}
-              {% include "app/components/statistics_ranking.html" with heading="YouTube Channels" heading_id="top-youtube-channels" unit="Videos" entries=top_youtube_channels empty_message="No YouTube channels watched" only %}
-            {% endif %}
+            {% for category in category_rankings %}
+              {% include "app/components/statistics_ranking.html" with category=category only %}
+            {% endfor %}
           </div>
         </section>
         {% endif %}
