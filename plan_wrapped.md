@@ -34,8 +34,8 @@ Objetivo: contar el año con historias breves y datos personales, fáciles de le
 
 ## Bloque 6 · Presentación y exportación
 
-- [ ] Revisar el orden de los capítulos, gestos, teclado, contraste, movimiento reducido y títulos largos. Evitar pantallas redundantes.
-- [ ] Tarjeta final descargable de 1080 × 1920 con portadas, favoritos, tiempo y récords. Prever imágenes ausentes o que no permitan exportación.
+- [x] Navegación táctil, selector móvil, atajos de teclado, contraste y movimiento reducido. Evitar repetir el ranking de series y conservar los resúmenes antiguos.
+- [x] Tarjeta final PNG de 1080 × 1920 con vista previa, descarga y menú nativo de compartir cuando esté disponible. La genera el navegador con los datos del resumen. Usar iniciales si las portadas faltan o no permiten exportación.
 
 ## Verificación por bloque
 

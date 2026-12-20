@@ -14,7 +14,9 @@
 .wrap-heading a, .wrap-heading span { font-size: .8rem; padding: .3rem .65rem; border-radius: 2rem; }
 .wrap-heading span, .wrap-heading a[aria-current] { background: #9284ee33; }
 .wrap-heading nav { flex-wrap: wrap; gap: .25rem; }
+.wrap-story { scroll-margin-top: calc(4.5rem + var(--header-inset, env(safe-area-inset-top))); }
 .wrap-controls { margin-bottom: .8rem; font-variant-numeric: tabular-nums; font-size: .8rem; }
+.wrap-jump { display: none; }
 .wrap-controls > button {
   flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%;
   font-size: 1.3rem; background: #9284ee25; line-height: 1;
@@ -139,7 +141,21 @@
 .facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
 .facts p { padding-top: .8rem; border-top: 1px solid #ffffff45; }
 .facts strong { display: block; font-size: clamp(1.2rem, 3cqw, 2.4rem); line-height: 1.15; color: var(--accent); margin-top: .4rem; }
-.finale { background: linear-gradient(125deg,#251355, #672dbc); }
+.finale {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 34%); align-items: center;
+  background: linear-gradient(125deg,#251355, #672dbc); column-gap: 5cqw;
+}
+.final-copy { display: grid; gap: clamp(.85rem, 2cqw, 1.65rem); }
+.wrap-card {
+  width: 100%; aspect-ratio: 9/16; border-radius: 1.15rem; border: 1px solid #ffffff50;
+  box-shadow: 0 1.25rem 3rem #180c4999; transform: rotate(3deg);
+}
+.wrap-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.wrap-actions .wrap-action { min-height: 2.85rem; padding: .7rem 1rem; text-decoration: none; }
+.wrap-actions .secondary { background: #21154d99; color: white; }
+.wrap-actions .secondary:hover { background: #251653; }
+.final-copy .note { min-height: 1.4em; }
+.scene h2:focus { outline-offset: .25rem; }
 .finale::before { opacity: .4; }
 .show-chart {
   --glow: #5530b1; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
@@ -243,6 +259,26 @@
 .milestone-card strong { display: block; line-height: 1.25; }
 .milestone-card small { color: #d3ddfb; font-size: .79rem; }
 @container (max-width: 40rem) {
+  .wrap-progress { display: none; }
+  .wrapped .wrap-jump {
+    appearance: none; -webkit-appearance: none; color-scheme: dark;
+    display: block; min-width: 0; width: 0; flex: 1; min-height: 2.75rem;
+    background: #271f45; color: #fff; padding: .45rem 1.8rem .45rem .65rem; border-radius: .75rem;
+    background-image: linear-gradient(45deg, transparent 50%, #dbd3fa 50%), linear-gradient(135deg, #dbd3fa 50%, transparent 50%);
+    background-position: right 1rem center, right .65rem center;
+    background-repeat: no-repeat; background-size: .35rem .35rem;
+    border: 1px solid #ffffff35; text-overflow: ellipsis; font-size: 1rem;
+  }
+  .wrap-controls > span { white-space: nowrap; }
+  .finale { grid-template-columns: minmax(0,1fr); justify-items: center; }
+  .final-copy { width: 100%; }
+  .wrap-card { width: min(57cqw, 14rem); transform: none; }
+  .wrap-actions .wrap-action { font-size: .85rem; padding-inline: .85rem; }
+  .wrap-actions.has-share a { width: 100%; justify-content: center; }
+  .wrap-actions .secondary { flex: 1; justify-content: center; }
+  .final-copy .facts { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; }
+  .final-copy .facts strong { font-size: 1.1rem; }
+  .final-copy .facts p { padding-top: .5rem; }
   .milestone-row, .milestone-head { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .35rem .85rem; font-size: .85rem; }
   .milestone-head span:first-child { grid-column: 1; }
   .milestone-row h3 { grid-column: 1/-1; }
@@ -279,8 +315,6 @@
   .show-feature p:last-child { font-size: .8rem; }
   .show-calendar { grid-template-columns: repeat(6,minmax(0,1fr)); }
   .show-calendar li { padding: .5rem 0; }
-  .wrap-progress { gap: .2rem; min-width: 0; }
-  .wrap-progress button { min-width: 0; padding: 0; }
   .opening, .time { grid-template-columns: minmax(0,1fr); }
   .opening { text-align: center; }
   .opening h1 { margin-top: .6rem; font-size: 10cqw; }
@@ -314,10 +348,10 @@
 @container (max-width: 23rem) {
   .wrapped-ranking img { width: 1.7rem; }
   .videos .wrapped-ranking img { display: none; }
-  .wrap-progress { gap: .2rem; }
   .facts { grid-template-columns: minmax(0,1fr); }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .wrap-card { animation: reveal-scene .35s ease-out both; }
   .scene { animation: reveal-scene .35s ease-out both; }
   .poster { animation: reveal-cover .5s ease-out both; }
   .months li span { transform-origin: bottom; animation: grow-bar .55s ease-out both; }

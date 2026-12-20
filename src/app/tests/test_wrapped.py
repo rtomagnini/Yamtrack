@@ -679,6 +679,40 @@ def test_youtube_category_lookup_batches_and_reuses_resolved_videos(settings):
         lookup.assert_not_called()
 
 
+def test_card_uses_snapshot_and_escapes_titles(client, django_user_model):
+    user = django_user_model.objects.create_user(username="share")
+    favorite = {
+        "title": "</script><script>unexpected()</script>",
+        "label": "Most-watched show",
+        "value": "5 episodes",
+        "notes": "private text",
+    }
+    AnnualWrapped.objects.create(
+        user=user,
+        year=2025,
+        period_end=CUTOFF.date(),
+        data={
+            "activity_count": 5,
+            "active_days": 3,
+            "estimated_minutes": 121,
+            "favorites": [favorite],
+            "habits": {"name": "Early Bird"},
+            "series": {"marathons": [{"title": "Show", "count": 5}]},
+            "counts": [{"label": "Episodes watched", "count": 5, "top": []}],
+        },
+    )
+    client.force_login(user)
+    response = client.get(reverse("wrapped_year", args=[2025]))
+    card = response.context["share_card"]
+    assert card["total"] == "2h 01min"
+    assert card["profile"] == "Early Bird"
+    assert card["episodes"] == 5
+    assert "notes" not in card["favorites"][0]
+    assert b"<script>unexpected()" not in response.content
+    assert b"Yamtrack-Wrapped-2025.png" in response.content
+    assert b"What you enjoyed" not in response.content
+
+
 def test_wrapped_is_private_and_serves_saved_snapshots(client, django_user_model):
     user = django_user_model.objects.create_user(username="owner")
     other = django_user_model.objects.create_user(username="other")

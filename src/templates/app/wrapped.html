@@ -1,10 +1,13 @@
 {% extends "base.html" %}
-{% load humanize l10n %}
+{% load humanize l10n static app_tags %}
 
 {% block title %}Wrapped {{ year|unlocalize }} · Yamtrack{% endblock title %}
 
 {% block extra_head %}
   <style>{% include "app/components/wrapped_styles.html" %}</style>
+  {% if data.activity_count %}
+    <script defer src="{% static 'js/wrapped.js' %}{% get_static_file_mtime 'js/wrapped.js' %}"></script>
+  {% endif %}
 {% endblock extra_head %}
 
 {% block content %}
@@ -21,42 +24,26 @@
       {% if recap.is_preview %}<span>Preview</span>{% endif %}
     </header>
     {% if data.activity_count %}
-      <div class="wrap-story" x-data="{
-        index: 0,
-        slides: [],
-        touch: null,
-        init() {
-          this.slides = Array.from(this.$el.querySelectorAll('[data-wrapped-slide]'));
-          this.show(0);
-        },
-        show(position) {
-          if (position < 0 || position >= this.slides.length) return;
-          this.index = position;
-          this.slides.forEach((slide, i) => { slide.hidden = i !== position; });
-        },
-        swipe(event) {
-          if (!this.touch) return;
-          const dx = event.changedTouches[0].clientX - this.touch.clientX;
-          const dy = event.changedTouches[0].clientY - this.touch.clientY;
-          this.touch = null;
-          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) {
-            this.show(this.index + (dx < 0 ? 1 : -1));
-          }
-        }
-      }" @keydown.left.prevent="show(index - 1)" @keydown.right.prevent="show(index + 1)">
+      {{ share_card|json_script:"wrapped-card-data" }}
+      <div class="wrap-story" x-data="wrappedStory" @keydown.window="navigate($event)">
         <nav class="wrap-controls" hidden :hidden="!slides.length" aria-label="Wrapped chapters">
           <button type="button" aria-label="Previous" @click="show(index - 1)" :disabled="index === 0">←</button>
           <div class="wrap-progress">
             <template x-for="(slide, position) in slides" :key="position">
-              <button type="button" :aria-label="slide.querySelector('h1,h2').textContent.trim()"
+              <button type="button" :aria-label="heading(slide)" :title="heading(slide)"
                       :aria-current="index === position ? 'step' : null"
                       :class="{passed: position < index}" @click="show(position)"></button>
             </template>
           </div>
+          <select class="wrap-jump" aria-label="Go to chapter" @change="show(Number($el.value))">
+            <template x-for="(slide, position) in slides" :key="position">
+              <option :value="position" :selected="position === index" x-text="heading(slide)"></option>
+            </template>
+          </select>
           <span aria-live="polite" x-text="(index + 1) + ' / ' + slides.length"></span>
           <button type="button" aria-label="Next" @click="show(index + 1)" :disabled="index === slides.length - 1">→</button>
         </nav>
-        <div aria-live="polite" @touchstart.passive="touch = $event.touches.length === 1 ? $event.touches[0] : null"
+        <div aria-live="polite" @touchstart.passive="startSwipe($event)"
              @touchend.passive="swipe($event)" @touchcancel="touch = null">
           <section class="scene opening" data-wrapped-slide>
             <div class="sleeve">
@@ -97,18 +84,18 @@
             {% include "app/components/wrapped_series.html" with series=data.series %}
           {% endif %}
           {% if library %}
-          <section class="scene library" data-wrapped-slide>
-            <h2>What you enjoyed</h2>
-            <div class="rankings">
-              {% for item in library %}
-                {% if item.top %}
-                  {% include "app/components/wrapped_ranking.html" with group=item ranking_label="Top titles" expanded=forloop.first only %}
-                {% else %}
-                  <p>{{ item.count|intcomma }} {{ item.label }}</p>
-                {% endif %}
-              {% endfor %}
-            </div>
-          </section>
+            <section class="scene library" data-wrapped-slide>
+              <h2>What you enjoyed</h2>
+              <div class="rankings">
+                {% for item in library %}
+                  {% if item.top %}
+                    {% include "app/components/wrapped_ranking.html" with group=item ranking_label="Top titles" expanded=forloop.first only %}
+                  {% else %}
+                    <p>{{ item.count|intcomma }} {{ item.label }}</p>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </section>
           {% endif %}
           {% if data.channels %}
             {% include "app/components/wrapped_channels.html" with channels=data.channels only %}
@@ -186,15 +173,24 @@
             {% include "app/components/wrapped_milestones.html" with rows=data.milestones only %}
           {% endif %}
           <section class="scene finale" data-wrapped-slide>
-            <p class="eyebrow">Yamtrack Wrapped · {{ year|unlocalize }}</p>
-            <h2>Your year at a glance</h2>
-            <div class="facts">
-              <p>Active days<strong>{{ data.active_days|intcomma }}</strong></p>
-              <p>Longest streak<strong>{{ data.longest_streak }} day{{ data.longest_streak|pluralize }}</strong></p>
-              <p>Estimated watch time<strong>{{ data.estimated_time }}</strong></p>
-              <p>Play and reading time<strong>{{ data.recorded_time }}</strong></p>
+            <div class="final-copy">
+              <p class="eyebrow">Yamtrack Wrapped · {{ year|unlocalize }}</p>
+              <h2>Your year at a glance</h2>
+              <div class="facts">
+                <p>Active days<strong>{{ data.active_days|intcomma }}</strong></p>
+                <p>Longest streak<strong>{{ data.longest_streak }} day{{ data.longest_streak|pluralize }}</strong></p>
+                <p>Estimated watch time<strong>{{ data.estimated_time }}</strong></p>
+                <p>Play and reading time<strong>{{ data.recorded_time }}</strong></p>
+              </div>
+              <div class="wrap-actions" :class="{ 'has-share': canShare }" x-cloak>
+                <a class="wrap-action" x-show="cardUrl" :href="cardUrl" download="Yamtrack-Wrapped-{{ year|unlocalize }}.png">Download PNG <span aria-hidden="true">↓</span></a>
+                <button class="wrap-action secondary" type="button" x-show="canShare" @click="share()">Share</button>
+                <button class="wrap-action" type="button" x-show="!preparing && !cardUrl" @click="prepare()">Retry</button>
+                <button type="button" class="wrap-action secondary" @click="show(0)">Replay <span aria-hidden="true">↻</span></button>
+              </div>
+              <p class="note" role="status" x-cloak x-text="message"></p>
             </div>
-            <button type="button" class="wrap-action" x-cloak @click="show(0)">Replay <span>↻</span></button>
+            <img class="wrap-card" x-show="cardUrl" x-cloak :src="cardUrl || null" alt="Preview of your downloadable Yamtrack Wrapped card">
           </section>
         </div>
       </div>
