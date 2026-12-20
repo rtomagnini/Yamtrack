@@ -95,12 +95,14 @@ def extract_video_id(youtube_url):
     - https://youtu.be/dQw4w9WgXcQ
     - https://m.youtube.com/watch?v=dQw4w9WgXcQ
     - https://www.youtube.com/embed/dQw4w9WgXcQ
+    - https://www.youtube.com/live/dQw4w9WgXcQ?si=...
     """
     if not youtube_url:
         return None
     
     # YouTube URL patterns
     patterns = [
+        r'^(?:https?://)?(?:(?:www|m)\.)?youtube\.com/live/([A-Za-z0-9_-]{11})/?(?:[?#]|$)',
         r'(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)',
         r'youtube\.com\/watch\?.*v=([^&\n?#]+)',
     ]

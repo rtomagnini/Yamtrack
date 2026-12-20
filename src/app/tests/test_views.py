@@ -1711,6 +1711,34 @@ class CreateEntryViewTests(TestCase):
         self.assertEqual(movie.progress, 1)
         self.assertEqual(movie.user, self.user)
 
+    def test_create_youtube_video_from_live_link(self):
+        video_id = "AbC-12_xY90"
+        url = f"https://www.youtube.com/live/{video_id}?si=share&t=42"
+        video = {
+            "video_id": video_id, "title": "Live replay", "published_date": "2026-03-10",
+            "channel_id": "UCExample", "duration_minutes": 64,
+        }
+        with (
+            patch("app.providers.youtube.fetch_video_metadata", return_value=video) as fetch,
+            patch("app.providers.youtube.fetch_channel_metadata", return_value={"title": "Channel"}),
+            patch.object(Item, "fetch_releases"),
+        ):
+            result = self.client.post(
+                reverse("extract_url_metadata"), {"url": url}, content_type="application/json",
+            )
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()["metadata"]["youtube_video_id"], video_id)
+            fetch.assert_called_once_with(video_id)
+            fetch.reset_mock()
+            response = self.client.post(reverse("create_entry"), {
+                "media_type": "youtube_video", "title": video["title"], "youtube_url": url,
+            })
+            self.assertEqual(response.status_code, 302)
+            fetch.assert_called_once_with(video_id)
+        item = Item.objects.get(youtube_video_id=video_id)
+        self.assertEqual(item.runtime, 64)
+        self.assertEqual(item.season_number, 2026)
+
     def test_create_entry_post_tv(self):
         """Test creating a TV show entry."""
         form_data = {
