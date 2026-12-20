@@ -166,26 +166,51 @@
       {% include "app/components/music.html" %}
     {% endif %}
     {% if activity_data.active_days %}
-    <details class="activity-patterns theme-surface rounded-lg p-6">
-      <summary>Activity patterns <span aria-hidden="true">⌄</span></summary>
-      <div class="pattern-facts">
-        {% if activity_data.stats.most_active_day %}
-          <span>Most active weekday &middot; {{ activity_data.stats.most_active_day }} ({{ activity_data.stats.most_active_day_percentage }}% of time{% if activity_data.extended %}, 28 days ending {{ end_date|date:"M j" }}{% endif %})</span>
-        {% endif %}
-        <span>{{ activity_data.active_days }} active day{{ activity_data.active_days|pluralize }}</span>
-        {% if activity_data.peak_hour != None %}<span>Peak hour &middot; {{ activity_data.peak_hour|stringformat:"02d" }}:00</span>{% endif %}
-        {% if activity_data.peak %}<span>Peak &middot; {{ activity_data.peak|date:"M j, Y" }} ({{ activity_data.peak_count }})</span>{% endif %}
-      </div>
-      {% for heading, bars, maximum in activity_data.patterns %}
-        {% if maximum %}
-          <h3>{{ heading }}</h3>
-          <div class="pattern-bars{% if heading == 'By hour' %} hourly-bars{% endif %}" tabindex="0" role="group" aria-label="{{ heading }}">
-            {% for label, amount in bars %}
-              <span{% if not amount %} class="quiet-bar"{% endif %}>{{ amount }}<i style="height: {% widthratio amount maximum 68 %}px"></i>{{ label }}</span>
+    <details class="activity-patterns theme-surface" x-data="{group: {% if activity_data.active_days == 1 %}1{% else %}0{% endif %}}">
+      <summary class="stats-banner patterns-banner">
+        <span class="patterns-title">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg>
+          Activity patterns
+        </span>
+        <svg class="patterns-wave" viewBox="0 0 280 90" aria-hidden="true">
+          <path d="M2 50 C32 50 30 25 48 25 S70 67 90 67 S112 12 132 12 S154 72 174 72 S196 22 216 22 S243 55 278 45"/>
+          <path d="M2 55 C29 67 36 42 48 42 S72 59 90 59 S112 26 132 26 S156 61 174 61 S196 12 216 12 S238 67 278 42"/>
+        </svg>
+        <svg class="patterns-toggle" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="patterns-body">
+        <dl class="patterns-facts">
+          <div><dt>Active days</dt><dd>{{ activity_data.active_days }}</dd></div>
+          <div><dt>Peak hour</dt><dd>{{ activity_data.peak_hour|stringformat:"02d" }}:00</dd></div>
+          <div><dt>Most activities</dt><dd>{{ activity_data.peak|date:"M j, Y" }}</dd><small>{{ activity_data.peak_count }} activit{{ activity_data.peak_count|pluralize:"y,ies" }}</small></div>
+          {% if activity_data.stats.most_active_day %}
+            <div><dt>Most time spent</dt><dd>{{ activity_data.stats.most_active_day }}</dd>
+              <small>{{ activity_data.stats.most_active_day_percentage }}% of time{% if activity_data.extended %} · 28 days ending {{ end_date|date:"M j" }}{% endif %}</small>
+            </div>
+          {% endif %}
+        </dl>
+        <div class="stats-subheading">
+          <h3>Activities</h3>
+          <div class="patterns-switch" role="group" aria-label="Group activities by">
+            {% for heading, bars, maximum in activity_data.patterns %}
+              <button type="button" :aria-pressed="group === {{ forloop.counter0 }}" @click="group = {{ forloop.counter0 }}">{{ heading|cut:"By "|capfirst }}</button>
             {% endfor %}
           </div>
-        {% endif %}
-      {% endfor %}
+        </div>
+        {% for heading, bars, maximum in activity_data.patterns %}
+          <div x-show="group === {{ forloop.counter0 }}" x-cloak
+               class="pattern-plot{% if heading == 'By hour' %} patterns-hours{% elif heading == 'By month' %} patterns-months{% endif %}"
+               role="group" aria-label="{{ heading }}" tabindex="0">
+            {% for label, amount in bars %}
+              <div{% if amount == maximum %} class="peak"{% endif %}>
+                <strong>{% if amount %}{{ amount }}{% endif %}</strong>
+                <i style="height:{% widthratio amount maximum 100 %}%"></i>
+                <small>{{ label }}</small>
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
     </details>
     {% endif %}
     {% if wrapped_years %}
@@ -204,56 +229,38 @@
         <div class="history-mosaic" aria-hidden="true"></div>
       </header>
       <div class="calendar-scroll" role="region" aria-label="Activity by day" tabindex="0">
-        <div class="activity-calendar">
-          <!-- Months row -->
-          <div class="flex mb-2 pl-[36.68px]">
+        <div class="activity-calendar" style="--weeks:{{ activity_data.calendar_weeks|length }}">
+          <div class="history-months">
             {% for month, week_count in activity_data.months %}
-              <div class="text-xs text-gray-400"
-                   style="width: calc({{ week_count }} * 1rem + {{ week_count }} * 0.25rem)">{{ month }}</div>
+              <span style="grid-column:span {{ week_count }}"{% if week_count == 1 %} class="partial-month"{% endif %}>{{ month }}</span>
             {% endfor %}
           </div>
-
-          <!-- Graph wrapper -->
-          <div class="flex">
-            <!-- Weekday labels -->
-            <div class="history-axis flex flex-col justify-between pr-2 text-sm text-gray-400">
-              <div class="h-4 flex items-center">Mon</div>
-              <div class="h-4"></div>
-              <div class="h-4 flex items-center">Wed</div>
-              <div class="h-4"></div>
-              <div class="h-4 flex items-center">Fri</div>
-              <div class="h-4"></div>
-              <div class="h-4 flex items-center">Sun</div>
+          <div class="history-grid">
+            <div class="history-axis">
+              <span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span>Sun</span>
             </div>
-
-            <!-- Weeks grid -->
-            <div class="flex gap-1">
-              {% for week in activity_data.calendar_weeks %}
-                <div class="flex flex-col gap-1">
-                  {% for day in week %}
-                    {% if day.future %}
-                      <div class="w-4 h-4 rounded-sm border border-gray-600 opacity-40"
-                           title="{{ day.date }}: Future day"></div>
-                    {% else %}
-                      <a href="?start-date={{ day.date }}&amp;end-date={{ day.date }}#media-timeline"
-                         data-day="{{ day.date }}" aria-label="{{ day.date }}: {{ day.count }} activit{{ day.count|pluralize:'y,ies' }}"
-                         class="activity-level w-4 h-4 rounded-sm transition-colors duration-200 hover:ring-2 hover:ring-white {% if day.level == 0 %}theme-raised{% elif day.level == 1 %}bg-indigo-700{% elif day.level == 2 %}bg-indigo-600{% elif day.level == 3 %}bg-indigo-500{% elif day.level == 4 %}bg-indigo-400{% endif %}"
-                         ></a>
-                    {% endif %}
-                  {% endfor %}
-                </div>
-              {% endfor %}
-            </div>
+            {% for week in activity_data.calendar_weeks %}
+              <div class="history-week">
+                {% for day in week %}
+                  {% if day.future %}
+                    <span class="history-future" title="{{ day.date }}: Future day"></span>
+                  {% else %}
+                    <a href="?start-date={{ day.date }}&amp;end-date={{ day.date }}#media-timeline"
+                       data-day="{{ day.date }}" aria-label="{{ day.date }}: {{ day.count }} activit{{ day.count|pluralize:'y,ies' }}"
+                       class="activity-level level-{{ day.level }}">{% if day.count %}<span>{{ day.count }}</span>{% endif %}</a>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            {% endfor %}
           </div>
         </div>
-
       </div>
         <div class="history-legend">
           <span>0{% if not activity_data.max_items %} activities{% endif %}</span>
           <div class="w-4 h-4 rounded-sm theme-raised"></div>
           {% if activity_data.max_items %}
             {% for level in activity_data.legend_levels %}
-              <div class="activity-level w-4 h-4 rounded-sm {% if level == 1 %}bg-indigo-700{% elif level == 2 %}bg-indigo-600{% elif level == 3 %}bg-indigo-500{% elif level == 4 %}bg-indigo-400{% endif %}"></div>
+              <div class="activity-level w-4 h-4 rounded-sm level-{{ level }}"></div>
             {% endfor %}
             <span>{{ activity_data.max_items }} activit{{ activity_data.max_items|pluralize:"y,ies" }}</span>
           {% endif %}
