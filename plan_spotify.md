@@ -1,0 +1,36 @@
+# Música de Spotify en Yamtrack
+
+El objetivo es consultar el tiempo de escucha y los favoritos en Statistics y Wrapped. Mantener la Home, el Current Streak y los totales audiovisuales actuales. Sin dependencia de Last.fm.
+
+## 1. Importar el historial ampliado de Spotify (B)
+
+- Solicitar el [historial de streaming ampliado](https://www.spotify.com/account/privacy/) y usar una muestra local para validar el formato. No subir datos personales al repositorio.
+- Añadir a Settings → Import la selección de varios JSON. Procesarlos por lotes con Celery, mostrar fechas cubiertas, registros añadidos, duplicados y errores. Revisar el límite de 20 MB por petición de Nginx y enviar los ficheros por separado.
+- Guardar por usuario cada escucha musical con fecha de fin UTC, URI de pista si existe, título, artista, álbum, milisegundos reproducidos y salto si consta. Excluir podcasts y audiolibros. Descartar IP, datos de dispositivo y archivos temporales.
+- Indexar por usuario y fecha. Evitar duplicados al reimportar mediante una huella de usuario, pista, fecha de fin y tiempo escuchado. Conservar repeticiones legítimas.
+- Sumar los milisegundos reales antes de redondear. Agrupar por fecha local de Yamtrack. Propuesta inicial para los rankings por reproducciones: contar escuchas de al menos 30 segundos y mantener todos los segundos en el tiempo total.
+
+## 2. Statistics
+
+- Añadir Music con el filtro de fechas existente, tiempo escuchado, reproducciones, canciones únicas, artistas y álbumes. Mostrar hasta qué fecha hay datos.
+- Mostrar evolución diaria o mensual y top 5 de canciones, artistas y álbumes por minutos o reproducciones. Enlazar a Spotify mediante la URI disponible.
+- Calcular los agregados en la base de datos. Dejar para después la Timeline agrupada por día con detalle bajo demanda.
+
+## 3. Wrapped
+
+- Precalcular un bloque opcional `music` en el JSON de `AnnualWrapped`. Incluir tiempo total, favoritos y hábitos por hora y día. Omitir las pantallas si faltan datos. Abrir sin consultas externas.
+- Respetar el corte actual del 28 de diciembre a las 00:00. Si el historial llega tarde, permitir previsualizar y confirmar la regeneración del año elegido, conservando el resto del resumen. Nunca sobrescribir automáticamente un Wrapped publicado.
+
+## 4. Sincronización directa opcional (A + B)
+
+La [política de Spotify para proyectos personales](https://developer.spotify.com/personal/documentation/policy), sección III.13 de la versión con vigencia desde el 7 de enero de 2027, restringe el cálculo de métricas de escucha con datos de la plataforma. No se ha identificado una excepción personal. Mantener las estadísticas basadas en la exportación y dejar la automatización para métricas pendiente de confirmar permiso.
+
+- Si se autoriza el uso, conectar mediante OAuth con `user-read-recently-played`. Consultar [Recently Played](https://developer.spotify.com/documentation/web-api/reference/get-recently-played) con Celery Beat cada 15 minutos, paginación, solapamiento y control de duplicados. Hay un máximo de 50 pistas por petición y no se garantiza recuperar todo el historial.
+- Tratar los registros de la API como provisionales. La duración de la pista no equivale al tiempo escuchado. Al importar otra exportación, conciliar por pista y marcas temporales, priorizar el historial oficial y comprobar que no se duplica ninguna escucha.
+
+## 5. Validación y despliegue en K10
+
+- Probar importaciones repetidas y solapadas, saltos, canciones repetidas, cambios de día y año, usuarios aislados y Wrapped previos. Contrastar totales con una muestra conocida y medir rendimiento con varios años.
+- Reutilizar Django, Celery y Redis. Para la importación basta con desplegar la imagen, aplicar migraciones y verificar que el worker pueda leer los archivos temporales. Sin credenciales de Spotify ni contenedores adicionales para esta fase.
+
+[Campos del historial ampliado según Spotify](https://support.spotify.com/us/article/understanding-my-data/)
