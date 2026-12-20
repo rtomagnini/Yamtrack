@@ -20,11 +20,126 @@ from app.models import (
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
 from app.wrapped import generate_wrapped
+from app.wrapped_series import Screening, _marathons, _runs
 
 pytestmark = pytest.mark.django_db
 
 MADRID = ZoneInfo("Europe/Madrid")
 CUTOFF = datetime(2026, 12, 28, tzinfo=MADRID)
+
+
+def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
+    user = django_user_model.objects.create_user(username="shows")
+    start = datetime(2026, 1, 31, 23, 30, tzinfo=MADRID)
+    for key, minutes, offsets in [
+        ("1", 30, [0, 75, 105, 1440, 2880]),
+        ("2", 100, [-720, 4320]),
+        ("3", None, [5760]),
+    ]:
+        fields = {"source": "manual", "media_id": key, "title": f"Show {key}"}
+        item = Item.objects.create(media_type="tv", **fields)
+        show = TV.objects.bulk_create([TV(user=user, item=item)])[0]
+        if key == "1":
+            ItemMetadataOverride.objects.create(
+                user=user,
+                item=item,
+                backdrop_url="https://example.com/wide.jpg",
+            )
+        for season_number in (1, 2):
+            fields["season_number"] = season_number
+            season_item = Item.objects.create(media_type="season", **fields)
+            season = Season.objects.bulk_create(
+                [Season(user=user, related_tv=show, item=season_item)]
+            )[0]
+            for number, offset in enumerate(
+                offsets[:2] if season_number == 1 else offsets[2:], 1
+            ):
+                episode = Item.objects.create(
+                    media_type="episode",
+                    episode_number=number,
+                    runtime=minutes,
+                    **fields,
+                )
+                Episode.objects.bulk_create(
+                    [
+                        Episode(
+                            related_season=season,
+                            item=episode,
+                            end_date=start + timedelta(minutes=offset),
+                        )
+                    ]
+                )
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        data = generate_wrapped(user, 2026).data
+    story = data["series"]
+    assert data["counts"][0]["top"][0]["title"] == "Show 1"
+    assert [row["title"] for row in story["by_time"]] == ["Show 2", "Show 1"]
+    assert story["share"] == 57
+    (marathon,) = story["marathons"]
+    assert (marathon["first"], marathon["last"], marathon["minutes"]) == (
+        "S01E01",
+        "S02E01",
+        90,
+    )
+    assert marathon["background"] == "https://example.com/wide.jpg"
+    companion = story["companion"]
+    assert (companion["days"], companion["streak"], companion["months"]) == (3, 3, 2)
+    assert [month["days"] for month in companion["calendar"][:2]] == [1, 2]
+    client.force_login(user)
+    page = client.get(reverse("wrapped_year", args=[2026]))
+    assert page.status_code == 200
+    for text in (
+        b"Your top shows",
+        b"Just one more episode",
+        b"3 <span>days together",
+        b"S02E01",
+    ):
+        assert text in page.content
+
+
+@pytest.mark.parametrize(
+    "interrupt",
+    [
+        Screening(CUTOFF),
+        Screening(CUTOFF, 2, 30),
+        Screening(CUTOFF, 1, None),
+        Screening(CUTOFF, 1, 0),
+        Screening(CUTOFF + timedelta(minutes=1), 1, 60),
+        Screening(CUTOFF - timedelta(minutes=30), 1, 30),
+    ],
+)
+def test_marathon_breaks_on_interruption_batch_or_unreliable_time(interrupt):
+    events = [
+        Screening(CUTOFF + timedelta(minutes=offset), 1, 30)
+        for offset in (-60, -30, 30, 60)
+    ]
+    assert not list(_runs([interrupt, *events]))
+
+
+def test_marathon_accepts_45_minute_break_but_not_46():
+    events = [
+        Screening(CUTOFF + timedelta(minutes=offset), 1, 30)
+        for offset in (181, 151, 75, 45, 0)
+    ]
+    (run,) = _runs(events)
+    assert len(run) == 3
+
+
+def test_marathon_top_five_breaks_ties_by_duration_then_date():
+    from types import SimpleNamespace
+
+    show = Item(title="Series", media_id="1")
+    screenings = []
+    for day, minutes in enumerate([20, 30, 30, 25, 50, 40], start=1):
+        start = datetime(2026, 1, day, 9, tzinfo=UTC)
+        screenings.extend(
+            Screening(start + timedelta(minutes=minutes * n), 1, minutes, 1, n)
+            for n in range(1, 4)
+        )
+    with timezone.override(MADRID):
+        rows = _marathons(screenings[::-1], {1: SimpleNamespace(item=show)}, None)
+    assert [row["minutes"] for row in rows] == [150, 120, 90, 90, 75]
+    assert [row["date"] for row in rows[2:4]] == ["Jan 2", "Jan 3"]
 
 
 def test_snapshot_counts_dated_activity_and_freezes_at_publication(django_user_model):

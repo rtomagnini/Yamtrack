@@ -4,10 +4,10 @@ Objetivo: contar el año con historias breves y datos personales, fáciles de le
 
 ## Bloque 1 · Series
 
-- [ ] Top 5 alternable por episodios y por tiempo, con portadas, cifras y cuota del tiempo conocido. Agrupar temporadas de la misma serie y excluir YouTube.
-- [ ] Top 5 de maratones. Destacar la ganadora con su fondo o portada, fecha, episodios y duración estimada. Contar sesiones de tres o más episodios de la misma serie, con pausas de hasta 45 minutos. Admitir cambios de temporada y medianoche. Cortar por película, otra serie, marcas simultáneas o tiempos insuficientes para estimar la continuidad.
-- [ ] Serie que más días distintos acompañó al usuario, racha de días consecutivos y meses con actividad. Mostrar los récords de otras series si son distintos.
-- [ ] Comprobar límites temporales, registros en lote, empates, datos incompletos, móvil y compatibilidad con el JSON anterior.
+- [x] Top 5 alternable por episodios y por tiempo, con portadas, cifras y cuota del tiempo conocido. Agrupar temporadas de la misma serie y excluir YouTube.
+- [x] Top 5 de maratones. Destacar la ganadora con su fondo o portada, fecha, episodios y duración estimada. Contar sesiones de tres o más episodios de la misma serie, con pausas de hasta 45 minutos. Admitir cambios de temporada y medianoche. Cortar por película, otra serie, episodio repetido, marcas simultáneas o tiempos insuficientes para estimar la continuidad.
+- [x] Serie que más días distintos acompañó al usuario, racha de días consecutivos y meses con actividad. Mostrar los récords de otras series si son distintos.
+- [x] Comprobar límites temporales, registros en lote, empates, datos incompletos, móvil y compatibilidad con el JSON anterior.
 
 ## Bloque 2 · Hábitos y récords
 

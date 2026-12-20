@@ -1,0 +1,66 @@
+<section class="scene show-chart" data-wrapped-slide x-data="{ timed: false }">
+  <div>
+    <p class="eyebrow">On your screen</p>
+    <h2>Your top shows</h2>
+    {% if series.by_time %}
+      <div class="show-switch" role="group" aria-label="Rank shows by" x-cloak>
+        <button type="button" :aria-pressed="!timed" @click="timed = false">Episodes</button>
+        <button type="button" :aria-pressed="timed" @click="timed = true">Watch time</button>
+      </div>
+      <p class="show-share"><b>{{ series.share }}%</b> of your known series time went to <strong>{{ series.by_time.0.title }}</strong>.</p>
+    {% endif %}
+  </div>
+  {% include "app/components/wrapped_show_list.html" with rows=series_top order="episodes" only %}
+  {% if series.by_time %}
+    {% include "app/components/wrapped_show_list.html" with rows=series.by_time order="time" only %}
+  {% endif %}
+</section>
+
+{% with winner=series.marathons.0 %}
+  {% if winner %}
+    <section class="scene show-run" data-wrapped-slide>
+      {% if winner.background %}<img class="show-background" src="{{ winner.background }}" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$el.hidden = true">{% endif %}
+      <p class="eyebrow">Your longest marathon · {{ winner.date }}</p>
+      <h2>Just one more episode…</h2>
+      <div class="show-feature">
+        {% if winner.image %}<img src="{{ winner.image }}" alt="" loading="lazy" @error="$el.hidden = true">{% endif %}
+        <div>
+          <strong>{{ winner.title }}</strong>
+          <p class="show-stat">{{ winner.count }} <span>in a row</span></p>
+          <p>{{ winner.time }}{% if winner.first and winner.last %} · {{ winner.first }} → {{ winner.last }}{% endif %}</p>
+        </div>
+      </div>
+      {% if series.marathons|length > 1 %}
+        <ol class="show-runners" start="2">
+          {% for row in series.marathons|slice:"1:" %}
+            <li><b>0{{ forloop.counter|add:1 }}</b><strong>{{ row.title }}</strong><span>{{ row.date }}</span><span>{{ row.count }} eps · {{ row.time }}</span></li>
+          {% endfor %}
+        </ol>
+      {% endif %}
+      <p class="note">Estimated from episode lengths and finish times, with breaks of up to 45 minutes.</p>
+    </section>
+  {% endif %}
+{% endwith %}
+
+{% with show=series.companion %}
+  {% if show %}
+    <section class="scene show-days" data-wrapped-slide>
+      {% if show.background %}<img class="show-background" src="{{ show.background }}" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$el.hidden = true">{% endif %}
+      <p class="eyebrow">Your constant companion</p>
+      <h2>{{ show.title }}</h2>
+      <p class="show-stat">{{ show.days }} <span>days together</span></p>
+      <ol class="show-calendar" aria-label="Days watched per month">
+        {% for month in show.calendar %}
+          <li {% if month.days %}class="active"{% endif %}>
+            <span>{{ month.label }}</span>
+            <b>{{ month.days|default:"–" }}</b>
+          </li>
+        {% endfor %}
+      </ol>
+      <p>{{ show.months }} active month{{ show.months|pluralize }} · Longest streak of {{ show.streak }} day{{ show.streak|pluralize }}</p>
+      {% for record in show.other %}
+        <p class="note">Series record · <strong>{{ record.title }}</strong> · {{ record.value }} {{ record.label }}</p>
+      {% endfor %}
+    </section>
+  {% endif %}
+{% endwith %}

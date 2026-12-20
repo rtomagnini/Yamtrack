@@ -20,6 +20,7 @@ from app.models import (
 )
 from app.providers.youtube import video_categories, video_id_from_thumbnail
 from app.statistics import calculate_streaks, get_consumption_querysets
+from app.wrapped_series import Screening, series_stories
 
 
 def publication_date(year):
@@ -95,10 +96,7 @@ def _ranked_group(user, label, titles, *, by_time=False):
         "distinct": len(ordered),
         "minutes": minutes,
         "time": minutes_to_hhmm(minutes) if minutes else "",
-        "top": [
-            _ranked_title(user, activity)
-            for activity in ordered[:5]
-        ],
+        "top": [_ranked_title(user, activity) for activity in ordered[:5]],
     }
 
 
@@ -147,6 +145,7 @@ def _build_summary(user, year, end):
     ranking_items = {}
     ratings = {}
     days = Counter()
+    screenings = []
     estimated = recorded = 0
 
     for event, model, day in _activity(user, year, end):
@@ -164,7 +163,18 @@ def _build_summary(user, year, end):
             media = event.related_season.related_tv or event.related_season
             rankings[group][media.item_id] += 1
             ranking_items[media.item_id] = media.item
+            if not is_youtube:
+                screenings.append(
+                    Screening(
+                        event.end_date,
+                        media.item_id,
+                        minutes,
+                        event.related_season.item.season_number,
+                        event.item.episode_number,
+                    )
+                )
         elif model is Movie:
+            screenings.append(Screening(event.end_date))
             label = "Movies watched"
             media = event
         elif model is GameSession:
@@ -202,7 +212,11 @@ def _build_summary(user, year, end):
     ]
     videos = activity_titles["YouTube videos watched"]
     youtube_categories = _youtube_breakdown(user, videos)
+    shows = activity_titles["Episodes watched"]
+    timed = {key: title for key, title in shows.items() if title.minutes}
+    by_time = _ranked_group(user, "Series", timed, by_time=True)["top"]
     return {
+        "series": series_stories(user, shows, screenings, by_time),
         "activity_count": sum(days.values()),
         "active_days": len(days),
         "peak_day": peak_day.strftime("%B %d").replace(" 0", " ") if peak_day else "",

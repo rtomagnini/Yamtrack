@@ -93,6 +93,9 @@
               </ul>
             </section>
           {% endif %}
+          {% if data.series %}
+            {% include "app/components/wrapped_series.html" with series=data.series %}
+          {% endif %}
           <section class="scene library" data-wrapped-slide>
             <h2>What you enjoyed</h2>
             <div class="rankings">
