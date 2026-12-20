@@ -1,0 +1,65 @@
+{% load l10n %}
+<section class="scene premiere">
+  <div class="premiere-copy">
+    <p class="premiere-badge">{% if is_pending %}Almost ready{% else %}Coming soon{% endif %}</p>
+    <h1>Your year,<br><em>wrapped.</em></h1>
+    {% if is_pending %}
+      <p class="premiere-date">Your Wrapped is being prepared.</p>
+    {% else %}
+      <p class="premiere-date">
+        <time datetime="{{ publication_date|date:'Y-m-d' }}">{{ publication_date|date:"j F" }}</time>
+        <span>{{ days_to_release }} day{{ days_to_release|pluralize }} to go</span>
+      </p>
+    {% endif %}
+    {% if previous_wrapped %}
+      <a class="wrap-action" href="{% url 'wrapped_year' previous_wrapped %}">
+        Replay {{ previous_wrapped|unlocalize }}
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 19 19 5M6 5h13v13"/>
+        </svg>
+      </a>
+    {% endif %}
+  </div>
+  <div class="premiere-art" aria-hidden="true">
+    <svg viewBox="0 0 480 490" fill="none">
+      <defs>
+        <linearGradient id="pass-paper" x2="1" y2="1">
+          <stop stop-color="#f2eaff"/><stop offset=".48" stop-color="#c5a5ff"/><stop offset="1" stop-color="#f8a7dd"/>
+        </linearGradient>
+        <pattern id="pass-bars" width="31" height="48" patternUnits="userSpaceOnUse">
+          <path fill="#211442" d="M0 0h5v48H0zM8 0h2v48H8zM14 0h8v48h-8zM25 0h3v48h-3z"/>
+        </pattern>
+        <path id="pass-shape" d="M18 0H258Q276 0 276 18V319a15 15 0 0 0 0 30v61q0 18-18 18H18q-18 0-18-18v-61a15 15 0 0 0 0-30V18Q0 0 18 0Z"/>
+        <path id="pass-star" d="M0-32Q3-3 32 0Q3 3 0 32Q-3 3-32 0Q-3-3 0-32" fill="#edffae"/>
+      </defs>
+      <g transform="translate(83 36) rotate(-12 138 214)">
+        <use href="#pass-shape" fill="#ff865b"/>
+        <path d="M20 20h236v285H20z" stroke="#35173c" stroke-width="3"/>
+        <path d="M23 334h230" stroke="#35173c" stroke-width="3" stroke-dasharray="6 6"/>
+      </g>
+      <g transform="translate(121 28) rotate(10 138 214)">
+        <use href="#pass-shape" fill="url(#pass-paper)"/>
+        <g fill="#211442" font-weight="850">
+          <text x="20" y="37" font-size="18" letter-spacing="-.7">Yamtrack</text>
+          <text x="256" y="36" text-anchor="end" font-size="12" letter-spacing="1.6">WRAPPED</text>
+          <text x="14" y="134" font-size="100" letter-spacing="-7" textLength="244" lengthAdjust="spacingAndGlyphs">{{ year|unlocalize }}</text>
+          <rect x="18" y="153" width="240" height="154" rx="12"/>
+        </g>
+        <g transform="translate(138 230)" stroke="#b09bff" stroke-width="2">
+          {% for ring in "123456789" %}<ellipse rx="104" ry="33" transform="scale(1 .65) rotate({% widthratio forloop.counter0 1 20 %})"/>{% endfor %}
+        </g>
+        <circle cx="138" cy="230" r="44" fill="#d3ff72"/>
+        <path d="M128 210 157 230 128 250Z" fill="#211442" stroke="#211442" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M22 334h232" stroke="#211442" stroke-width="2" stroke-dasharray="6 6"/>
+        <path d="M20 361h151v43H20z" fill="url(#pass-bars)"/>
+        <g fill="#211442" text-anchor="middle" font-weight="850">
+          <text x="221" y="388" font-size="36">{{ publication_date|date:"d" }}</text>
+          <text x="222" y="407" font-size="15" letter-spacing="3">{{ publication_date|date:"M"|upper }}</text>
+        </g>
+      </g>
+      <use href="#pass-star" transform="translate(57 61) scale(.8)"/>
+      <use href="#pass-star" transform="translate(427 343)"/>
+      <use href="#pass-star" transform="translate(451 305) scale(.38)"/>
+    </svg>
+  </div>
+</section>

@@ -103,6 +103,8 @@ def wrapped(request, year=None):
             "year": year,
             "period_start": date(year, 1, 1),
             "publication_date": release,
+            "days_to_release": (release - today).days,
+            "previous_wrapped": max((y for y in archive if y < year), default=None),
             "is_pending": today >= release,
             "archive": sorted(archive, reverse=True) if len(archive) > 1 else [],
         },

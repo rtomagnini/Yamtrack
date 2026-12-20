@@ -194,18 +194,14 @@
           </section>
         </div>
       </div>
-    {% else %}
+    {% elif recap %}
       <section class="scene">
         <p class="eyebrow">{{ year|unlocalize }}</p>
         <h1>Your year in media</h1>
-        {% if recap %}
-          <p>No activity recorded from {{ period_start|date:"j F" }} to {{ recap.period_end|date:"j F" }}.</p>
-        {% elif is_pending %}
-          <p>Your Wrapped is being prepared.</p>
-        {% else %}
-          <p>Available on {{ publication_date|date:"j F" }}.</p>
-        {% endif %}
+        <p>No activity recorded from {{ period_start|date:"j F" }} to {{ recap.period_end|date:"j F" }}.</p>
       </section>
+    {% else %}
+      {% include "app/components/wrapped_soon.html" %}
     {% endif %}
   </div>
 {% endblock content %}

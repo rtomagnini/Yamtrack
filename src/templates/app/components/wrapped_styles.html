@@ -47,6 +47,45 @@
 }
 .scene .eyebrow { font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .13em; color: var(--accent); }
 .scene .note { color: #ded8ef; font-size: .85rem; }
+.premiere {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center; padding: 5cqw 4cqw 5cqw 6cqw;
+  background: radial-gradient(ellipse at 86% 76%, #ef66c2 0%, transparent 36%),
+    radial-gradient(ellipse at 72% 20%, #8a63ff 0%, transparent 55%),
+    linear-gradient(115deg, #180f36 10%, #4221a1 60%, #6127c4);
+}
+.premiere::before {
+  content: ""; position: absolute; z-index: -1; width: 116%; aspect-ratio: 1;
+  top: 50%; left: 77%; transform: translate(-50%,-50%) rotate(-36deg) scaleY(.55);
+  border-radius: 50%; background: repeating-radial-gradient(circle, transparent 0 2.45%, #ebdfff55 2.5% 2.64%);
+  mask-image: radial-gradient(circle, black 44%, transparent 71%);
+}
+.premiere-badge {
+  display: inline-flex; gap: .6rem; align-items: center; color: var(--lime);
+  font-size: clamp(.72rem,1.35cqw,.95rem); font-weight: 750; letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.premiere-badge::before {
+  content: ""; width: .62rem; height: .62rem; border-radius: 50%;
+  background: currentColor; box-shadow: 0 0 1rem #c8ff6b99;
+}
+.premiere h1 { font-size: 8.15cqw; letter-spacing: -.045em; line-height: .99; margin: 2cqw 0 3cqw; }
+.premiere h1 em { color: var(--lime); font-style: normal; }
+.premiere-date { display: flex; align-items: center; gap: .8em; font-weight: 650; font-size: clamp(.95rem,2cqw,1.4rem); }
+.premiere-date span { border-left: 1px solid #ffffff55; padding-left: 1em; color: #ede5ff; font-size: .82em; font-weight: 500; }
+.premiere .wrap-action { display: inline-flex; margin-top: clamp(1.3rem,3cqw,2.4rem); text-decoration: none; }
+.premiere-art svg { width: 100%; display: block; filter: drop-shadow(0 1.5rem 1.6rem #19063765); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) .premiere-art { animation: pass-arrival .85s cubic-bezier(.2,.8,.25,1) both; }
+  @keyframes pass-arrival { from { opacity: 0; transform: translate(10%,10%) rotate(9deg) scale(.86); } }
+}
+@container (max-width: 40rem) {
+  .premiere { grid-template-columns: minmax(0,1fr); text-align: center; padding: 8cqw 4cqw; gap: 5cqw; }
+  .premiere::before { left: 50%; top: 75%; width: 160%; }
+  .premiere h1 { font-size: 15.5cqw; margin: 4cqw 0 5cqw; }
+  .premiere-date { justify-content: center; flex-wrap: wrap; font-size: clamp(.85rem,4.4cqw,1.15rem); }
+  .premiere-art { width: min(74cqw,18rem); justify-self: center; }
+}
 .opening {
   grid-template-columns: 1fr 1fr; align-items: center; align-content: space-between;
   background: radial-gradient(ellipse at 78% 45%, #a88dfb 0, #7136de 36%, transparent 68%),
