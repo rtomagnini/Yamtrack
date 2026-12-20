@@ -135,6 +135,9 @@
               </div>
             </section>
           {% endif %}
+          {% if data.habits %}
+            {% include "app/components/wrapped_habits.html" with habits=data.habits only %}
+          {% endif %}
           <section class="scene rhythm" data-wrapped-slide>
             <p class="eyebrow">Activities by month</p>
             <h2>{{ data.peak_month }} was your peak</h2>
@@ -149,6 +152,9 @@
             <div class="facts">
               {% if data.peak_day %}<p>Busiest day<strong>{{ data.peak_day }} · {{ data.peak_day_count|intcomma }} activit{{ data.peak_day_count|pluralize:"y,ies" }}</strong></p>{% endif %}
               <p>Longest streak<strong>{{ data.longest_streak }} day{{ data.longest_streak|pluralize }}</strong></p>
+              {% for record in data.records %}
+                <p>{{ record.label }}<strong>{{ record.date }} · {{ record.value }}</strong></p>
+              {% endfor %}
             </div>
           </section>
           <section class="scene finale" data-wrapped-slide>

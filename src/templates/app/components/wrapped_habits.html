@@ -1,0 +1,51 @@
+{% load humanize l10n %}
+<section class="scene habits" data-wrapped-slide>
+  <div class="habit-copy">
+    <p class="eyebrow">Your year in 24 hours</p>
+    <h2>{{ habits.name }}</h2>
+    <p>{{ habits.reason }}</p>
+  </div>
+  <div class="habit-clock" x-data="{ hour: '{{ habits.peak_hour }}', count: {{ habits.peak_count|unlocalize }} }">
+    <svg viewBox="0 0 300 300" role="img" aria-label="Activities by local hour, clockwise from midnight">
+      <circle cx="150" cy="150" r="85" fill="none" stroke="#ffffff30"/>
+      {% for row in habits.hours %}
+        <g transform="rotate({{ row.angle|unlocalize }} 150 150)" stroke-linecap="round">
+          <title>{{ row.label }} · {{ row.count|intcomma }} activit{{ row.count|pluralize:"y,ies" }}</title>
+          <path d="M150 55V16" stroke="#ffffff22" stroke-width="12"/>
+          {% if row.count %}
+            <path d="M150 55V16" pathLength="100" stroke-width="12"
+                  stroke="{% if row.level == 100 %}var(--accent){% else %}#ff94b3{% endif %}"
+                  stroke-dasharray="{{ row.level|unlocalize }} 100"/>
+          {% endif %}
+        </g>
+      {% endfor %}
+      <circle cx="150" cy="5" r="4" fill="white" x-cloak :transform="'rotate(' + parseInt(hour, 10) * 15 + ' 150 150)'"/>
+      <g text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">
+        <text x="150" y="81">00</text><text x="222" y="154">06</text>
+        <text x="150" y="226">12</text><text x="78" y="154">18</text>
+      </g>
+    </svg>
+    <div class="habit-center">
+      <small x-text="hour === '{{ habits.peak_hour }}' ? 'Peak hour' : 'Local hour'">Peak hour</small>
+      <strong x-text="hour">{{ habits.peak_hour }}</strong>
+      <span x-text="count + (count === 1 ? ' activity' : ' activities')">{{ habits.peak_count|intcomma }} activit{{ habits.peak_count|pluralize:"y,ies" }}</span>
+    </div>
+    <input type="range" min="0" max="23" step="1" aria-label="Explore hourly activity" x-cloak
+           value="{{ habits.peak_hour|slice:':2' }}"
+           :aria-valuetext="hour + ', ' + count + (count === 1 ? ' activity' : ' activities')"
+           @keydown.stop @touchstart.stop @touchend.stop
+           @input="hour = $el.value.padStart(2, '0') + ':00'; count = [{% for row in habits.hours %}{{ row.count|unlocalize }},{% endfor %}][$el.value]">
+  </div>
+  <div class="habit-week">
+    <ol aria-label="Activities by weekday">
+      {% for day in habits.weekdays %}
+        <li {% if day.level == 100 %}class="peak"{% endif %}>
+          <b>{{ day.count|intcomma }}</b>
+          <div><span style="height: {{ day.level|unlocalize }}%"></span></div>
+          {{ day.label }}
+        </li>
+      {% endfor %}
+    </ol>
+    <p class="note">Based on {{ habits.sample|intcomma }} timed activities. Each entry counts once, regardless of duration.</p>
+  </div>
+</section>

@@ -20,6 +20,7 @@ from app.models import (
 )
 from app.providers.youtube import video_categories, video_id_from_thumbnail
 from app.statistics import calculate_streaks, get_consumption_querysets
+from app.wrapped_habits import activity_records, build_habits
 from app.wrapped_series import Screening, series_stories
 
 
@@ -58,8 +59,7 @@ def _activity(user, year, end):
         if model in (Episode, Movie):
             queryset = queryset.annotate(wrapped_runtime=runtime_expression(user))
         for event in queryset.order_by().iterator(chunk_size=500):
-            day = timezone.localtime(getattr(event, date_field)).date()
-            yield event, model, day
+            yield event, model, getattr(event, date_field)
 
 
 @dataclass
@@ -145,10 +145,14 @@ def _build_summary(user, year, end):
     ranking_items = {}
     ratings = {}
     days = Counter()
+    timestamps = Counter()
+    daily_formats = defaultdict(set)
     screenings = []
     estimated = recorded = 0
 
-    for event, model, day in _activity(user, year, end):
+    for event, model, stamp in _activity(user, year, end):
+        day = timezone.localdate(stamp)
+        timestamps[stamp.replace(microsecond=0)] += 1
         days[day] += 1
         is_youtube = model is Episode and event.item.source == "youtube"
         if model in (Episode, Movie):
@@ -186,6 +190,7 @@ def _build_summary(user, year, end):
             relation, label = reading_types[model]
             media = getattr(event, relation)
 
+        daily_formats[day].add(label)
         count = event.issues_read if model is ComicSession else 1
         title = event.item if is_youtube else media.item
         key = title.pk
@@ -215,8 +220,13 @@ def _build_summary(user, year, end):
     shows = activity_titles["Episodes watched"]
     timed = {key: title for key, title in shows.items() if title.minutes}
     by_time = _ranked_group(user, "Series", timed, by_time=True)["top"]
+    series = series_stories(user, shows, screenings, by_time)
     return {
-        "series": series_stories(user, shows, screenings, by_time),
+        "series": series,
+        "habits": build_habits(
+            timestamps, longest_streak, len(series.get("marathons", []))
+        ),
+        "records": activity_records(days, daily_formats),
         "activity_count": sum(days.values()),
         "active_days": len(days),
         "peak_day": peak_day.strftime("%B %d").replace(" 0", " ") if peak_day else "",

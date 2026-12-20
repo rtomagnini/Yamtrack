@@ -11,8 +11,9 @@ Objetivo: contar el año con historias breves y datos personales, fáciles de le
 
 ## Bloque 2 · Hábitos y récords
 
-- [ ] Distribución por hora local y día de la semana. Usar solo registros con hora fiable y distinguir actividad de tiempo consumido.
-- [ ] Perfil del año con criterios explicables y un dato que lo justifique. Destacar récords sin repetir el resumen actual.
+- [x] Reloj interactivo y distribución semanal por número de actividades. Requiere seguimiento de hora y al menos 10 registros en 3 días distintos. Excluir medianoche exacta y registros del mismo segundo del análisis horario, conservándolos en los totales.
+- [x] Perfil del año con su explicación. Priorizar una racha de 14 días, luego 3 maratones, mayoría de fin de semana o mayoría en una franja. Sin mayoría, mostrar un perfil mixto.
+- [x] Récords de semana más activa (lunes a domingo) y día con mayor variedad (mínimo 3 formatos).
 
 ## Bloque 3 · Comparativa anual
 

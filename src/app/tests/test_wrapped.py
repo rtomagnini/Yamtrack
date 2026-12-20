@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -20,12 +21,72 @@ from app.models import (
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
 from app.wrapped import generate_wrapped
+from app.wrapped_habits import activity_records, build_habits
 from app.wrapped_series import Screening, _marathons, _runs
 
 pytestmark = pytest.mark.django_db
 
 MADRID = ZoneInfo("Europe/Madrid")
 CUTOFF = datetime(2026, 12, 28, tzinfo=MADRID)
+
+
+def test_habits_use_local_time_and_ignore_batches_and_midnight(settings):
+    settings.TRACK_TIME = True
+    monday = datetime(2026, 6, 1, 21, tzinfo=UTC)
+    stamps = Counter(monday + timedelta(days=i % 3, minutes=i) for i in range(10))
+    stamps[monday + timedelta(hours=1)] = 1
+    stamps[monday + timedelta(hours=8)] = 8
+    with timezone.override(MADRID):
+        habits = build_habits(stamps, 3, 0)
+        assert habits["sample"] == 10
+        assert habits["peak_hour"] == "23:00"
+        assert habits["name"] == "Night Owl"
+        assert [d["count"] for d in habits["weekdays"]] == [4, 3, 3, 0, 0, 0, 0]
+        assert build_habits(stamps, 14, 3)["name"] == "Daily Ritual"
+        assert build_habits(stamps, 3, 3)["name"] == "Binge Watcher"
+        del stamps[monday]
+        assert build_habits(stamps, 3, 0) is None
+        stamps[monday] = 1
+        settings.TRACK_TIME = False
+        assert build_habits(stamps, 3, 0) is None
+
+
+def test_wrapped_habits_and_records_render_from_snapshot(
+    client, django_user_model, settings
+):
+    settings.TRACK_TIME = True
+    user = django_user_model.objects.create_user(username="habits")
+    item = Item.objects.create(
+        source="igdb", media_type="game", media_id="1", title="Game"
+    )
+    game = Game.objects.bulk_create([Game(user=user, item=item)])[0]
+    start = datetime(2026, 6, 6, 10, tzinfo=MADRID)
+    GameSession.objects.bulk_create(
+        [
+            GameSession(
+                game=game,
+                minutes=5,
+                session_date=start + timedelta(days=i % 3, hours=i),
+            )
+            for i in range(12)
+        ]
+    )
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        data = generate_wrapped(user, 2026).data
+    assert data["habits"]["name"] == "Weekend Warrior"
+    assert data["records"][0]["value"] == "8 activities"
+    client.force_login(user)
+    page = client.get(reverse("wrapped_year", args=[2026]))
+    assert b"Weekend Warrior" in page.content
+    assert b"Busiest week" in page.content
+    assert b"12 timed activities" in page.content
+
+
+def test_variety_counts_formats_not_repeats():
+    day = CUTOFF.date()
+    assert not activity_records({day: 10}, {day: {"series"}})
+    records = activity_records({day: 10}, {day: {"series", "game", "movie"}})
+    assert records[0]["value"] == "3 formats"
 
 
 def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
