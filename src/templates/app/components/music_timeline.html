@@ -1,19 +1,30 @@
 {% for entry in page %}
   {% if day %}
-    <div class="music-entry">
-      <time class="text-gray-400">{{ entry.ended_at|date:"H:i" }}</time>
-      <span class="listen-cover" aria-hidden="true">
-        {% if entry.cover %}<img width="40" height="40" loading="lazy" decoding="async" src="{{ entry.cover }}" alt="">{% else %}♫{% endif %}
-      </span>
-      <span class="min-w-0 flex-1 break-words">
-        {% if entry.url %}<a class="hover:underline" href="{{ entry.url }}" target="_blank" rel="noopener noreferrer">{{ entry.title }}</a>{% else %}{{ entry.title }}{% endif %}
-        <small class="block text-gray-400">{{ entry.artist }}{% if entry.skipped %} · Skipped{% endif %}</small>
-      </span>
-      <span>{% if not entry.duration_ms %}≈ {% endif %}{{ entry.time }}</span>
-    </div>
+    <details class="music-session">
+      <summary>
+        <time>{{ entry.start|date:"H:i" }} – {{ entry.end|date:"H:i" }}</time>
+        <span>{{ entry.time }} · {{ entry.plays }} play{{ entry.plays|pluralize }}</span>
+      </summary>
+      {% for track in entry.tracks %}
+        <div class="music-entry">
+          <time class="text-gray-400">{{ track.ended_at|date:"H:i" }}</time>
+          <span class="listen-cover" aria-hidden="true">
+            {% if track.cover %}<img width="40" height="40" loading="lazy" decoding="async" src="{{ track.cover }}" alt="">{% else %}♫{% endif %}
+          </span>
+          <span class="min-w-0 flex-1 break-words">
+            {% if track.url %}<a class="hover:underline" href="{{ track.url }}" target="_blank" rel="noopener noreferrer">{{ track.title }}</a>{% else %}{{ track.title }}{% endif %}
+            <small class="block text-gray-400">{{ track.artist }}{% if track.skipped %} · Skipped{% endif %}</small>
+          </span>
+          <span>{% if not track.duration_ms %}≈ {% endif %}{{ track.time }}</span>
+        </div>
+      {% endfor %}
+    </details>
   {% else %}
     <details class="music-day">
-      <summary><time>{{ entry.bucket|date:"D, M j, Y" }}</time> <span>{% if entry.provisional %}≈ {% endif %}{{ entry.time }} · {{ entry.plays }} play{{ entry.plays|pluralize }}</span></summary>
+      <summary>
+        <time>{{ entry.bucket|date:"D, M j, Y" }}</time>
+        <span>{{ entry.sessions }} session{{ entry.sessions|pluralize }} · {{ entry.plays }} play{{ entry.plays|pluralize }} · {% if entry.provisional %}≈ {% endif %}{{ entry.time }}</span>
+      </summary>
       <div hx-get="{% url 'music_timeline' %}?day={{ entry.bucket|date:'Y-m-d' }}" hx-trigger="toggle once from:closest details">Loading…</div>
     </details>
   {% endif %}

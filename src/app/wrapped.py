@@ -138,7 +138,7 @@ def _youtube_breakdown(user, videos):
     return breakdown
 
 
-def _build_summary(user, year, end):
+def _build_summary(user, year, end, listening_sessions=()):
     reading_types = {
         ComicSession: ("comic", "Comic issues read", "issue"),
         MangaSession: ("manga", "Manga chapters read", "chapter"),
@@ -220,6 +220,13 @@ def _build_summary(user, year, end):
             previous = ratings.get(media.item_id)
             if previous is None or media.score > previous[0]:
                 ratings[media.item_id] = media.score, media.item
+
+    for session in listening_sessions:
+        day = session.end.date()
+        days[day] += 1
+        daily_formats[day].add("Music")
+        timestamps[session.start.replace(microsecond=0)] += 1
+        comparison_totals["music"] += 1
 
     monthly = Counter()
     for day, count in days.items():
@@ -332,8 +339,11 @@ def generate_wrapped(user, year, *, preview=False):
     if existing is not None:
         return existing
 
-    summary = _build_summary(user, year, min(now, end) if preview else end)
-    listening = music.summary(user, music.midnight(date(year, 1, 1)), min(now, end), annual=True)
+    start = music.midnight(date(year, 1, 1))
+    stop = min(now, end)
+    listening_sessions = list(music.sessions(music.listens(user, start, stop)))
+    summary = _build_summary(user, year, stop, listening_sessions)
+    listening = music.summary(user, start, stop, annual=True, listening_sessions=listening_sessions)
     if listening:
         summary["music"] = listening
     fields = {

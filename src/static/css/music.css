@@ -166,7 +166,11 @@
 .music-day summary { display:flex; flex-wrap:wrap; gap:.25rem .55rem; align-items:center; padding:.75rem 0; cursor:pointer; font-size:.86rem }
 .music-day summary::-webkit-details-marker { display:none }
 .music-day summary::before { content:"›"; color:var(--theme-focus); font-size:1.2rem; line-height:1 }
-.music-day[open] summary::before { transform:rotate(90deg) }
+.music-day[open] > summary::before,.music-session[open] > summary::before { transform:rotate(90deg) }
+.music-session { padding-inline:.75rem; background:var(--theme-surface); border-radius:.8rem; margin:.4rem 0 }
+.music-session summary { font-weight:600 }
+.music-totals.session-stats { border-top:1px solid var(--line); background:color-mix(in srgb,var(--mint) 4%,transparent) }
+.session-stats dd { color:var(--mint); font-size:clamp(1rem,2cqw,1.3rem) }
 .music-day summary span { margin-left:auto; font-size:.8rem; color:var(--theme-focus) }
 .music-entry { display:flex; align-items:center; gap:.7rem; padding:.7rem 0; border-top:1px solid var(--theme-outline); font-size:.86rem; overflow-wrap:anywhere }
 .music-entry > span:last-child { white-space:nowrap; font-size:.78rem; font-variant-numeric:tabular-nums }

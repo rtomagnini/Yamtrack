@@ -1,5 +1,6 @@
 """Lazy listening history and opt-in updates to saved recaps."""
 
+from collections import Counter
 from datetime import date, timedelta
 
 from django.contrib import messages
@@ -33,15 +34,19 @@ def timeline(request):
                              music.midnight(end + timedelta(days=1)) if end else None)
     except (ValueError, OverflowError) as exc:
         raise Http404 from exc
-    entries = rows.order_by("-ended_at", "-pk") if day else music.timeline_days(rows)
-    page = Paginator(entries, 50 if day else 10).get_page(request.GET.get("page"))
-    covers = track_covers(request.user, {entry.uri for entry in page}) if day else {}
-    for entry in page:
-        if day:
-            entry.cover = covers.get(entry.uri)
-            entry.time = music.duration(entry.duration_ms or entry.ms_played)
-            entry.url = music.track_url(entry.uri)
-        else:
+    entries = list(music.sessions(rows, detail=True))[::-1] if day else music.timeline_days(rows)
+    page = Paginator(entries, 10).get_page(request.GET.get("page"))
+    if day:
+        tracks = [track for session in page for track in session.tracks]
+        covers = track_covers(request.user, {track.uri for track in tracks})
+        for track in tracks:
+            track.cover = covers.get(track.uri)
+            track.time = music.duration(track.duration_ms or track.ms_played)
+            track.url = music.track_url(track.uri)
+    else:
+        counts = Counter(session.end.date() for session in music.session_history(request.user))
+        for entry in page:
+            entry["sessions"] = counts[entry["bucket"]]
             entry["time"] = music.duration(entry["ms"])
     params = request.GET.copy()
     if page.has_next():

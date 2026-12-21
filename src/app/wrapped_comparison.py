@@ -7,6 +7,7 @@ from django.db.models import Count, Sum
 from django.db.models.functions import TruncDate
 
 from app.helpers import minutes_to_hhmm
+from app import music
 from app.models import (
     BookSession,
     ComicSession,
@@ -26,6 +27,7 @@ METRICS = {
     BookSession: "Book sessions",
     ComicSession: "Comic issues",
     MangaSession: "Manga chapters",
+    "music": "Music sessions",
 }
 
 
@@ -40,6 +42,9 @@ def _previous_period(user, end):
         stop = start.replace(month=3)
     totals = Counter()
     dates = set()
+    for session in music.sessions(music.listens(user, start, stop)):
+        dates.add(session.end.date())
+        totals["music"] += 1
     for source, field in get_consumption_querysets(user):
         model = source.model
         rows = source.filter(**{f"{field}__gte": start, f"{field}__lt": stop})

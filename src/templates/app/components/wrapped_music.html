@@ -6,6 +6,10 @@
     <strong class="music-time">{% if music.provisional %}≈ {% endif %}{{ music.time }}</strong>
     {% if music.provisional %}<p class="note">Full track length unavailable for {{ music.provisional }} play{{ music.provisional|pluralize }}.</p>{% endif %}
     <p>{{ music.plays|intcomma }} plays · {{ music.tracks|intcomma }} tracks · {{ music.artists|intcomma }} artists</p>
+    {% if music.sessions %}
+      <p class="note">{{ music.sessions|intcomma }} session{{ music.sessions|pluralize }} · {{ music.average_session }} on average · {{ music.plays_per_session }} plays per session</p>
+      <p class="note">Longest session · {{ music.longest_session }}</p>
+    {% endif %}
     <dl class="music-favorites">
       {% if music.rankings.ms.Artists %}
         <dt>Artist of the year</dt><dd>{{ music.rankings.ms.Artists.0.name }}</dd>

@@ -19,6 +19,13 @@
       <div><dt>Artists</dt><dd>{{ music.artists|intcomma }}</dd></div>
       <div><dt>Albums</dt><dd>{{ music.albums|intcomma }}</dd></div>
     </dl>
+    <dl class="music-totals session-stats">
+      <div><dt>Sessions</dt><dd>{{ music.sessions|intcomma }}</dd></div>
+      <div><dt>Average session</dt><dd>{{ music.average_session }}</dd></div>
+      <div><dt>Longest session</dt><dd>{{ music.longest_session }}</dd></div>
+      <div><dt>Plays per session</dt><dd>{{ music.plays_per_session }}</dd></div>
+    </dl>
+    <p class="music-note">A new session starts after 30 minutes of inactivity or at midnight. Listening time excludes pauses.</p>
     {% if music.provisional %}
       <p class="music-note">≈ Recorded time used where track length is missing ({{ music.provisional|intcomma }} play{{ music.provisional|pluralize }}).</p>
     {% endif %}

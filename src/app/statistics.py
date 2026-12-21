@@ -147,7 +147,7 @@ def get_time_leaders(user, start_date, end_date, limit=5):
     ]
 
 
-def get_watch_time_timeseries(user, start_date, end_date):
+def get_watch_time_timeseries(user, start_date, end_date, *, music_history=None):
     """Aggregate once per local day, including activity without a known duration."""
     start = timezone.localdate(start_date) if start_date else None
     end = timezone.localdate(end_date) if end_date else None
@@ -170,9 +170,17 @@ def get_watch_time_timeseries(user, start_date, end_date):
 
     elapsed_ms = defaultdict(int)
     activities = defaultdict(int)
-    for rows, field in _statistics_sources(user):
-        if query_start:
-            since = timezone.make_aware(datetime.datetime.combine(query_start, datetime.time.min))
+    since = music.midnight(query_start) if query_start else None
+    for session in music.period_sessions(user, since, end_date, music_history):
+        day = session.end.date()
+        if previous_start and previous_start <= day < start:
+            previous += session.ms
+        if not chart_start or day >= chart_start:
+            key = bucket(day)
+            elapsed_ms[key] += session.ms
+            activities[key] += 1
+    for rows, field in get_consumption_querysets(user):
+        if since:
             rows = rows.filter(**{f"{field}__gte": since})
         if end_date:
             rows = rows.filter(**{f"{field}__lte": end_date})
@@ -231,7 +239,7 @@ from django.db.models import (
 from django.db.models.functions import ExtractHour, RowNumber, TruncDate
 from django.utils import timezone
 
-from app import media_type_config
+from app import media_type_config, music
 from app.music import TRACK_TIME
 from integrations.models import SpotifyListen
 from app.metadata import display_metadata, runtime_expression
@@ -279,7 +287,7 @@ def _statistics_sources(user):
     return (*get_consumption_querysets(user), (SpotifyListen.objects.filter(user=user), "ended_at"))
 
 
-def get_user_media(user, start_date, end_date):
+def get_user_media(user, start_date, end_date, *, listening_sessions=None):
     """Get all media items and their counts for a user within date range."""
     user_media = media_querysets(user, start_date, end_date)
     media_count = {kind: rows.count() for kind, rows in timeline_sources(
@@ -292,7 +300,7 @@ def get_user_media(user, start_date, end_date):
         user,
         "for all time" if start_date is None else f"from {start_date} to {end_date}",
     )
-    consumption = _statistics_sources(user)
+    consumption = get_consumption_querysets(user)
     if start_date is not None or end_date is not None:
         querysets = tuple(
             queryset.filter(**{f"{field}__range": (start_date, end_date)})
@@ -300,7 +308,10 @@ def get_user_media(user, start_date, end_date):
         )
     else:
         querysets = tuple(queryset for queryset, _ in consumption)
-    items_watched = total_ms = 0
+    if listening_sessions is None:
+        listening_sessions = music.period_sessions(user, start_date, end_date)
+    items_watched = len(listening_sessions)
+    total_ms = sum(s.ms for s in listening_sessions)
     for rows in querysets:
         totals = rows.aggregate(count=models.Count("pk"), duration=_sum_ms(rows, user))
         items_watched += totals["count"]
@@ -623,10 +634,17 @@ def _timeline_cards(sources, user, selected=None):
     return dict(timeline)
 
 
-def get_daily_consumption(user, hours=None, start=None, end=None):
+def get_daily_consumption(user, hours=None, start=None, end=None, *, music_history=None):
     """Count watched episodes and movies and reading and play sessions by local date."""
     counts = defaultdict(int)
-    for queryset, field in _statistics_sources(user):
+    if music_history is None:
+        music_history = music.sessions(music.listens(user))
+    for session in music_history:
+        day = session.end.date()
+        counts[day] += 1
+        if hours is not None and (not start or day >= start) and (not end or day <= end):
+            hours[session.start.hour] += 1
+    for queryset, field in get_consumption_querysets(user):
         fields = {"day": TruncDate(field)}
         if hours is not None:
             # Streaks need every date, but only the selected period needs hourly detail.
@@ -644,7 +662,7 @@ def get_daily_consumption(user, hours=None, start=None, end=None):
     return counts
 
 
-def get_activity_data(user, start_date, end_date):
+def get_activity_data(user, start_date, end_date, *, music_history=None):
     """Build a weekly calendar and streaks from daily consumption."""
     today = timezone.localdate()
     end_date = end_date or timezone.localtime()
@@ -653,7 +671,7 @@ def get_activity_data(user, start_date, end_date):
     start = start_date.date() if start_date else None
     # Patterns use at least 30 inclusive calendar days. All-time stays unbounded.
     pattern_start = min(start, end_day - datetime.timedelta(days=29)) if start else None
-    date_counts = get_daily_consumption(user, hours, pattern_start, end_day)
+    date_counts = get_daily_consumption(user, hours, pattern_start, end_day, music_history=music_history)
 
     if start_date is None:
         first_day = min((day for day in date_counts if day <= min(today, end_day)), default=end_day)

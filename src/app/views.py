@@ -2009,10 +2009,13 @@ def statistics(request):
     """Return the statistics page."""
     start_date, end_date = _statistics_dates(request)
     # Get all user media data in a single operation
+    music_history = music.session_history(request.user)
+    listening_sessions = music.period_sessions(request.user, start_date, end_date, music_history)
     user_media, media_count, items_watched, total_watch_minutes = stats.get_user_media(
         request.user,
         start_date,
         end_date,
+        listening_sessions=listening_sessions,
     )
 
     # Calculate all statistics from the retrieved data
@@ -2020,7 +2023,9 @@ def statistics(request):
         media_count,
     )
     score_distribution = SimpleLazyObject(lambda: stats.get_score_distribution(user_media)[0])
-    watch_time_timeseries = stats.get_watch_time_timeseries(request.user, start_date, end_date)
+    watch_time_timeseries = stats.get_watch_time_timeseries(
+        request.user, start_date, end_date, music_history=music_history,
+    )
     status_distribution = stats.get_status_distribution(user_media, request.user, start_date, end_date)
     watch_time_distribution_pie_chart_data = stats.get_watch_time_distribution_pie_chart_data(
         user_media, request.user, start_date, end_date
@@ -2038,7 +2043,7 @@ def statistics(request):
         for kind, count in media_count.items() if count and kind != "total"
     }
     music_end = end_date + timedelta(microseconds=1) if end_date else None
-    listening = music.summary(request.user, start_date, music_end)
+    listening = music.summary(request.user, start_date, music_end, listening_sessions=listening_sessions)
     spotify = recent_snapshot(request.user)
     if listening and spotify:
         covers = {f"https://open.spotify.com/track/{t['id']}": t.get("cover")
@@ -2053,7 +2058,7 @@ def statistics(request):
         distribution["datasets"][0]["data"].append(listening["minutes"])
         distribution["datasets"][0]["backgroundColor"].append("#32b98b")
 
-    activity_data = stats.get_activity_data(request.user, start_date, end_date)
+    activity_data = stats.get_activity_data(request.user, start_date, end_date, music_history=music_history)
 
     def format_minutes(minutes):
         hours = minutes // 60

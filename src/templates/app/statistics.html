@@ -344,7 +344,7 @@
 
       {% if music %}
         <details class="timeline-music theme-field rounded-xl p-4 mb-5" data-kind="Music">
-          <summary class="cursor-pointer font-semibold">Music by day · {% if music.provisional %}≈ {% endif %}{{ music.time }}</summary>
+          <summary class="cursor-pointer font-semibold">Music by day · {{ music.sessions }} session{{ music.sessions|pluralize }} · {% if music.provisional %}≈ {% endif %}{{ music.time }}</summary>
           <div hx-get="{% url 'music_timeline' %}?start={{ start_date|date:'Y-m-d' }}&amp;end={{ end_date|date:'Y-m-d' }}"
                hx-trigger="toggle once from:closest details">Loading…</div>
         </details>

@@ -3,11 +3,13 @@
 import calendar
 import re
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from heapq import nsmallest
 from itertools import groupby
 
 from dateutil.relativedelta import relativedelta
+from django.core.cache import cache
 from django.db.models import Count, Max, Min, Q, Sum
 from django.db.models.functions import Coalesce, ExtractHour, NullIf, TruncDate, TruncMonth
 from django.utils import timezone
@@ -45,6 +47,72 @@ def listens(user, start=None, end=None):
 
 def midnight(day):
     return timezone.make_aware(datetime.combine(day, time.min))
+
+
+@dataclass(slots=True)
+class ListeningSession:
+    start: datetime
+    end: datetime
+    ms: int = 0
+    plays: int = 0
+    tracks: list = field(default_factory=list)
+
+    @property
+    def time(self):
+        return duration(self.ms)
+
+
+def sessions(rows, *, detail=False):
+    """Split on local playback dates and 30 minutes of actual idle time."""
+    ordered = rows.order_by("ended_at", "pk")
+    if detail:
+        events = ((r.ended_at, r.ms_played, r.duration_ms, r) for r in ordered.iterator())
+    else:
+        values = ordered.values_list("ended_at", "ms_played", "duration_ms")
+        events = ((end, played, length, None) for end, played, length in values.iterator())
+    zone = timezone.get_current_timezone()
+    current = None
+    previous = None
+    for end, played, length, track in events:
+        local_end = end.astimezone(zone)
+        # History reports actual playback, while API rows only have track length.
+        start = end - timedelta(milliseconds=played or length or 0)
+        if (current is None or local_end.date() != current.end.date()
+                or start - previous >= timedelta(minutes=30)):
+            if current:
+                yield current
+            local_start = start.astimezone(zone)
+            if local_start.date() != local_end.date():
+                local_start = midnight(local_end.date())
+            current = ListeningSession(local_start, local_end)
+        previous = end
+        current.end = local_end
+        current.ms += length or played
+        current.plays += 1
+        if detail:
+            current.tracks.append(track)
+    if current:
+        yield current
+
+
+def session_history(user):
+    """Reuse the session index until a sync, import or duration update changes it."""
+    rows = listens(user)
+    state = rows.aggregate(last=Max("pk"), plays=Count("pk"), ms=Sum("duration_ms"))
+    if not state["plays"]:
+        return []
+    zone = timezone.get_current_timezone_name()
+    key = f"music:sessions:v1:{user.pk}:{zone}:{state['last']}:{state['plays']}:{state['ms']}"
+    return cache.get_or_set(key, lambda: list(sessions(rows)), timeout=3600)
+
+
+def period_sessions(user, start, end, history=None):
+    if history is None:
+        rows = listens(user, start)
+        if end:
+            rows = rows.filter(ended_at__lte=end)
+        return list(sessions(rows))
+    return [s for s in history if (not start or s.end >= start) and (not end or s.end <= end)]
 
 
 def _rank(rows, fields, metric, annual=False):
@@ -138,16 +206,23 @@ def _bars(values):
     ]
 
 
-def summary(user, start, end, *, annual=False):
+def summary(user, start, end, *, annual=False, listening_sessions=None):
     rows = listens(user, start, end)
     totals = rows.aggregate(ms=Sum(TRACK_TIME), plays=Count("pk"),
                             provisional=Count("pk", filter=UNKNOWN_LENGTH),
                             first=Min("ended_at"), last=Max("ended_at"))
     if totals["ms"] is None:
         return None
+    if listening_sessions is None:
+        listening_sessions = list(sessions(rows))
+    count = len(listening_sessions)
     first = timezone.localdate(totals["first"])
     last = timezone.localdate(totals["last"])
     result = {
+        "sessions": count,
+        "average_session": duration(totals["ms"] // max(1, count)),
+        "longest_session": duration(max((s.ms for s in listening_sessions), default=0)),
+        "plays_per_session": round(totals["plays"] / max(1, count), 1),
         "time": duration(totals["ms"]), "minutes": totals["ms"] // 60000,
         "plays": totals["plays"], "provisional": totals["provisional"],
         "first": first.isoformat(), "last": last.isoformat(),
