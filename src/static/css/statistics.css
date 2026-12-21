@@ -181,7 +181,65 @@
 .time-leaders i,.statistics-ranking .statistics-bar-fill { background:linear-gradient(90deg,var(--theme-primary),var(--theme-focus)) }
 .time-leaders li:first-child :is(b,a > span) { color:var(--theme-focus) }
 .activity-patterns summary::-webkit-details-marker { display:none }
-.stats-wrapped { margin:0; gap:.6rem; font-weight:600 }
+.stats-wrapped {
+  --highlight:#d3ff72;
+  container-type:inline-size; position:relative; isolation:isolate; overflow:hidden;
+  color:white; border-radius:1.25rem; border:1px solid #ffffff20;
+  background:radial-gradient(ellipse at 79% 125%,#c14a95,transparent 52%),
+             linear-gradient(114deg,#1b1534 5%,#41267e 58%,#6838cc);
+}
+.stats-wrapped header {
+  display:flex; align-items:center; min-height:5rem;
+  padding:1rem calc(var(--panel-pad) + 2.8rem) 1rem var(--panel-pad);
+}
+.stats-wrapped h2 {
+  display:flex; align-items:center; gap:.55rem; line-height:1.2;
+  font-size:clamp(1.05rem,3cqw,1.3rem); font-weight:750;
+}
+.stats-wrapped h2 svg { color:var(--highlight); flex:none }
+.stats-wrapped nav {
+  display:flex; flex-wrap:wrap; align-items:center; gap:.6rem;
+  padding:0 var(--panel-pad) var(--panel-pad); width:63%;
+}
+.stats-wrapped nav a {
+  display:inline-flex; align-items:center; justify-content:center; gap:.45rem;
+  padding:.55rem .95rem; min-height:2.75rem; border-radius:2rem;
+  font-size:.88rem; font-weight:600; background:#15132c80; border:1px solid #ffffff38;
+}
+.stats-wrapped nav .recap-primary { color:#211534; background:var(--highlight); font-weight:750 }
+.stats-wrapped nav a:hover { border-color:white; box-shadow:0 0 0 2px #ffffff38 }
+.stats-wrapped nav a:focus-visible { outline:2px solid white; outline-offset:3px }
+.recap-art {
+  position:absolute; z-index:-1; pointer-events:none; top:0; right:10%;
+  width:clamp(10rem,25cqw,18rem); height:100%; display:grid; place-items:center;
+  font-size:clamp(.65rem,1.5cqw,1.1rem);
+}
+.recap-art::before,.recap-ticket {
+  width:100%; aspect-ratio:2.3; border-radius:.85em;
+  mask:radial-gradient(circle at 75% 0,transparent .63em,#000 .68em) top/100% 51% no-repeat,
+       radial-gradient(circle at 75% 100%,transparent .63em,#000 .68em) bottom/100% 51% no-repeat;
+}
+.recap-art::before { content:""; position:absolute; background:#ff8863; transform:rotate(9deg) translateY(.6em) }
+.recap-ticket {
+  display:flex; align-items:center; transform:rotate(-10deg);
+  color:#29164b; background:linear-gradient(120deg,#f8eaff,#c7a6ff 55%,#ffb3da);
+}
+.recap-ticket b {
+  width:75%; line-height:1.25; text-align:center; font-size:4em; font-weight:900;
+  letter-spacing:-.08em; border-right:2px dashed #29164b88;
+}
+.recap-ticket i { margin:auto; width:15%; height:70%; background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 8px,currentColor 8px 12px,transparent 12px 14px) }
+@container (max-width:42rem) {
+  .recap-art { right:-2.2rem; top:4.4rem; transform:rotate(-4deg) scale(.82) }
+  .stats-wrapped nav { width:calc(100% - 6rem); gap:.45rem }
+  .stats-wrapped nav a { font-size:.8rem; padding-inline:.65rem; gap:.3rem }
+  .stats-wrapped.stats-collapsed .recap-art { display:none }
+}
+@container (max-width:22rem) {
+  .recap-art { right:-3rem; top:4rem; transform:rotate(-4deg) scale(.68) }
+  .stats-wrapped nav { width:calc(100% - 5.1rem) }
+  .stats-wrapped nav .recap-release { text-wrap:balance }
+}
 .activity-history { container-type:inline-size }
 .calendar-scroll { overscroll-behavior-inline:contain; scrollbar-width:thin }
 .history-legend { display:flex; align-items:center; justify-content:end; gap:.32rem; margin-top:.6rem; font-size:.78rem; color:var(--muted) }

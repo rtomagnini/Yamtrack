@@ -1,7 +1,7 @@
 function setupStatisticsGroups() {
   const groups = document.querySelectorAll(
     '.stats-overview, .stats-insights > section, #music, #music .music-block, ' +
-    '#activity-history, #breakdown, .stats-breakdown > section, #media-timeline'
+    '.stats-wrapped, #activity-history, #breakdown, .stats-breakdown > section, #media-timeline'
   );
   for (const group of groups) {
     const header = group.firstElementChild;

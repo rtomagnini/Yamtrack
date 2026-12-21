@@ -2087,6 +2087,14 @@ def statistics(request):
         activity_data["time_delta"] = ("+" if delta > 0 else "-" if delta < 0 else "") + format_minutes(abs(delta))
 
     from app.models import AnnualWrapped
+    from app.wrapped import publication_date
+
+    today = timezone.localdate()
+    wrapped_archive = list(
+        AnnualWrapped.objects.filter(user=request.user, year__lte=today.year)
+        .order_by("-year").values("year", "is_preview")
+    )
+    wrapped_release = publication_date(today.year)
 
     rankings = stats.category_rankings(request.user, user_media, start_date, end_date)
     for category in rankings:
@@ -2116,7 +2124,9 @@ def statistics(request):
         "timeline": timeline,
         "items_watched": items_watched,
         "total_watch_time": format_minutes(total_watch_minutes),
-        "wrapped_years": AnnualWrapped.objects.filter(user=request.user).order_by("-year").values_list("year", flat=True),
+        "wrapped_archive": wrapped_archive,
+        "wrapped_release": wrapped_release,
+        "wrapped_pending": today >= wrapped_release,
         "category_rankings": rankings,
     }
 

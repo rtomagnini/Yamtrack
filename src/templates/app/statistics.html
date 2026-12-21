@@ -216,11 +216,7 @@
       </div>
     </details>
     {% endif %}
-    {% if wrapped_years %}
-      <div class="pattern-facts stats-wrapped">Wrapped
-        {% for year in wrapped_years %}<a class="filter-control" href="{% url 'wrapped_year' year %}">{{ year }}</a>{% endfor %}
-      </div>
-    {% endif %}
+    {% include "app/components/statistics_wrapped.html" %}
 
     <section id="activity-history" class="activity-history theme-surface rounded-lg p-6">
       <header class="stats-banner history-banner">
