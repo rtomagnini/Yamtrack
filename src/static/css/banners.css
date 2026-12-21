@@ -4,10 +4,14 @@
   margin-bottom:1.25rem;
 }
 .module-heading > .module-banner { flex:1 1 24rem; margin:0 }
-.module-banner {
+.module-banner,.module-heading {
   --accent:#b296ff;
   --shine:#85ecff;
   --glow:#5145a6;
+  --banner-fill:radial-gradient(ellipse at 82% 120%,var(--glow),transparent 65%),
+                linear-gradient(110deg,#16182f,color-mix(in srgb,var(--glow),#16182f 35%));
+}
+.module-banner {
   position:relative;
   container-type:inline-size;
   display:flex;
@@ -18,24 +22,26 @@
   border-radius:1.15rem;
   color:white;
   box-shadow:inset 0 0 0 1px #ffffff18;
-  background:radial-gradient(ellipse at 82% 120%,var(--glow),transparent 65%),
-             linear-gradient(110deg,#16182f,color-mix(in srgb,var(--glow),#16182f 35%));
+  background:var(--banner-fill);
 }
 .module-banner[data-module=tv] { --glow:#106f80; --accent:#5deac4; --shine:#b8eeff }
 .module-banner[data-module=season] { --glow:#793ab0; --shine:#ffb4f3 }
 .module-banner:is([data-module=youtube],[data-module=youtube_video]) {
   --glow:#a32e51; --accent:#ff6579; --shine:#ffcd98;
 }
-.module-banner:is([data-module=movie],[data-module=book],[data-module=statistics]) {
+.module-banner:is([data-module=movie],[data-module=book],[data-module=statistics]),
+.module-heading:has(> [data-module=statistics]) {
   --glow:#963c5a; --accent:#ff8baa; --shine:#ffcd89;
 }
-.module-banner:is([data-module=game],[data-module=wrapped]) {
+.module-banner:is([data-module=game],[data-module=wrapped]),
+.module-heading:has(> [data-module=wrapped]) {
   --glow:#5936a5; --accent:#af96ff; --shine:#dcff80;
 }
 .module-banner:is([data-module=anime],[data-module=manga],[data-module=create]) {
   --glow:#923c94; --accent:#ff87c6; --shine:#ffdb91;
 }
-.module-banner:is([data-module=calendar],[data-module=search],[data-module=comic],[data-module=settings]) {
+.module-banner:is([data-module=calendar],[data-module=search],[data-module=comic],[data-module=settings]),
+.module-heading:has(> [data-module=search]) {
   --glow:#245e9c; --accent:#74baff; --shine:#85ffea;
 }
 .module-copy { position:relative; z-index:1; padding:1rem clamp(1rem,3cqw,1.75rem); max-width:68%; overflow-wrap:anywhere }
@@ -84,7 +90,60 @@
   .module-art .module-sun { width:85% }
   .module-art > svg { right:15% }
 }
-@media (max-width:40rem) {
+@media (min-width:48rem) {
+  /* Only the illustration clips. Menus can extend below the shared background. */
+  main .module-heading {
+    flex-wrap:nowrap;
+    padding-right:clamp(1rem,2vw,1.75rem);
+    border-radius:1.15rem;
+    background:var(--banner-fill);
+    box-shadow:inset 0 0 0 1px #ffffff20;
+  }
+  .module-heading > .module-banner {
+    flex:1 1 0;
+    min-width:16rem;
+    align-self:stretch;
+    background:none;
+    box-shadow:none;
+    border-radius:1.15rem 0 0 1.15rem;
+  }
+  .module-heading .module-art { right:9%; width:min(27%,16rem) }
+  .module-heading .module-copy { max-width:64% }
+  .module-heading > :is(.filter-actions,nav) { justify-content:flex-end; padding-block:.65rem; min-width:0 }
+  .module-heading .filter-actions > span { color:#e4eeff }
+  main .module-heading :is(.filter-control,.filter-segments,.stats-range > button,#create-list,nav,.module-banner + a) {
+    background:#10112799;
+    color:white;
+    border:1px solid #ffffff36;
+    border-radius:.85rem;
+    box-shadow:0 3px 10px #1011271a;
+    backdrop-filter:blur(12px);
+  }
+  main .module-heading :is(.filter-control,.stats-range > button,#create-list,.module-banner + a) {
+    min-height:2.6rem;
+    display:inline-flex;
+    align-items:center;
+  }
+  .module-heading #create-list[hidden] { display:none }
+  main .module-heading :is(.filter-control,.stats-range > button) svg { color:#eeeaff }
+  main .module-heading nav { padding:.2rem }
+  main .module-heading.wrap-heading > span { color:white; background:#201c47aa }
+  main .module-heading :is(nav a,.filter-segments > a) { color:white; border-radius:.65rem }
+  main .module-heading :is(.filter-control,.stats-range > button,#create-list,nav a,.filter-segments > a,.module-banner + a):is(:hover,[aria-expanded=true],[aria-current=true]) {
+    color:white;
+    background:#5650b5;
+    border-color:#ffffff69;
+  }
+  @container (max-width:34rem) {
+    .module-heading .module-copy { max-width:72% }
+    .module-heading .module-art { width:21%; right:7% }
+  }
+  @container (max-width:24rem) {
+    .module-heading .module-copy { max-width:100% }
+    .module-heading .module-art { display:none }
+  }
+}
+@media (width < 48rem) {
   .module-heading > .module-banner { flex-basis:100% }
   .module-heading,.module-banner { margin-bottom:1rem }
   .module-heading { gap:.75rem }
