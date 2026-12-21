@@ -7,7 +7,7 @@
 
 {% block extra_head %}
   <style>
-    #calendar-today { scroll-margin-top: 5rem; }
+    #calendar-today { scroll-margin-top: calc(5rem + var(--header-inset, 0px)); }
   </style>
 {% endblock extra_head %}
 

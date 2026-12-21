@@ -189,7 +189,6 @@ if (mobileAgenda && matchMedia('(max-width: 47.99rem)').matches) {
     url.searchParams.delete('view');
     link.href = url.href;
   });
-  if (location.hash === '#calendar-today') document.getElementById('calendar-today')?.scrollIntoView();
 } else if (calendarGrid) {
   const panel = calendarGrid.querySelector('dialog');
   calendarGrid.addEventListener('click', event => {
@@ -201,6 +200,17 @@ if (mobileAgenda && matchMedia('(max-width: 47.99rem)').matches) {
     if (!entries.length) panel.querySelector('div').textContent = 'No releases scheduled.';
     panel.showModal();
   });
+}
+
+// Resolve the target after the mobile agenda has replaced the month grid.
+const calendarToday = document.getElementById('calendar-today');
+if (calendarToday) {
+  const params = new URLSearchParams(location.search);
+  const defaultMonth = !params.has('month') && !params.has('year');
+  const restoring = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+  if (!restoring && (location.hash === '#calendar-today' || (!location.hash && defaultMonth))) {
+    calendarToday.scrollIntoView({ block: 'start' });
+  }
 }
 
 const libraryGrid = document.querySelector('main:has(.library-toolbar) .media-grid, .search-results');
