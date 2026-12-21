@@ -2052,7 +2052,7 @@ def statistics(request):
         distribution["labels"].append("Music")
         distribution["legend_labels"].append(f"Music ({listening['time']})")
         distribution["datasets"][0]["data"].append(listening["minutes"])
-        distribution["datasets"][0]["backgroundColor"].append("#32b98b")
+        distribution["datasets"][0]["backgroundColor"].append("#818cf8")
 
     activity_data = stats.get_activity_data(request.user, start_date, end_date, music_history=music_history)
 
