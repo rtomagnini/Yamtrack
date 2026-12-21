@@ -1,4 +1,4 @@
-{% load humanize %}
+{% load humanize app_tags %}
 <section class="min-w-0" aria-labelledby="{{ category.id }}">
   <div class="flex flex-wrap items-baseline justify-between gap-3 mb-3">
     <h3 id="{{ category.id }}" class="font-semibold">{{ category.heading }}</h3>
@@ -10,7 +10,15 @@
     <ol class="statistics-bar-list" role="list" x-show="metric === '{{ mode.metric }}'" x-cloak>
       {% for entry in mode.entries %}
         <li class="statistics-bar-row">
-          <span class="rank-name"><b>{{ forloop.counter }}</b>{{ entry.title }}</span>
+          <b class="rank-position">{{ forloop.counter }}</b>
+          <span class="rank-art{% if category.id == 'top-youtube-channels' %} rank-channel{% endif %}" aria-hidden="true">
+            {{ entry.title|first|upper }}
+            {% if entry.image and entry.image != IMG_NONE %}
+              <img src="{{ entry.image }}" alt="" loading="lazy" decoding="async" @error="$el.hidden = true"
+                   {% with variants=entry.image|home_poster_srcset %}{% if variants %}srcset="{{ variants }}" sizes="32px"{% endif %}{% endwith %}>
+            {% endif %}
+          </span>
+          <span class="rank-name" title="{{ entry.title }}">{{ entry.title }}</span>
           <span class="statistics-bar-value">{% if entry.time %}{{ entry.time }}{% else %}{{ entry.value|intcomma }}{% endif %}</span>
           <span class="statistics-bar-track" aria-hidden="true">
             <span class="statistics-bar-fill" style="width: {% widthratio entry.value mode.entries.0.value 100 %}%"></span>

@@ -767,7 +767,6 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
 .pattern-bars { display:flex; gap:6px; overflow:auto; margin:1rem 0; align-items:end }
 .pattern-bars span { flex:1 0 auto; min-width:28px; text-align:center; font-size:.75rem; color:#c2c7dc }
 .pattern-bars i { display:block; margin:6px auto; width:80%; max-width:56px; background:linear-gradient(#a99aff,#655be1); border-radius:5px }
-@media(min-width:1200px) { .statistics-ranking .statistics-ranking-groups { grid-template-columns:repeat(3,minmax(0,1fr)) } }
 @media(max-width:767px) {
   .activity-patterns { padding:14px; min-width:0 }
 }

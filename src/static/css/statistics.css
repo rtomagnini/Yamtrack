@@ -209,19 +209,30 @@
     padding-top:1rem;
   }
 }
-@container (max-width:78rem) {
+@container (max-width:100rem) {
   .stats-breakdown:has(.statistics-ranking-groups > section:not([hidden]) + section:not([hidden])) > section:nth-child(n+3) {
     grid-column:1/-1;
   }
 }
 
 .statistics-ranking-groups h3 { font-size:.92rem; color:var(--theme-focus) }
-.rank-name { display:flex; gap:.65rem; line-height:1.3 }
-.rank-name b { min-width:.8rem; color:var(--muted); font-size:.8rem }
-.statistics-ranking .statistics-bar-track { height:3px; margin-left:1.45rem }
+.statistics-ranking .statistics-bar-row {
+  grid-template-columns:.85rem 2rem minmax(0,1fr) auto;
+  grid-template-rows:auto 3px;
+  align-content:center; align-items:center; min-height:3rem; gap:.35rem .5rem;
+}
+.rank-position,.rank-art { grid-row:1 / 3; align-self:center; font-size:.8rem; color:var(--muted) }
+.rank-art {
+  position:relative; display:grid; place-items:center; width:2rem; aspect-ratio:2/3;
+  border-radius:.38rem; overflow:hidden; background:var(--theme-field); font-weight:600;
+}
+.rank-art.rank-channel { aspect-ratio:1; border-radius:50% }
+.rank-art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+.rank-name { line-height:1.3; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.statistics-ranking .statistics-bar-track { grid-column:3 / -1; height:3px }
 .ranking-heading { margin-bottom:1.1rem }
 .ranking-heading h2 { margin:0 }
-.statistics-ranking .statistics-bar-list { gap:1.1rem }
+.statistics-ranking .statistics-bar-list { gap:.75rem }
 .statistics-ranking-groups > section[hidden] { display:none }
 .stats-breakdown .statistics-ranking-groups h3 { font-weight:600 }
 

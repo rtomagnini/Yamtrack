@@ -80,6 +80,8 @@
 
 def category_rankings(user, user_media, start, end):
     """Compute both rankings from one grouped query per category."""
+    from app.models import Item
+
     sessions = GameSession.objects.filter(game__user=user)
     if start and end:
         sessions = sessions.filter(session_date__range=(start, end))
@@ -103,9 +105,20 @@ def category_rankings(user, user_media, start, end):
             )
             modes.append({
                 "metric": metric, "unit": label,
-                "entries": [{"title": row["parent_title"], "value": row[field]} for row in top],
+                "entries": [
+                    {"item_id": row["parent_id"], "title": row["parent_title"], "value": row[field]}
+                    for row in top
+                ],
             })
         rankings.append({"heading": heading, "id": f"top-{slug}", "modes": modes})
+    # Fetch only the winners, sharing artwork between categories and ranking modes.
+    entries = [entry for group in rankings for mode in group["modes"] for entry in mode["entries"]]
+    items = Item.objects.in_bulk({entry["item_id"] for entry in entries if entry["item_id"]})
+    for entry in entries:
+        item = items.get(entry["item_id"])
+        if item:
+            effective = display_metadata(item, user)
+            entry.update(title=effective.title, image=effective.image)
     return rankings
 
 
