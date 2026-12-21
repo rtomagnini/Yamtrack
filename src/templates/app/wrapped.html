@@ -134,10 +134,11 @@
                 <dl>
                   <div><dt>Estimated watch time</dt><dd>{{ data.estimated_time }}</dd></div>
                   <div><dt>Recorded play and reading time</dt><dd>{{ data.recorded_time }}</dd></div>
+                  {% if data.music %}<div class="listening"><dt>Music</dt><dd>{% if data.music.provisional %}≈ {% endif %}{{ data.music.time }}</dd></div>{% endif %}
                 </dl>
-                <p class="note">Includes known runtimes and logged sessions.</p>
+                <p class="note">Includes known runtimes and logged sessions.{% if data.music %} Music counts even when activities overlap.{% endif %}</p>
               </div>
-              <div class="dial" style="--watch: {{ watch_share|unlocalize }}%">
+              <div class="dial" style="--watch: {{ watch_share|unlocalize }}%; --other: {{ other_share|unlocalize }}%">
                 <div><strong>{{ total_time }}</strong><span>Combined time</span></div>
               </div>
             </section>
@@ -183,6 +184,10 @@
                 <p>Longest streak<strong>{{ data.longest_streak }} day{{ data.longest_streak|pluralize }}</strong></p>
                 <p>Estimated watch time<strong>{{ data.estimated_time }}</strong></p>
                 <p>Play and reading time<strong>{{ data.recorded_time }}</strong></p>
+                {% if data.music %}
+                  <p>Music<strong>{{ data.music.time }}</strong></p>
+                  <p>Combined time<strong>{{ total_time }}</strong></p>
+                {% endif %}
               </div>
               <div class="wrap-actions" :class="{ 'has-share': canShare }" x-cloak>
                 <a class="wrap-action" x-show="cardUrl" :href="cardUrl" download="Yamtrack-Wrapped-{{ year|unlocalize }}.png">Download PNG <span aria-hidden="true">↓</span></a>

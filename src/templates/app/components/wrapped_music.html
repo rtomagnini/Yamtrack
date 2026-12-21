@@ -1,7 +1,7 @@
-{% load humanize %}
-<section class="scene media-story music-story" data-wrapped-slide x-data="{category:'Tracks'}">
+{% load humanize l10n %}
+<section class="scene media-story music-story" data-wrapped-slide x-data="{category:'Tracks', metric:'ms', month:'all'}">
   <div>
-    <p class="eyebrow">Music · {{ year }}</p>
+    <p class="eyebrow">Music · {{ year|unlocalize }}</p>
     <h2>Your soundtrack</h2>
     <strong class="music-time">{% if music.provisional %}≈ {% endif %}{{ music.time }}</strong>
     {% if music.provisional %}<p class="note">Full track length unavailable for {{ music.provisional }} play{{ music.provisional|pluralize }}.</p>{% endif %}
@@ -17,18 +17,49 @@
     </div>
     <p class="note">Most listening time in <strong>{{ music.month }}</strong></p>
     <p class="note">Top weekday · {{ music.day }} &nbsp; Peak hour · {{ music.hour }}</p>
+    {% if music.previous %}
+      <div class="music-comparison">
+        <p>Same period in {{ music.previous.year|unlocalize }}</p>
+        <div>
+          <p>{{ music.previous.time }}{% if music.previous.time_change %}<strong>{{ music.previous.time_change }} this year</strong>{% endif %}</p>
+          <p>{{ music.previous.plays|intcomma }} plays<strong>{{ music.previous.play_change }} this year</strong></p>
+        </div>
+      </div>
+    {% endif %}
   </div>
   <div class="music-chart">
-    <p class="eyebrow mb-3">Top 5 by listening time</p>
-    <div class="music-tabs">
+    <div class="music-chart-heading">
+      <p class="eyebrow">Top 5</p>
+      <div class="music-tabs" role="group" aria-label="Rank music by">
+        <button type="button" @click="metric='ms'" :aria-pressed="metric === 'ms'">Time</button>
+        <button type="button" @click="metric='plays'" :aria-pressed="metric === 'plays'">Plays</button>
+      </div>
+    </div>
+    <div class="music-tabs" role="group" aria-label="Music category">
       {% for name in music.rankings.ms %}
         <button type="button" @click="category='{{ name }}'" :aria-pressed="category === '{{ name }}'">{{ name }}</button>
       {% endfor %}
     </div>
-    {% for name, entries in music.rankings.ms.items %}
-      <div x-show="category === '{{ name }}'" x-cloak>
-        {% include "app/components/music_list.html" with key="ms" %}
-      </div>
+    {% if music.months %}
+      <select x-show="category === 'Tracks'" x-model="month" aria-label="Top tracks by month">
+        <option value="all">All year</option>
+        {% for period in music.months %}<option value="{{ period.name }}">{{ period.name }}</option>{% endfor %}
+      </select>
+    {% endif %}
+    {% for key, groups in music.rankings.items %}
+      {% for name, entries in groups.items %}
+        <div x-show="metric === '{{ key }}' && category === '{{ name }}' && (category !== 'Tracks' || month === 'all')" x-cloak>
+          {% include "app/components/music_list.html" with artwork=name %}
+        </div>
+      {% endfor %}
+    {% endfor %}
+    {% for period in music.months %}
+      <template x-if="category === 'Tracks' && month === '{{ period.name }}'">
+        <div>
+          <div x-show="metric === 'ms'">{% include "app/components/music_list.html" with entries=period.ms key="ms" artwork="Tracks" %}</div>
+          <div x-show="metric === 'plays'">{% include "app/components/music_list.html" with entries=period.plays key="plays" artwork="Tracks" %}</div>
+        </div>
+      </template>
     {% endfor %}
   </div>
 </section>

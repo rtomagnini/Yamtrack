@@ -65,7 +65,8 @@
     text(data.year, 54, 457, 305, lime);
     const total = data.total || data.activities.toLocaleString('en');
     text(total, 70, 633, total.length > 11 ? 104 : 132);
-    text(data.total ? 'Combined watch, play & reading time' : 'Activities logged', 75, 698, 39, pale, 940, 500);
+    const timeLabel = data.has_music ? 'Watch, play, reading & music time' : 'Combined watch, play & reading time';
+    text(data.total ? timeLabel : 'Activities logged', 75, 698, 39, pale, 940, 500);
     panel(64, 770, 952, 196, 40, '#150d35ad');
     const stats = [[data.days, 'Active days'], [data.streak, 'Day streak'], [data.activities, 'Activities']];
     stats.forEach(([value, name], i) => {

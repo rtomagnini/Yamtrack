@@ -161,10 +161,11 @@
 .time dl { margin-block: 1.8rem; display: grid; gap: 1rem; }
 .time dt::before { content: ''; display: inline-block; margin-right: .55rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--lime); }
 .time dl div + div dt::before { background: #bd98ff; }
+.time dl .listening dt::before { background: #62efcd; }
 .time dd { font-size: 2rem; font-weight: 750; }
 .dial {
   width: 95%; justify-self: center; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
-  background: conic-gradient(var(--lime) var(--watch), #bd98ff 0); box-shadow: 0 0 4rem #a58aff35;
+  background: conic-gradient(var(--lime) var(--watch), #bd98ff 0 var(--other), #62efcd 0); box-shadow: 0 0 4rem #a58aff35;
 }
 .dial div { width: 80%; aspect-ratio: 1; background: #1d193c; border-radius: 50%; display: grid; align-content: center; text-align: center; gap: .4rem; }
 .dial strong { font-size: 4.6cqw; }

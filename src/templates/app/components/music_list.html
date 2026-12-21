@@ -3,6 +3,12 @@
   {% for row in entries %}
     <li>
       <b>{{ forloop.counter }}</b>
+      {% if artwork != "Artists" %}
+        <span class="rank-cover" aria-hidden="true">
+          ♫
+          {% if row.cover %}<img src="{{ row.cover }}" loading="lazy" decoding="async" alt="" @error="$el.hidden = true">{% endif %}
+        </span>
+      {% endif %}
       <div>
         {% if row.url %}<a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}
         {% if row.artist %}<small>{{ row.artist }}</small>{% endif %}

@@ -11,7 +11,7 @@ from app.models import AnnualWrapped
 from app.wrapped import publication_date
 
 
-def _share_card(data, year, total):
+def _share_card(data, year, total_time):
     """Expose just the content needed to draw the personal card in the browser."""
     favorites = data.get("favorites", [])[:3]
     if not favorites:
@@ -28,7 +28,8 @@ def _share_card(data, year, total):
     runs = (data.get("series") or {}).get("marathons", [])
     return {
         "year": year,
-        "total": minutes_to_hhmm(total) if total else "",
+        "total": total_time,
+        "has_music": bool(data.get("music")),
         "days": data.get("active_days", 0),
         "activities": data.get("activity_count", 0),
         "streak": data.get("longest_streak", 0),
@@ -89,17 +90,22 @@ def wrapped(request, year=None):
     archive.add(today.year)
     data = recap.data if recap else {}
     watch = data.get("estimated_minutes", 0)
-    total = watch + data.get("recorded_minutes", 0)
+    listening = data.get("music") or {}
+    music_ms = listening.get("ms", listening.get("minutes", 0) * 60000)
+    other_ms = (watch + data.get("recorded_minutes", 0)) * 60000
+    total_ms = other_ms + music_ms
+    total_time = minutes_to_hhmm(total_ms // 60000) if total_ms >= 60000 else listening.get("time", "")
     return render(
         request,
         "app/wrapped.html",
         {
             "recap": recap,
             "data": data,
-            "share_card": _share_card(data, year, total),
+            "share_card": _share_card(data, year, total_time),
             **_chapters(data),
-            "total_time": minutes_to_hhmm(total) if total else "",
-            "watch_share": round(100 * watch / total) if total else 0,
+            "total_time": total_time,
+            "watch_share": round(100 * watch * 60000 / total_ms, 2) if total_ms else 0,
+            "other_share": round(100 * other_ms / total_ms, 2) if total_ms else 0,
             "year": year,
             "period_start": date(year, 1, 1),
             "publication_date": release,
