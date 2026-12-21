@@ -1,0 +1,102 @@
+.app-rail {
+  --rail-muted:color-mix(in srgb,currentColor 72%,transparent);
+  --rail-icon:#aca4fc;
+  --rail-tint:color-mix(in srgb,var(--theme-primary) 13%,transparent);
+}
+.rail-brand {
+  flex:none; padding-inline:1rem .75rem;
+  background:linear-gradient(110deg,var(--rail-tint),transparent);
+}
+.rail-brand .app-brand-mark { width:2.55rem; height:2.55rem }
+.rail-brand .app-brand { gap:.45rem }
+.rail-brand button,.rail-more {
+  border-radius:.8rem; cursor:pointer; background:var(--theme-surface);
+  border:1px solid var(--theme-outline);
+}
+.rail-brand button:hover,.rail-more:is(:hover,[aria-expanded=true]) { background:var(--theme-hover) }
+.app-rail nav { min-height:0; padding:.65rem .75rem; scrollbar-width:thin }
+.app-rail nav a {
+  min-height:2.6rem; padding:.35rem .85rem; border-radius:.85rem;
+  color:var(--rail-muted); font-weight:500;
+  transition:background-color .16s,color .16s,box-shadow .16s;
+}
+.app-rail nav a[data-kind=youtube] { --rail-icon:#ff858f }
+.app-rail nav a[data-kind=tv] { --rail-icon:#63d7b6 }
+.app-rail nav a[data-kind=season] { --rail-icon:#c8a4ff }
+.app-rail nav a[data-kind=movie] { --rail-icon:#ffb378 }
+.app-rail nav a:is([data-kind=anime],[data-kind=statistics]) { --rail-icon:#96adff }
+.app-rail nav a:is([data-kind=manga],[data-kind=book]) { --rail-icon:#ef9cce }
+.app-rail nav a:is([data-kind=comic],[data-kind=calendar]) { --rail-icon:#71d7f0 }
+.app-rail nav a[data-kind=wrapped] { --rail-icon:#cced83 }
+.app-rail nav a svg {
+  flex:none; width:1.32rem; height:1.32rem; stroke-width:1.8;
+  color:color-mix(in srgb,var(--rail-icon) 75%,var(--color-gray-400));
+}
+[data-theme=light] .app-rail nav a svg { color:color-mix(in srgb,var(--rail-icon) 55%,#11162f) }
+.app-rail nav a:hover,.rail-profile:hover { color:inherit; background-color:var(--theme-hover) }
+.app-rail nav a.theme-selected,.rail-account:has(.theme-selected) .rail-profile {
+  background:linear-gradient(105deg,var(--theme-selected),var(--rail-tint));
+  box-shadow:inset 3px 0 var(--theme-focus),inset 0 0 0 1px var(--rail-tint);
+  color:var(--theme-on-selected); font-weight:650;
+}
+.rail-group { margin-top:.4rem }
+.rail-group button {
+  display:flex; align-items:center; justify-content:space-between; width:100%;
+  min-height:2.15rem; padding:0 .85rem; border-radius:.7rem; font-size:.66rem;
+  letter-spacing:.11em; text-transform:uppercase; font-weight:700; cursor:pointer;
+}
+.rail-group button:hover { background:var(--rail-tint); color:var(--theme-focus) }
+.rail-group button::after {
+  content:""; width:.45rem; height:.45rem; border:solid currentColor;
+  border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin-right:.25rem;
+  transition:transform .16s;
+}
+.rail-group button[aria-expanded=false]::after { transform:rotate(-45deg) }
+.rail-group.has-current button[aria-expanded=false] { color:var(--theme-focus); background:var(--rail-tint) }
+.rail-group { color:var(--color-gray-400) }
+.rail-folded { display:none }
+.rail-account { position:relative; flex:none; padding:.65rem .75rem; display:flex; align-items:center; gap:.3rem }
+.rail-profile { display:flex; gap:.65rem; align-items:center; flex:1; min-width:0; padding:.45rem; border-radius:.9rem }
+.rail-avatar {
+  flex:none; display:grid; place-items:center; width:2.35rem; height:2.35rem; border-radius:50%;
+  background:linear-gradient(135deg,#a2efff,#ad94ff 65%,#eeb6ff); color:#1e163b; font-weight:750;
+}
+.rail-identity { min-width:0; line-height:1.35 }
+.rail-identity strong { display:block; font-size:.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.rail-identity small { font-size:.78rem; color:var(--rail-muted) }
+.rail-more { display:grid; place-items:center; width:2.5rem; height:2.5rem }
+.rail-more .rail-avatar { display:none }
+.rail-options {
+  position:absolute; bottom:calc(100% + .35rem); left:.75rem; width:14.5rem;
+  padding:.35rem; border-radius:1rem; border:1px solid var(--theme-outline);
+  box-shadow:0 .75rem 2rem #06091440;
+}
+.rail-options :is(a,button) { min-height:2.75rem; border-radius:.7rem; color:inherit }
+.rail-options form button { color:var(--color-red-400) }
+.rail-tooltip {
+  position:fixed; z-index:60; transform:translateY(-50%); pointer-events:none;
+  font-size:.82rem; padding:.45rem .75rem; background:#28253d; color:white;
+  border:1px solid #ffffff30; border-radius:.65rem; box-shadow:0 4px 14px #0003;
+}
+.app-rail :focus-visible { outline:2px solid var(--theme-focus); outline-offset:-2px }
+@media (min-width:64rem) and (max-height:1000px) {
+  .app-rail nav a { min-height:clamp(2rem,4vh,2.4rem); padding-block:.25rem }
+  .rail-group { margin-top:.25rem }
+  .rail-group button { min-height:1.8rem }
+}
+@media (min-width:64rem) {
+  .app-rail.collapsed :is(.app-brand,nav a span,.rail-group button,.rail-profile,.rail-more svg) { display:none }
+  .app-rail.collapsed .rail-folded { display:block }
+  .app-rail.collapsed .rail-group { margin:.6rem .65rem; border-top:1px solid var(--theme-outline) }
+  .app-rail.collapsed :is(nav a,.rail-brand,.rail-account) { justify-content:center; padding-inline:0 }
+  .app-rail.collapsed nav a svg,.app-rail.collapsed .rail-toggle { margin:0 }
+  .app-rail.collapsed .rail-more .rail-avatar { display:grid }
+  .app-rail.collapsed .rail-more { border-radius:50% }
+}
+@media (max-width:63.999rem) {
+  .app-rail nav a,.rail-more { min-height:44px }
+  .rail-group { margin-top:.25rem }
+}
+@media (hover:none) and (pointer:coarse) {
+  #shortcut-trigger { display:none }
+}

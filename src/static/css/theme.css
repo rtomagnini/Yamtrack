@@ -502,7 +502,6 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-.rail-group { padding: .9rem 1rem .35rem; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: #999fb5; font-weight: 650; }
 .app-brand {
   display: inline-flex;
   align-items: center;
@@ -540,15 +539,10 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   font-size: 1.875rem;
   font-weight: 700;
 }
-.app-rail nav a { border-radius: .75rem; min-height: 2.55rem; }
-.app-rail nav a.theme-selected { box-shadow: inset 3px 0 #aa98ff; }
 .rail-toggle { display: none; }
 @media (min-width: 64rem) {
   .rail-toggle { display: grid; place-items: center; margin-left: auto; width: 2.5rem; height: 2.5rem; color: #c8c8db; }
   .app-rail.collapsed { width: 5rem; }
-  .app-rail.collapsed :is(h1, .app-brand, a span, form span,.rail-group) { display:none; }
-  .app-rail.collapsed :is(nav a, form button, a.theme-selected, a[href*="settings"]) { justify-content:center; padding-inline:0; }
-  .app-rail.collapsed svg { margin: 0; }
 }
 .app-header-search { position: relative; }
 .search-suggestions {
@@ -714,13 +708,6 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
   .episode-toolbar > div > nav a { flex:1 0 auto; text-align:center }
   .episode-toolbar > div > .filter-segments a { padding-inline:.3rem }
   .episode-toolbar [aria-label="Reverse order"] { width:42px }
-}
-@media (min-width:1024px) and (max-height:1000px) {
-  .app-rail nav { padding-block:.5rem }
-  .app-rail nav a { min-height:2rem; padding-block:.3rem }
-  .app-rail nav li { margin-block:0 }
-  .app-rail .rail-group { padding-block:.55rem .2rem }
-  .app-rail nav ul { margin-bottom:.5rem; padding-top:.2rem }
 }
 .compact-episodes [data-episode-card] > div > .py-3 { padding-block:.45rem; }
 @media(max-width:47.99rem) {
@@ -1068,9 +1055,6 @@ body:has(.media-card-menu:modal) { overflow:hidden }
 .empty-state-compact > svg { width: 36px; height: 36px; padding: .5rem; }
 
 #shortcut-trigger { min-height: 44px; }
-@media (min-width: 64rem) {
-  .app-rail.collapsed #shortcut-trigger { justify-content:center; padding-inline:0; }
-}
 #shortcut-help {
   width: min(28rem, calc(100vw - 2rem));
   max-height: 88dvh;

@@ -17,10 +17,56 @@ if (railToggle) {
     railToggle.title = value ? 'Expand navigation' : 'Collapse navigation';
     railToggle.setAttribute('aria-label', railToggle.title);
   }
-  rail.querySelectorAll('a, form button').forEach(link => {
-    link.title = link.textContent.trim();
-    link.setAttribute('aria-label', link.title);
-  });
+  const compact = () => rail.classList.contains('collapsed') && matchMedia('(min-width:64rem)').matches;
+  for (const label of rail.querySelectorAll('.rail-group')) {
+    const name = label.textContent.trim();
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    label.replaceChildren(button);
+    const items = [];
+    for (let item = label.nextElementSibling; item && !item.matches('.rail-group'); item = item.nextElementSibling) {
+      items.push(item);
+    }
+    const key = 'railGroup:' + name;
+    function setExpanded(expanded) {
+      button.setAttribute('aria-expanded', String(expanded));
+      items.forEach(item => item.classList.toggle('rail-folded', !expanded));
+    }
+    if (items.some(item => item.querySelector('.theme-selected'))) label.classList.add('has-current');
+    setExpanded(preference(key, true));
+    button.onclick = () => {
+      const expanded = button.getAttribute('aria-expanded') !== 'true';
+      setExpanded(expanded);
+      remember(key, expanded);
+    };
+  }
+
+  const tip = document.createElement('div');
+  tip.className = 'rail-tooltip';
+  tip.setAttribute('aria-hidden', 'true');
+  tip.hidden = true;
+  document.body.append(tip);
+  const hideTip = () => { tip.hidden = true; };
+  for (const link of rail.querySelectorAll('nav a, .rail-more')) {
+    const name = link.getAttribute('aria-label') || link.textContent.trim();
+    link.setAttribute('aria-label', name);
+    if (link.matches('.theme-selected')) link.setAttribute('aria-current', 'page');
+    function showTip() {
+      if (!compact() || link.getAttribute('aria-expanded') === 'true') return;
+      const rect = link.getBoundingClientRect();
+      tip.textContent = name;
+      tip.style.top = (rect.top + rect.height / 2) + 'px';
+      tip.style.left = (rail.getBoundingClientRect().right + 8) + 'px';
+      tip.hidden = false;
+    }
+    link.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') showTip(); });
+    link.addEventListener('focus', showTip);
+    for (const event of ['pointerleave', 'blur', 'click']) link.addEventListener(event, hideTip);
+  }
+  rail.querySelector('nav').addEventListener('scroll', hideTip);
+  rail.addEventListener('keydown', event => { if (event.key === 'Escape') hideTip(); });
+  window.addEventListener('resize', hideTip);
   collapse(preference('collapsed', false));
   railToggle.onclick = () => {
     collapse(!rail.classList.contains('collapsed'));
