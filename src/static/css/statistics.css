@@ -362,6 +362,49 @@
   .history-banner #day-summary { min-height:2.9em }
 }
 
+/* Keep the controls mounted so filters and chart selections survive a collapse. */
+.stats-group-header { position:relative; cursor:pointer }
+.stats-group-header:is(.stats-subheading,h2) { display:flex; align-items:center; gap:.65rem }
+.stats-subheading.stats-group-header > :is(h2,h3) { margin:0 auto 0 0 }
+.stats-group-header:is(.stats-subheading,h2) > .stats-toggle {
+  position:static; flex:none; color:var(--theme-focus); background:var(--theme-field);
+}
+h2.stats-group-header > .stats-toggle { margin-left:auto }
+@media (max-width:40rem) {
+  .stats-group-header > :is(.filter-segments,.patterns-switch,#ranking-type) { order:1; width:100% }
+}
+@container (max-width:32rem) {
+  .music-block:has(.music-plot) .music-switch { order:1 }
+}
+.stats-group-header > .stats-toggle {
+  position:absolute; top:calc(50% - 1.1rem); right:var(--panel-pad);
+  display:grid; place-items:center; width:2.2rem; height:2.2rem;
+  border-radius:50%; cursor:pointer; color:var(--highlight,#eeeaff);
+  background:#15132c99;
+}
+.stats-toggle::before {
+  content:""; width:.55rem; height:.55rem;
+  border:solid currentColor; border-width:0 2px 2px 0;
+  transform:translateY(-.1rem) rotate(45deg);
+}
+.stats-toggle[aria-expanded=true]::before { transform:translateY(.1rem) rotate(225deg) }
+.stats-group-header:hover > .stats-toggle { box-shadow:inset 0 0 0 1px currentColor }
+.stats-toggle:focus-visible { outline:2px solid currentColor; outline-offset:2px }
+.statistics-dashboard .stats-collapsed { align-self:start }
+.statistics-dashboard .stats-collapsed > :not(.stats-group-header),
+.stats-collapsed > .stats-subheading > :not(h2,h3,.stats-toggle),
+.stats-collapsed > .period-hero > div:not(.period-dial),
+.stats-collapsed > .music-hero > :not(h2,.music-record,.stats-toggle),
+.stats-collapsed > .stats-banner > :is(#day-summary,#timeline-type) { display:none !important }
+.statistics-dashboard .stats-collapsed > :is(.stats-subheading,h2,.breakdown-banner),
+.stats-collapsed > .stats-subheading h2 { margin-bottom:0 }
+.stats-collapsed > :is(.period-hero,.music-hero,.stats-banner) {
+  display:flex; justify-content:center; align-items:flex-start; flex-direction:column;
+  min-height:5rem; padding-right:4rem;
+}
+.statistics-dashboard :is(#activity-history,#media-timeline).stats-collapsed { padding:0 }
+:is(#activity-history,#media-timeline).stats-collapsed > .stats-banner { margin:0; border-radius:inherit }
+
 /* Activity patterns */
 .statistics-dashboard .activity-patterns { padding:0; overflow:hidden; container-type:inline-size }
 .activity-patterns .patterns-banner {

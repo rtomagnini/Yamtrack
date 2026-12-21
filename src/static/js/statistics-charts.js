@@ -1,4 +1,42 @@
+function setupStatisticsGroups() {
+  const groups = document.querySelectorAll(
+    '.stats-overview, .stats-insights > section, #music, #music .music-block, ' +
+    '#activity-history, #breakdown, .stats-breakdown > section, #media-timeline'
+  );
+  for (const group of groups) {
+    const header = group.firstElementChild;
+    const heading = header.matches('h2,h3') ? header : header.querySelector('h2,h3');
+    if (!heading) continue;
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'stats-toggle';
+    toggle.setAttribute('aria-label', heading.textContent.trim());
+    toggle.setAttribute('aria-expanded', 'true');
+    header.classList.add('stats-group-header');
+    header.append(toggle);
+    toggle.addEventListener('click', () => {
+      const collapsed = group.classList.toggle('stats-collapsed');
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+    });
+    header.addEventListener('click', event => {
+      if (!event.target.closest('button,a,select,input,label,[role="group"],[role="radiogroup"]')) {
+        toggle.click();
+      }
+    });
+  }
+
+  // In-page shortcuts should reveal their target even after it was folded.
+  document.querySelectorAll('.stats-period a[href^="#"]').forEach(link => {
+    link.addEventListener('click', () => {
+      const group = document.getElementById(link.hash.slice(1));
+      group?.querySelector(':scope > .stats-group-header > .stats-toggle[aria-expanded="false"]')?.click();
+    });
+  });
+}
+
 document.addEventListener("DOMContentLoaded", function () {
+  setupStatisticsGroups();
   const root = document.documentElement;
   const light = root.dataset.theme === 'light';
   const textColor = light ? '#48536a' : '#cdd2e1';
