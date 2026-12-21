@@ -7,7 +7,7 @@
   </div>
   <div class="music-scroll">
     <div class="music-series" style="--count:{{ bars|length }}">
-      <div class="music-bars{% if key == 'trend' and music.group == 'Monthly' %} monthly{% endif %}" x-ref="plot" data-peak="{% for bar in bars %}{% if bar.peak %}{{ forloop.counter0 }}{% endif %}{% endfor %}" aria-hidden="true">
+      <div class="music-bars{% if key == 'trend' and music_trend.group == 'Monthly' %} monthly{% endif %}" x-ref="plot" data-peak="{% for bar in bars %}{% if bar.peak %}{{ forloop.counter0 }}{% endif %}{% endfor %}" aria-hidden="true">
         {% for bar in bars %}
           <div data-label="{{ bar.label }} · {{ bar.time }}">
             <i style="height:{{ bar.height }}%"></i>

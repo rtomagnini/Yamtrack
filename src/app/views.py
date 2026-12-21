@@ -31,7 +31,7 @@ from django.views.decorators.vary import vary_on_headers
 from django.contrib.auth.decorators import login_required
 
 from app import helpers, history_processor, music
-from integrations.spotify import recent_snapshot
+from integrations.spotify import ranking_covers, recent_snapshot
 from app import statistics as stats
 from app.metadata import display_metadata, override_for, save_artwork_overrides
 from app.forms import EpisodeTrackingForm, ItemMetadataForm, ManualItemForm, get_form_class
@@ -2045,12 +2045,8 @@ def statistics(request):
     music_end = end_date + timedelta(microseconds=1) if end_date else None
     listening = music.summary(request.user, start_date, music_end, listening_sessions=listening_sessions)
     spotify = recent_snapshot(request.user)
-    if listening and spotify:
-        covers = {f"https://open.spotify.com/track/{t['id']}": t.get("cover")
-                  for t in spotify["tracks"] or []}
-        for groups in listening["rankings"].values():
-            for track in groups["Tracks"]:
-                track["cover"] = covers.get(track["url"])
+    if listening:
+        ranking_covers(request.user, listening["rankings"], spotify)
     if listening and listening["minutes"]:
         distribution = watch_time_distribution_pie_chart_data
         distribution["labels"].append("Music")
@@ -2117,6 +2113,7 @@ def statistics(request):
         "has_trend": any(watch_time_timeseries["activities"]),
         "spotify": spotify,
         "music": listening,
+        "music_trend": music.listening_trend(request.user, start_date, music_end, listening),
         "music_latest": music.listens(request.user).order_by("-ended_at").values_list("ended_at", flat=True).first(),
         "status_distribution": status_distribution,
         "watch_time_distribution_pie_chart_data": watch_time_distribution_pie_chart_data,

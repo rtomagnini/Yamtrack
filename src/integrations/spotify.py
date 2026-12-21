@@ -90,7 +90,7 @@ class SpotifyError(Exception):
 def _request(method, url, **kwargs):
     try:
         response = requests.request(method, url, timeout=10, allow_redirects=False, **kwargs)
-        if response.status_code == 404 and "/v1/tracks/" in url:
+        if response.status_code == 404 and ("/v1/tracks/" in url or "/v1/artists/" in url):
             return {}
         if response.status_code == 429:
             retry = response.headers.get("Retry-After", "60")
@@ -191,7 +191,7 @@ def _cover_key(user_id, track_id):
     return f"spotify:cover:{user_id}:{track_id}"
 
 
-def track_covers(user, uris):
+def track_covers(user, uris, *, snapshot=None):
     """Resolve artwork for a page of listens in one cache read."""
     keys = {}
     for uri in uris:
@@ -201,11 +201,88 @@ def track_covers(user, uris):
     cached = cache.get_many(list(keys.values()))
     covers = {uri: cached[key] for uri, key in keys.items() if key in cached}
     if len(covers) < len(keys):
-        snapshot = recent_snapshot(user)
+        if snapshot is None:
+            snapshot = recent_snapshot(user)
         for track in (snapshot or {}).get("tracks") or []:
             if track.get("cover"):
                 covers["spotify:track:" + track["id"]] = track["cover"]
     return covers
+
+
+def _artist_key(user_id, name):
+    return f"spotify:artist:{user_id}:{hashlib.sha256(name.encode()).hexdigest()}"
+
+
+def ranking_covers(user, rankings, snapshot):
+    """Render from cache and leave missing artwork for the periodic Spotify worker."""
+    entries = [(kind, row, row.pop("art_uri", None)) for groups in rankings.values()
+               for kind, group in groups.items() for row in group]
+    covers = track_covers(user, {uri for _, _, uri in entries if uri}, snapshot=snapshot or {})
+    artists = {_artist_key(user.pk, row["name"]) for kind, row, _ in entries if kind == "Artists"}
+    portraits = cache.get_many(artists)
+    recent = (snapshot or {}).get("tracks") or []
+    albums = {(t.get("album"), t.get("artists")): t["cover"] for t in recent if t.get("cover")}
+    pending = {}
+    for kind, row, uri in entries:
+        artist = row["name"] if kind == "Artists" else ""
+        key = _artist_key(user.pk, artist) if artist else None
+        if artist:
+            row["cover"] = portraits.get(key)
+        else:
+            row["cover"] = covers.get(uri)
+            if not row["cover"] and kind == "Albums":
+                row["cover"] = albums.get((row["name"], row["artist"]))
+        track_id = (uri or "").removeprefix("spotify:track:")
+        if (snapshot and not row["cover"] and key not in portraits
+                and len(track_id) == 22 and track_id.isascii() and track_id.isalnum()):
+            pending[track_id] = artist or pending.get(track_id, "")
+    if pending:
+        cache.set(f"spotify:artwork:{user.pk}", pending, timeout=3600)
+
+
+def fill_ranking_covers(connection):
+    """Limit metadata requests per worker tick, honoring Spotify's shared backoff."""
+    user_id = connection.user_id
+    queue_key = f"spotify:artwork:{user_id}"
+    pending = cache.get(queue_key) or {}
+    if not pending:
+        return
+    keys = {
+        track_id: _artist_key(user_id, artist) if artist else _cover_key(user_id, track_id)
+        for track_id, artist in pending.items()
+    }
+    cached = cache.get_many(keys.values())
+    if all(key in cached for key in keys.values()):
+        cache.delete(queue_key)
+        return
+    headers = None
+    remaining = 3
+    for track_id, artist in pending.items():
+        if not remaining or cache.get("spotify:pause"):
+            break
+        key = keys[track_id]
+        if key in cached or not cache.add(key + ":lookup", True, timeout=900):
+            continue
+        remaining -= 1
+        if headers is None:
+            headers = {"Authorization": "Bearer " + _access_token(connection)}
+        track = _request("GET", f"https://api.spotify.com/v1/tracks/{track_id}", headers=headers)
+        images = (track.get("album") or {}).get("images") or []
+        if images:
+            cache.set(_cover_key(user_id, track_id), images[-1]["url"], timeout=COVER_TTL)
+        if artist:
+            credits = track.get("artists") or []
+            credit = next((a for a in credits if a.get("name") == artist), None)
+            if not credit and credits and artist == ", ".join(a["name"] for a in credits):
+                credit = credits[0]
+            artist_id = (credit or {}).get("id") or ""
+            if len(artist_id) == 22 and artist_id.isascii() and artist_id.isalnum():
+                profile = _request("GET", f"https://api.spotify.com/v1/artists/{artist_id}", headers=headers)
+                portraits = profile.get("images") or []
+                if portraits:
+                    cache.set(key, portraits[-1]["url"], timeout=COVER_TTL)
+                    continue
+            cache.set(key, "", timeout=86400)
 
 
 def _recent_key(connection):

@@ -163,8 +163,9 @@ def refresh_spotify_recent():
             continue
         try:
             spotify_api.fill_durations(connection)
+            spotify_api.fill_ranking_covers(connection)
         except spotify_api.SpotifyError:
-            logger.warning("Spotify duration lookup failed for connection %s", connection.pk)
+            logger.warning("Spotify metadata lookup failed for connection %s", connection.pk)
         finally:
             cache.delete(lock)
 

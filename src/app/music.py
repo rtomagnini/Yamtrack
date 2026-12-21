@@ -121,6 +121,8 @@ def _rank(rows, fields, metric, annual=False):
     )
     if metric == "plays":
         groups = groups.filter(plays__gt=0)
+    if not annual and fields[0] != "title":
+        groups = groups.annotate(art_uri=Max("uri"))
     top = groups.order_by("-" + metric, *fields)[:5]
     return _entries(list(top), fields, metric, annual)
 
@@ -131,7 +133,7 @@ def _entries(top, fields, metric, annual):
             "name": item[fields[0]],
             "artist": item["artist"] if len(fields) > 1 else "",
             "url": track_url(item.get("uri", "")),
-            **({"art_uri": item["uri"]} if annual and "uri" in item else {}),
+            **({"art_uri": item.get("uri") or item.get("art_uri")} if not annual or "uri" in item else {}),
             "time": duration(item["ms"]),
             "plays": item["plays"],
             "width": round(100 * item[metric] / max(1, top[0][metric])),
@@ -237,7 +239,33 @@ def summary(user, start, end, *, annual=False, listening_sessions=None):
         metric: {name: _rank(rows, fields, metric, annual) for name, fields in categories.items()}
         for metric in ("plays", "ms")
     }
+    if annual:
+        result.update(_trend(rows, first, last, annual=True))
+        result["ms"] = totals["ms"]
+        _annual_details(user, rows, start, end, result)
+    return result
+
+
+def listening_trend(user, start, end, listening):
+    """Use complete local days, with an exclusive upper bound."""
+    if start and end:
+        last = timezone.localdate(end - timedelta(microseconds=1))
+        first = min(timezone.localdate(start), last - timedelta(days=29))
+    elif listening:
+        first = datetime.fromisoformat(listening["first"]).date()
+        last = datetime.fromisoformat(listening["last"]).date()
+        first = min(first, last - timedelta(days=29))
+    else:
+        return None
+    rows = listens(user, midnight(first), end)
+    return _trend(rows, first, last)
+
+
+def _trend(rows, first, last, *, annual=False):
+    result = {"start": first, "end": last} if not annual else {}
     hours = {row["bucket"]: row["ms"] for row in _buckets(rows, ExtractHour("ended_at"))}
+    if not hours:
+        return None
     # One local-day aggregate covers both the trend and weekday breakdown.
     daily = not annual and (last - first).days < 62
     days = defaultdict(int)
@@ -258,8 +286,6 @@ def summary(user, start, end, *, annual=False, listening_sessions=None):
     result["trend"] = _bars(values)
     result["group"] = "Daily" if daily else "Monthly"
     if annual:
-        result["ms"] = totals["ms"]
-        _annual_details(user, rows, start, end, result)
         result["month"] = max(buckets, key=buckets.get).strftime("%B")
     return result
 

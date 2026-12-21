@@ -29,19 +29,24 @@
     {% if music.provisional %}
       <p class="music-note">≈ Recorded time used where track length is missing ({{ music.provisional|intcomma }} play{{ music.provisional|pluralize }}).</p>
     {% endif %}
+  {% endif %}
+  {% if music_trend %}
     <div class="music-block">
       <div class="stats-subheading">
         <h3>Listening trend</h3>
         <div class="music-switch" role="group" aria-label="Group listening time">
-          <button type="button" :aria-pressed="chart === 'trend'" @click="chart='trend'">{{ music.group }}</button>
+          <button type="button" :aria-pressed="chart === 'trend'" @click="chart='trend'">{{ music_trend.group }}</button>
           <button type="button" :aria-pressed="chart === 'hours'" @click="chart='hours'">Hour</button>
           <button type="button" :aria-pressed="chart === 'days'" @click="chart='days'">Weekday</button>
         </div>
       </div>
-      {% include "app/components/music_bars.html" with key="trend" bars=music.trend %}
-      {% include "app/components/music_bars.html" with key="hours" bars=music.hours %}
-      {% include "app/components/music_bars.html" with key="days" bars=music.days %}
+      <p class="stats-caption">{{ music_trend.start|date:"M j, Y" }} – {{ music_trend.end|date:"M j, Y" }}</p>
+      {% include "app/components/music_bars.html" with key="trend" bars=music_trend.trend %}
+      {% include "app/components/music_bars.html" with key="hours" bars=music_trend.hours %}
+      {% include "app/components/music_bars.html" with key="days" bars=music_trend.days %}
     </div>
+  {% endif %}
+  {% if music %}
     <div class="music-block">
       <div class="stats-subheading">
         <h3>Top 5</h3>
@@ -64,7 +69,10 @@
                 {% for row in entries %}
                   <li>
                     <b>{{ forloop.counter }}</b>
-                    {% if row.cover %}<img src="{{ row.cover }}" alt="" loading="lazy" width="38" height="38">{% endif %}
+                    <span class="music-thumb{% if name == 'Artists' %} artist-thumb{% endif %}" aria-hidden="true">
+                      {{ row.name|first|upper }}
+                      {% if row.cover %}<img src="{{ row.cover }}" alt="" loading="lazy" width="38" height="38" @error="$el.hidden = true">{% endif %}
+                    </span>
                     <div>
                       {% if row.url %}<a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}
                       {% if row.artist %}<small>{{ row.artist }}</small>{% endif %}
