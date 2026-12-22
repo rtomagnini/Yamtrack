@@ -87,11 +87,13 @@ def test_season_reference_and_blocked_trackers(library):
     assert Episode.objects.get().item == episode
 
 
-def test_missing_episode_does_not_reactivate_dropped_show(library):
+def test_missing_episode_is_added_to_manual_without_reactivating_dropped_show(library):
     user, old, (_, episode) = library
     Item.objects.filter(pk=episode.pk).delete()
     scrobble(user)
-    assert not Episode.objects.exists()
+    watch = Episode.objects.get()
+    assert watch.item.source == "manual"
+    assert (watch.item.season_number, watch.item.episode_number) == (2, 3)
     old[0].related_tv.refresh_from_db()
     assert old[0].related_tv.status == Status.DROPPED
 

@@ -330,28 +330,44 @@ class PlexWebhookProcessor(BaseWebhookProcessor):
         matches = sorted((show for key, show in manual if key == ref), key=priority)
         if not matches:
             return False
+        logger.info(
+            "Matching manual Plex trackers for TMDB %s: %s",
+            ref,
+            [(show.pk, show.item.media_id, show.status, show.item.tmdb_id) for show in matches],
+        )
         for show in matches:
             if show.status in BLOCKED:
-                continue
-            catalog = Item.objects.filter(source=Sources.MANUAL, media_id=show.item.media_id,
-                                          season_number=season)
-            episode = catalog.filter(media_type=MediaTypes.EPISODE, episode_number=number).first()
-            season_item = catalog.filter(media_type=MediaTypes.SEASON).first()
-            if not episode or not season_item:
+                logger.info("Skipping manual TV %s due to show status %s", show.pk, show.status)
                 continue
             with transaction.atomic():
                 # Serialize repeated scrobbles even when season tracking is new.
                 locked = TV.objects.select_for_update().get(pk=show.pk)
                 if locked.status in BLOCKED:
+                    logger.info("Skipping locked manual TV %s due to status %s", locked.pk, locked.status)
                     continue
+                season_item, _ = Item.objects.get_or_create(
+                    source=Sources.MANUAL, media_id=locked.item.media_id,
+                    media_type=MediaTypes.SEASON, season_number=season,
+                    defaults={"title": locked.item.title, "image": locked.item.image},
+                )
                 tracking = Season.objects.filter(user=user, related_tv=locked, item=season_item).first()
                 if tracking and tracking.status in BLOCKED:
+                    logger.info(
+                        "Skipping manual TV %s S%s due to season status %s (season item %s)",
+                        locked.pk, season, tracking.status, season_item.pk,
+                    )
                     continue
                 if not self._is_played(payload):
                     return True
                 if not tracking:
                     tracking = Season.objects.create(user=user, related_tv=locked, item=season_item,
                                                      status=Status.IN_PROGRESS)
+                episode, _ = Item.objects.get_or_create(
+                    source=Sources.MANUAL, media_id=locked.item.media_id,
+                    media_type=MediaTypes.EPISODE, season_number=season,
+                    episode_number=number,
+                    defaults={"title": locked.item.title, "image": locked.item.image},
+                )
                 now = timezone.now().replace(second=0, microsecond=0)
                 if not Episode.objects.filter(related_season=tracking, item=episode, end_date=now).exists():
                     Episode.objects.create(related_season=tracking, item=episode, end_date=now)
