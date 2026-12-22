@@ -33,6 +33,7 @@ from django.contrib.auth.decorators import login_required
 from app import helpers, history_processor, music
 from integrations.spotify import ranking_covers, recent_snapshot
 from app import statistics as stats
+from app.series_identity import report_scope
 from app.metadata import display_metadata, override_for, save_artwork_overrides
 from app.forms import EpisodeTrackingForm, ItemMetadataForm, ManualItemForm, get_form_class
 from app.models import TV, BasicMedia, Episode, Item, ItemMetadataOverride, MangaSession, MediaTypes, Season, Sources, Status, GameSession, Game
@@ -2005,6 +2006,7 @@ def statistics_timeline(request):
 
 
 @require_GET
+@report_scope()
 def statistics(request):
     """Return the statistics page."""
     start_date, end_date = _statistics_dates(request)

@@ -92,8 +92,10 @@ def category_rankings(user, user_media, start, end):
         ("TV Shows", "tv-shows", "Episodes", user_media["tv"], "related_season__related_tv__item"),
         ("YouTube Channels", "youtube-channels", "Videos", user_media["youtube"], "related_season__related_tv__item"),
     ):
+        report = series_report(user) if slug == "tv-shows" else None
         groups = list(rows.values(
-            parent_id=models.F(f"{parent}_id"), parent_title=models.F(f"{parent}__title"),
+            parent_id=report.title("item_id") if report else models.F(f"{parent}_id"),
+            parent_title=report.title("item__title") if report else models.F(f"{parent}__title"),
         ).annotate(plays=models.Count("pk"), minutes=models.Sum(_duration(rows, user))).order_by())
         if not groups:
             continue
@@ -137,7 +139,6 @@ def get_time_leaders(user, start_date, end_date, limit=5):
     from app.models import Item
 
     titles = {
-        Episode: "related_season__related_tv__item_id",
         Movie: "item_id",
         ComicSession: "comic__item_id",
         BookSession: "book__item_id",
@@ -148,8 +149,12 @@ def get_time_leaders(user, start_date, end_date, limit=5):
     for rows, field in get_consumption_querysets(user):
         if start_date and end_date:
             rows = rows.filter(**{f"{field}__range": (start_date, end_date)})
+        title = (
+            series_report(user).title("item_id") if rows.model is Episode
+            else models.F(titles[rows.model])
+        )
         groups.append(
-            rows.order_by().values(title_id=models.F(titles[rows.model]))
+            rows.order_by().values(title_id=title)
             .annotate(duration=models.Sum(_duration(rows, user))).filter(duration__gt=0)
         )
     ranking = list(groups[0].union(*groups[1:], all=True).order_by("-duration", "title_id")[:limit])
@@ -254,6 +259,7 @@ from django.utils import timezone
 
 from app import media_type_config, music
 from app.music import TRACK_TIME
+from app.series_identity import series_report
 from integrations.models import SpotifyListen
 from app.metadata import display_metadata, runtime_expression
 from app.models import (
@@ -287,7 +293,7 @@ def manga_sessions(user, start_date=None, end_date=None):
 def get_consumption_querysets(user):
     """Return the querysets and date fields counted as consumed items."""
     return (
-        (Episode.objects.filter(related_season__user=user, end_date__isnull=False), "end_date"),
+        (series_report(user).watches(), "end_date"),
         (Movie.objects.filter(user=user, end_date__isnull=False), "end_date"),
         (ComicSession.objects.filter(comic__user=user), "session_date"),
         (GameSession.objects.filter(game__user=user), "session_date"),
@@ -381,7 +387,8 @@ def get_status_distribution(user_media, user=None, start_date=None, end_date=Non
     sessions = {"comic": ComicSession, "game": GameSession, "book": BookSession, "manga": MangaSession}
     for kind, rows in user_media.items():
         if rows.model is Episode:
-            rows = TV.objects.filter(pk__in=rows.values("related_season__related_tv_id"))
+            parent = series_report(user).title("pk") if user and kind == "tv" else models.F("related_season__related_tv_id")
+            rows = TV.objects.filter(pk__in=rows.order_by().values(show_id=parent))
         elif user and kind in sessions:
             activity = sessions[kind].objects.filter(**{f"{kind}__user": user})
             if start_date and end_date:
@@ -542,9 +549,7 @@ SESSION_MODELS = {
 
 def media_querysets(user, start, end):
     """Build the period queries without evaluating any dashboard aggregates."""
-    episodes = Episode.objects.filter(
-        related_season__user=user, item__media_type=MediaTypes.EPISODE, end_date__isnull=False,
-    )
+    episodes = series_report(user).watches().filter(item__media_type=MediaTypes.EPISODE)
     if start and end:
         episodes = episodes.filter(end_date__range=(start, end))
     result = {

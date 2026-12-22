@@ -66,6 +66,9 @@ class BaseWebhookProcessor:
         if self._try_handle_manual_tv_episode(media_id, season_number, episode_number, payload, user):
             return
 
+        self._process_resolved_tv(media_id, season_number, episode_number, payload, user)
+
+    def _process_resolved_tv(self, media_id, season_number, episode_number, payload, user):
         tvdb_id = app.providers.tmdb.tv_with_seasons(media_id, [season_number])[
             "tvdb_id"
         ]
@@ -518,10 +521,17 @@ class BaseWebhookProcessor:
         episode_number,
         payload,
         user,
+        *,
+        require_listed=False,
     ):
         """Handle TV episode playback event."""
         tv_metadata = app.providers.tmdb.tv_with_seasons(media_id, [season_number])
-        season_metadata = tv_metadata[f"season/{season_number}"]
+        season_metadata = tv_metadata.get(f"season/{season_number}")
+        if not season_metadata or (require_listed and not any(
+            ep["episode_number"] == int(episode_number) for ep in season_metadata["episodes"]
+        )):
+            logger.warning("Missing TMDB episode %s S%sE%s", media_id, season_number, episode_number)
+            return
 
         tv_item, _ = app.models.Item.objects.get_or_create(
             media_id=media_id,

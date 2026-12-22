@@ -4,7 +4,10 @@ import requests
 from urllib.parse import quote
 
 from django.conf import settings
-from app.models import MediaTypes
+from django.db import transaction
+from django.utils import timezone
+from app.models import TV, Episode, Item, MediaTypes, Season, Sources, Status
+from app.series_identity import BLOCKED, manual_shows, priority, tracked_shows
 
 from .base import BaseWebhookProcessor
 
@@ -303,6 +306,68 @@ class PlexWebhookProcessor(BaseWebhookProcessor):
 
         return title
 
+    def _process_tv(self, payload, user, ids):
+        metadata = payload["Metadata"]
+        season, number = metadata.get("parentIndex"), metadata.get("index")
+        manual = list(manual_shows(user))
+        ref = ids.get("series_id")
+        if ref and season is not None and number is not None:
+            if self._tracked_episode(user, str(ref), season, number, manual, payload):
+                return
+
+        media_id, mapped_season, mapped_number = self._find_tv_media_id(ids, payload)
+        if not media_id:
+            logger.warning("No matching TMDB series ID for Plex episode")
+            return
+        if season is None or number is None:
+            season, number = mapped_season, mapped_number
+        if self._tracked_episode(user, str(media_id), season, number, manual, payload):
+            return
+        self._process_resolved_tv(media_id, mapped_season, mapped_number, payload, user)
+
+    def _tracked_episode(self, user, ref, season, number, manual, payload):
+        """Keep Plex numbering for a user's linked manual series."""
+        matches = sorted((show for key, show in manual if key == ref), key=priority)
+        if not matches:
+            return False
+        for show in matches:
+            if show.status in BLOCKED:
+                continue
+            catalog = Item.objects.filter(source=Sources.MANUAL, media_id=show.item.media_id,
+                                          season_number=season)
+            episode = catalog.filter(media_type=MediaTypes.EPISODE, episode_number=number).first()
+            season_item = catalog.filter(media_type=MediaTypes.SEASON).first()
+            if not episode or not season_item:
+                continue
+            with transaction.atomic():
+                # Serialize repeated scrobbles even when season tracking is new.
+                locked = TV.objects.select_for_update().get(pk=show.pk)
+                if locked.status in BLOCKED:
+                    continue
+                tracking = Season.objects.filter(user=user, related_tv=locked, item=season_item).first()
+                if tracking and tracking.status in BLOCKED:
+                    continue
+                if not self._is_played(payload):
+                    return True
+                if not tracking:
+                    tracking = Season.objects.create(user=user, related_tv=locked, item=season_item,
+                                                     status=Status.IN_PROGRESS)
+                now = timezone.now().replace(second=0, microsecond=0)
+                if not Episode.objects.filter(related_season=tracking, item=episode, end_date=now).exists():
+                    Episode.objects.create(related_season=tracking, item=episode, end_date=now)
+            logger.info("Handled manual Plex watch for TMDB %s S%sE%s", ref, season, number)
+            return True
+
+        # A paused manual copy must not block an active TMDB tracker.
+        tracked = tracked_shows(user, [ref]).first()
+        if tracked and tracked.status not in BLOCKED and not Season.objects.filter(
+            user=user, related_tv=tracked, item__season_number=season, status__in=BLOCKED,
+        ).exists():
+            self._handle_tv_episode(int(ref), season, number, payload, user, require_listed=True)
+        else:
+            logger.warning("No eligible Plex tracker for TMDB %s S%sE%s", ref, season, number)
+        return True
+
     def _extract_external_ids(self, payload):
         """Extract external IDs from Plex payload."""
         
@@ -310,9 +375,17 @@ class PlexWebhookProcessor(BaseWebhookProcessor):
         # Plex structure: Episode -> Season (parent) -> Series (grandparent)
         media_type = self._get_media_type(payload)
         
+        series_id = None
         if media_type == MediaTypes.TV.value:
             # For TV episodes, try to get the series TMDB ID from grandparent
-            tmdb_id = self._extract_series_tmdb_id(payload)
+            series_id = self._extract_series_tmdb_id(payload)
+            tmdb_id = series_id
+            if not series_id:
+                # A parent/episode GUID is not a trusted series ID.
+                parent = payload["Metadata"].get("Parent") or {}
+                tmdb_id = self._get_id_from_guids(parent.get("Guid", []), "tmdb") or self._get_id_from_guids(
+                    payload["Metadata"].get("Guid", []), "tmdb"
+                )
         else:
             # For movies, use the direct TMDB ID
             guids = payload["Metadata"].get("Guid", [])
@@ -322,6 +395,7 @@ class PlexWebhookProcessor(BaseWebhookProcessor):
         guids = payload["Metadata"].get("Guid", [])
         
         return {
+            **({"series_id": series_id} if series_id else {}),
             "tmdb_id": tmdb_id,
             "imdb_id": self._get_id_from_guids(guids, "imdb"),
             "tvdb_id": self._get_id_from_guids(guids, "tvdb"),
@@ -436,24 +510,8 @@ class PlexWebhookProcessor(BaseWebhookProcessor):
                 logger.info("Found series TMDB ID from grandparent: %s", tmdb_id)
                 return tmdb_id
         
-        # Method 3: Check parent section with GUIDs
-        parent = payload["Metadata"].get("Parent", {})
-        if parent and "Guid" in parent:
-            tmdb_id = self._get_id_from_guids(parent["Guid"], "tmdb")
-            if tmdb_id:
-                logger.info("Found series TMDB ID from parent: %s", tmdb_id)
-                return tmdb_id
-        
-        # Method 4: Fallback to regular TMDB ID extraction from episode
-        guids = payload["Metadata"].get("Guid", [])
-        tmdb_id = self._get_id_from_guids(guids, "tmdb")
-        if tmdb_id:
-            logger.warning("Using fallback TMDB ID (might be episode-level): %s", tmdb_id)
-            return tmdb_id
-        
-        logger.warning("No TMDB ID found for series")
         return None
-    
+
     def _extract_tmdb_id_from_file_path(self, payload):
         """Extract TMDB ID from file path folder name (e.g., {tmdb-6809})."""
         import re

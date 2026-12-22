@@ -312,7 +312,7 @@ class MediaForm(forms.ModelForm):
             help_text = "This ID comes from TMDB."
             if not is_tmdb:
                 help_text = (
-                    "Optional. Plex matches episodes using the ID on the parent series."
+                    "Optional. Use the TMDB series ID. The parent series takes precedence."
                     if self._meta.model in (TV, Season)
                     else "Optional reference ID for this movie."
                 )

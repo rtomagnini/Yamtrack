@@ -20,6 +20,7 @@ from app.models import (
     Movie,
 )
 from app.providers.youtube import video_categories, video_id_from_thumbnail
+from app.series_identity import report_scope, series_report
 from app.statistics import calculate_streaks, get_consumption_querysets
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits
@@ -138,6 +139,7 @@ def _youtube_breakdown(user, videos):
     return breakdown
 
 
+@report_scope()
 def _build_summary(user, year, end, listening_sessions=()):
     reading_types = {
         ComicSession: ("comic", "Comic issues read", "issue"),
@@ -175,6 +177,7 @@ def _build_summary(user, year, end, listening_sessions=()):
             label = "YouTube videos watched" if is_youtube else "Episodes watched"
             group = "channel" if is_youtube else "series"
             media = event.related_season.related_tv or event.related_season
+            media = series_report(user).aliases.get(event.related_season.related_tv_id, media)
             rankings[group][media.item_id] += 1
             ranking_items[media.item_id] = media.item
             if is_youtube:

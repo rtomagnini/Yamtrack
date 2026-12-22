@@ -8,6 +8,7 @@ from django.db.models import Max
 from django.utils import timezone
 
 from app.metadata import display_metadata
+from app.series_identity import series_report
 from app.models import (
     BookSession,
     ComicSession,
@@ -61,6 +62,7 @@ class Revisits:
             number = event.item.episode_number
             if season is not None and number is not None:
                 detail = f"S{season:02}E{number:02}"
+                key = (item.pk, season, number)
         elif category is MangaSession:
             detail = f"Chapter {event.chapter_number}"
         entry = _Entry(item, detail)
@@ -123,6 +125,9 @@ class Revisits:
                     "item__source",
                     "item__youtube_video_id",
                     "item__image",
+                    "related_season__item__season_number",
+                    "item__episode_number",
+                    show=series_report(self.user).title("item_id"),
                 )
                 .annotate(latest=Max("end_date"))
             )
@@ -136,6 +141,10 @@ class Revisits:
                     )
                     yield ("youtube", key), row["latest"]
                 else:
+                    season = row["related_season__item__season_number"]
+                    number = row["item__episode_number"]
+                    if None not in (row["show"], season, number):
+                        key = (row["show"], season, number)
                     yield (Episode, key), row["latest"]
 
     def _latest_prior_watches(self):
