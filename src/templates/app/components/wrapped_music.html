@@ -1,48 +1,21 @@
 {% load humanize l10n %}
-<section class="scene media-story music-story" data-wrapped-slide x-data="{category:'Tracks', metric:'ms', month:'all'}">
+{% with artist=music.rankings.ms.Artists.0 track=music.rankings.ms.Tracks.0 %}
+<section class="scene media-story music-story" data-wrapped-slide>
   <div>
     <p class="eyebrow">Music · {{ year|unlocalize }}</p>
     <h2>Your soundtrack</h2>
     <strong class="music-time">{% if music.provisional %}≈ {% endif %}{{ music.time }}</strong>
-    {% if music.provisional %}<p class="note">Full track length unavailable for {{ music.provisional }} play{{ music.provisional|pluralize }}.</p>{% endif %}
-    <p>{{ music.plays|intcomma }} plays · {{ music.tracks|intcomma }} tracks · {{ music.artists|intcomma }} artists</p>
-    {% if music.first and music.last %}<p class="note">First and last plays &middot; {{ music.first }} &ndash; {{ music.last }}</p>{% endif %}
-    {% if music.sessions %}
-      <p class="note">{{ music.sessions|intcomma }} session{{ music.sessions|pluralize }} · {{ music.average_session }} on average · {{ music.plays_per_session }} plays per session</p>
-      <p class="note">Longest session · {{ music.longest_session }}{% if music.longest_session_date %} · {{ music.longest_session_date }}{% endif %}</p>
-    {% endif %}
-    <dl class="music-favorites">
-      {% if music.rankings.ms.Artists %}
-        <dt>Artist of the year</dt><dd>{{ music.rankings.ms.Artists.0.name }}</dd>
-      {% endif %}
-      <dt>Track of the year</dt><dd>{{ music.rankings.ms.Tracks.0.name }}</dd>
+    {% if music.minutes >= 1440 %}
+      {% widthratio music.minutes 1440 1 as days %}
+      <p>About {{ days }} full day{{ days|pluralize }} of music</p>
+    {% elif music.minutes %}<p>Less than a day of music</p>{% endif %}
+    <dl class="sound-stats">
+      <div><dt>Plays</dt><dd>{{ music.plays|intcomma }}</dd></div>
+      <div><dt>Tracks</dt><dd>{{ music.tracks|intcomma }}</dd></div>
+      <div><dt>Artists</dt><dd>{{ music.artists|intcomma }}</dd></div>
     </dl>
-    {% if music.favorite_artist %}
-      <details class="music-insight">
-        <summary>{{ music.favorite_artist.name }} · {{ music.favorite_artist.share }}% of your time · Top tracks</summary>
-        <p class="note">{{ music.favorite_artist.time }} with {{ music.favorite_artist.name }}</p>
-        {% include "app/components/music_list.html" with entries=music.favorite_artist.tracks key="ms" artwork="Tracks" %}
-      </details>
-    {% endif %}
-    <div class="music-wave" aria-hidden="true">
-      {% for bar in music.hours %}<i style="height:{{ bar.height }}%"></i>{% endfor %}
-    </div>
-    <p class="note">Most listening time in <strong>{{ music.month }}</strong></p>
-    <p class="note">Top weekday · {{ music.day }} &nbsp; Peak hour · {{ music.hour }}</p>
-    {% if music.streak %}
-      <details class="music-insight">
-        <summary>{{ music.profile }} · {{ music.streak.days }}-day streak</summary>
-        <p class="note">{{ music.active_days }} listening day{{ music.active_days|pluralize }} · Longest streak from {{ music.streak.start }} to {{ music.streak.end }}</p>
-        <p class="note">Record day · {{ music.record_day.date }} · {{ music.record_day.time }}</p>
-        {% for band in music.periods %}
-          <div class="music-band">
-            <span>{{ band.name }} · {{ band.range }}</span><strong>{{ band.time }} · {{ band.share }}%</strong>
-            <i style="width:{{ band.share|unlocalize }}%"></i>
-          </div>
-        {% endfor %}
-        <p class="note">Your profile follows the time slot with the most listening time. A tie or a peak below 35% makes you an all-round listener.</p>
-      </details>
-    {% endif %}
+    {% if music.first and music.last %}<p class="note">First and last plays · {{ music.first }} – {{ music.last }}</p>{% endif %}
+    {% if music.provisional %}<p class="note">Full track length unavailable for {{ music.provisional }} play{{ music.provisional|pluralize }}.</p>{% endif %}
     {% if music.previous %}
       <div class="music-comparison">
         <p>Same period in {{ music.previous.year|unlocalize }}</p>
@@ -52,6 +25,59 @@
         </div>
       </div>
     {% endif %}
+  </div>
+  <div class="sound-single">
+    <div class="sound-disc" aria-hidden="true">
+      <span class="rank-cover">♫{% if track.cover %}<img src="{{ track.cover }}" alt="" loading="lazy" @error="$el.hidden=true">{% endif %}</span>
+    </div>
+    <p class="eyebrow">Track of the year</p>
+    <strong>{% if track.url %}<a href="{{ track.url }}" target="_blank" rel="noopener noreferrer">{{ track.name }} ↗</a>{% else %}{{ track.name }}{% endif %}</strong>
+    <p class="note">{{ track.artist }} · {{ track.time }}</p>
+  </div>
+</section>
+{% if artist %}
+<section class="scene media-story music-story sound-artist" data-wrapped-slide>
+  <div>
+    <p class="eyebrow">Music · {{ year|unlocalize }}</p>
+    <h2>Artist of the year</h2>
+    <div class="sound-portrait rank-cover" aria-hidden="true">
+      {{ artist.name|first|upper }}
+      {% if artist.cover %}<img src="{{ artist.cover }}" alt="" loading="lazy" @error="$el.hidden=true">{% endif %}
+    </div>
+    <strong>{{ artist.name }}</strong>
+    <p>{{ artist.time }} · {{ artist.plays|intcomma }} play{{ artist.plays|pluralize }}</p>
+  </div>
+  <div class="music-chart">
+    {% if music.favorite_artist.tracks %}
+      <p class="eyebrow">{{ music.favorite_artist.share }}% of your listening time</p>
+      {% include "app/components/music_list.html" with entries=music.favorite_artist.tracks key="ms" artwork="Tracks" %}
+    {% else %}
+      <p class="eyebrow">Your top artists</p>
+      {% include "app/components/music_list.html" with entries=music.rankings.ms.Artists key="ms" artwork="Artists" %}
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endwith %}
+
+<section class="scene media-story music-story sound-ranking" data-wrapped-slide x-data="{category:'Tracks', metric:'ms'}">
+  <div>
+    <p class="eyebrow">Music · {{ year|unlocalize }}</p>
+    <h2>Your top 5</h2>
+    {% for key, groups in music.rankings.items %}
+      {% for name, entries in groups.items %}
+        {% if entries %}
+          <ol class="sound-podium" x-cloak x-show="metric === '{{ key }}' && category === '{{ name }}'">
+            {% for row in entries|slice:":3" %}
+              <li>
+                <span class="rank-cover" aria-hidden="true">{{ row.name|first|upper }}{% if row.cover %}<img src="{{ row.cover }}" loading="lazy" alt="" @error="$el.hidden=true">{% endif %}</span>
+                <b>#{{ forloop.counter }}</b><span>{{ row.name }}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
   </div>
   <div class="music-chart">
     <div class="music-chart-heading">
@@ -68,29 +94,92 @@
         {% endif %}
       {% endfor %}
     </div>
-    {% if music.months %}
-      <select x-show="category === 'Tracks'" x-model="month" aria-label="Top tracks by month">
-        <option value="all">All year</option>
-        {% for period in music.months %}<option value="{{ period.name }}">{{ period.name }}</option>{% endfor %}
-      </select>
-    {% endif %}
     {% for key, groups in music.rankings.items %}
       {% for name, entries in groups.items %}
-        <div x-show="metric === '{{ key }}' && category === '{{ name }}' && (category !== 'Tracks' || month === 'all')" x-cloak>
+        <div x-show="metric === '{{ key }}' && category === '{{ name }}'" x-cloak>
           {% include "app/components/music_list.html" with artwork=name %}
         </div>
       {% endfor %}
     {% endfor %}
+  </div>
+</section>
+
+{% if music.months %}
+<section class="scene media-story music-story sound-months" data-wrapped-slide x-data="{month:'0', metric:'ms'}">
+  <div>
+    <p class="eyebrow">Music · {{ year|unlocalize }}</p>
+    <h2>Month by month</h2>
+    <p>Most listening time in <strong>{{ music.month }}</strong></p>
+    <ol class="sound-timeline">
+      {% for bar in music.trend %}
+        <li title="{{ bar.label }} · {{ bar.time }}">
+          <i style="height:{{ bar.height }}%" {% if bar.peak %}class="peak"{% endif %}></i>
+          <span>{{ bar.label|slice:":1" }}</span>
+        </li>
+      {% endfor %}
+    </ol>
+    <select x-model="month" aria-label="Top tracks by month">
+      {% for period in music.months %}<option value="{{ forloop.counter0 }}">{{ period.name }}{% if period.time %} · {{ period.time }}{% endif %}</option>{% endfor %}
+    </select>
     {% for period in music.months %}
-      <template x-if="category === 'Tracks' && month === '{{ period.name }}'">
+      {% if period.artist %}
+        <div x-cloak x-show="month === '{{ forloop.counter0 }}'">
+          <p class="note">Top artist by time</p><strong>{{ period.artist }}</strong>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <div class="music-chart">
+    <div class="music-chart-heading">
+      <p class="eyebrow">Top tracks</p>
+      <div class="music-tabs" role="group" aria-label="Rank monthly tracks by">
+        <button type="button" @click="metric='ms'" :aria-pressed="metric === 'ms'">Time</button>
+        <button type="button" @click="metric='plays'" :aria-pressed="metric === 'plays'">Plays</button>
+      </div>
+    </div>
+    {% for period in music.months %}
+      <template x-if="month === '{{ forloop.counter0 }}'">
         <div>
-          {% if period.time %}
-            <p class="note">{{ period.time }}{% if period.artist %} · Top artist by time · <strong>{{ period.artist }}</strong>{% endif %}</p>
-          {% endif %}
           <div x-show="metric === 'ms'">{% include "app/components/music_list.html" with entries=period.ms key="ms" artwork="Tracks" %}</div>
           <div x-show="metric === 'plays'">{% include "app/components/music_list.html" with entries=period.plays key="plays" artwork="Tracks" %}</div>
         </div>
       </template>
     {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="scene media-story music-story sound-habits" data-wrapped-slide>
+  <div>
+    <p class="eyebrow">Music · {{ year|unlocalize }}</p>
+    <h2>Listening habits</h2>
+    {% if music.streak %}
+      <strong class="music-time">{{ music.streak.days }}-day streak</strong>
+      <p class="note">{{ music.streak.start }} – {{ music.streak.end }}</p>
+    {% endif %}
+    {% if music.sessions %}
+      <dl class="sound-stats">
+        {% if music.active_days %}<div><dt>Active days</dt><dd>{{ music.active_days }}</dd></div>{% endif %}
+        <div><dt>Sessions</dt><dd>{{ music.sessions|intcomma }}</dd></div>
+        <div><dt>Plays/session</dt><dd>{{ music.plays_per_session }}</dd></div>
+      </dl>
+      <p class="note">Average session · {{ music.average_session }}</p>
+      <p class="note">Longest session · {{ music.longest_session }}{% if music.longest_session_date %} · {{ music.longest_session_date }}{% endif %}</p>
+    {% endif %}
+    {% if music.record_day %}<p class="note">Record day · {{ music.record_day.time }} · {{ music.record_day.date }}</p>{% endif %}
+  </div>
+  <div class="music-chart">
+    {% if music.profile %}<p class="eyebrow">Listening profile</p><strong>{{ music.profile }}</strong>{% endif %}
+    <div class="music-wave" aria-hidden="true">
+      {% for bar in music.hours %}<i style="height:{{ bar.height }}%" title="{{ bar.label }} · {{ bar.time }}"></i>{% endfor %}
+    </div>
+    <p class="note">Top weekday · {{ music.day }} &nbsp; Peak hour · {{ music.hour }}</p>
+    {% for band in music.periods %}
+      <div class="music-band">
+        <span>{{ band.name }} · {{ band.range }}</span><strong>{{ band.time }} · {{ band.share }}%</strong>
+        <i style="width:{{ band.share|unlocalize }}%"></i>
+      </div>
+    {% endfor %}
+    {% if music.profile %}<p class="note">Your profile follows the time slot with the most listening time. A tie or a peak below 35% makes you an all-round listener.</p>{% endif %}
   </div>
 </section>

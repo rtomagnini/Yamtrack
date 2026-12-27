@@ -63,8 +63,12 @@ Con el JSON de prueba de 2026 se mantienen 7.358 reproducciones y 615 sesiones. 
 
 ## Bloque 4 · Presentación
 
-- [ ] Diseñar capítulos para tiempo total y equivalencia en días, artista del año, podio y Top 5, recorrido mensual y hábitos. Conservar el selector de tiempo y reproducciones, los enlaces disponibles y el soporte para movimiento reducido.
-- [ ] Revisar títulos largos, ausencia de imágenes, tema claro y oscuro, navegación y áreas seguras en web y PWA.
+- [x] Diseñar capítulos para tiempo total y equivalencia en días, artista del año, podio y Top 5, recorrido mensual y hábitos. Conservar el selector de tiempo y reproducciones, los enlaces disponibles y el soporte para movimiento reducido.
+- [x] Revisar títulos largos, ausencia de imágenes, tema claro y oscuro, navegación y áreas seguras en web y PWA.
+
+Los capítulos usan el navegador de Wrapped. En la vista previa de importación se muestran seguidos. Si faltan artistas o meses se omite el capítulo correspondiente. Sin fotos se usan iniciales o una nota musical. La vista mensual solo permite seleccionar meses con escuchas.
+
+Pruebas locales con el JSON de 2026 en Chromium de escritorio y WebKit móvil simulado de 320 a 390 px, con movimiento reducido. Se comprobó el espacio reservado para las barras de navegación. Falta confirmar las áreas seguras físicas en la PWA instalada en iPhone.
 
 ## Bloque 5 · Tarjeta musical
 

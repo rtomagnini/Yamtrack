@@ -99,11 +99,17 @@ def test_music_pages_and_published_recap(client, django_user_model):
         recap = generate_wrapped(user, 2025)
         assert recap.data["music"]["month"] == "December"
         assert recap.data["music"]["time"] == "1 min 00 s"
-        assert b"Your soundtrack" in client.get(reverse("wrapped_year", args=[2025])).content
+        page = client.get(reverse("wrapped_year", args=[2025])).content
+        for heading in (b"Your soundtrack", b"Artist of the year", b"Your top 5",
+                        b"Month by month", b"Listening habits"):
+            assert b"<h2>" + heading + b"</h2>" in page
+        assert page.count(b"music-story") == 5
+        assert b"Rank monthly tracks by" in page
         recap.data = {"original": 1}
         recap.save()
         url = reverse("wrapped_music", args=[2025])
         preview = client.get(url)
+        assert preview.content.count(b"music-story") == 5
         recap.refresh_from_db()
         assert recap.data == {"original": 1}
         client.post(url, {"preview": preview.context["preview"]})
