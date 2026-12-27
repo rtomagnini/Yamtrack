@@ -113,6 +113,7 @@ def _chapters(data):
     library = []
     reading = []
     games = None
+    movies = None
     for item in data.get("favorites", []):
         if item.get("image") and item["image"] not in covers:
             covers.append(item["image"])
@@ -121,6 +122,8 @@ def _chapters(data):
             reading.append(group)
         elif group.get("label") == "Play sessions" and data.get("gaming"):
             games = group
+        elif group.get("label") == "Movies watched" and data.get("cinema"):
+            movies = group
         elif not (group.get("label") == "Episodes watched" and data.get("series")):
             library.append(group)
         if group.get("label") == "Episodes watched":
@@ -134,6 +137,7 @@ def _chapters(data):
         "library": library,
         "reading": reading,
         "games": games,
+        "movies": movies,
     }
 
 

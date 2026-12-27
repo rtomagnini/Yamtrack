@@ -217,6 +217,7 @@ def _build_summary(user, year, end, listening_sessions=()):
                 )
         elif model is Movie:
             screenings.append(Screening(event.end_date))
+            stories.movie(day, event.item, minutes)
             label = "Movies watched"
             media = event
         elif model is GameSession:
@@ -290,6 +291,7 @@ def _build_summary(user, year, end, listening_sessions=()):
     series = series_stories(user, shows, screenings, by_time)
     return {
         "series": series,
+        "cinema": stories.cinema(activity_titles.get("Movies watched"), ratings),
         "milestones": revisits.milestones(),
         "revisits": revisits.summary(),
         "channels": channel_story,

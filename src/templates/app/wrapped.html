@@ -102,6 +102,9 @@
           {% if data.series %}
             {% include "app/components/wrapped_series.html" with series=data.series %}
           {% endif %}
+          {% if movies %}
+            {% include "app/components/wrapped_movies.html" with movies=movies cinema=data.cinema only %}
+          {% endif %}
           {% if library %}
             <section class="scene library" data-wrapped-slide>
               <h2>What you enjoyed</h2>

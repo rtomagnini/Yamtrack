@@ -1,5 +1,6 @@
-"""Personal records for the annual channel, gaming and reading chapters."""
+"""Personal records for the annual movie, channel, gaming and reading chapters."""
 
+from calendar import month_name
 from collections import Counter, defaultdict
 from itertools import pairwise
 
@@ -32,11 +33,45 @@ class MediaStories:
         """Scope prior history and accumulators to one user and year."""
         self.user = user
         self.start = start
+        self.movie_months = Counter()
+        self.longest_movie = None
         self.video_days = Counter()
         self.longest_video = None
         self.game_days = defaultdict(set)
         self.longest_play = None
         self.reading_days = defaultdict(set)
+
+    def movie(self, day, item, minutes):
+        self.movie_months[day.month] += 1
+        if minutes and (
+            not self.longest_movie
+            or (minutes, -item.pk) > (self.longest_movie[0], -self.longest_movie[1].pk)
+        ):
+            self.longest_movie = (minutes, item)
+
+    def cinema(self, movies, ratings):
+        """One place per title, using the best score recorded in the period."""
+        if not movies:
+            return None
+        rated = sorted(
+            movies.keys() & ratings.keys(),
+            key=lambda key: (-ratings[key][0], -movies[key].count, key),
+        )
+        top = []
+        for key in rated[:5]:
+            score, item = ratings[key]
+            film = display_metadata(item, self.user)
+            top.append({
+                "title": film.title, "image": film.image, "score": f"{score:g}",
+                "time": minutes_to_hhmm(film.runtime) if film.runtime else "",
+            })
+        month = min(self.movie_months, key=lambda m: (-self.movie_months[m], m))
+        count = self.movie_months[month]
+        records = [_record("Busiest month", month_name[month], f"{count} viewing{'s' if count != 1 else ''}")]
+        if self.longest_movie:
+            minutes, item = self.longest_movie
+            records.append(_record("Longest movie", self._title(item), minutes_to_hhmm(minutes)))
+        return {"rated": top, "records": records}
 
     def video(self, day, item, minutes):
         """Compare individual durations, not accumulated replay minutes."""

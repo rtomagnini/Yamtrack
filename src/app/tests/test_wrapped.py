@@ -386,6 +386,46 @@ def test_revisits_use_consecutive_watches_and_personal_history(
     page = client.get(reverse("wrapped_year", args=[2026]))
     assert b"Worth another watch" in page.content
     assert b"How your year unfolded" in page.content
+    assert b"Your year in movies" in page.content
+    assert b"Rank movies by" not in page.content
+    assert b"Longest movie" not in page.content
+    assert b"Most watched" in page.content
+    assert data["cinema"]["rated"] == []
+
+
+def test_movie_chapter_ratings_replays_and_runtime(client, django_user_model):
+    user = django_user_model.objects.create_user(username="cinema")
+    other = django_user_model.objects.create_user(username="other-cinema")
+    films = [
+        Item.objects.create(media_type="movie", source="tmdb", media_id=str(n),
+                            title=f"Movie {n}", runtime=100)
+        for n in range(7)
+    ]
+    ItemMetadataOverride.objects.create(user=user, item=films[1], title="Director's cut", runtime=150)
+    start = datetime(2026, 12, 31, 23, 30, tzinfo=MADRID)
+    Movie.objects.bulk_create([
+        Movie(item=film, user=user, score=n, end_date=start - timedelta(days=n))
+        for n, film in enumerate(films)
+    ] + [
+        Movie(item=films[0], user=user, score=9.5, end_date=start - timedelta(days=40)),
+        Movie(item=films[0], user=user, score=10, end_date=CUTOFF),
+        Movie(item=films[1], user=other, score=10, end_date=start),
+    ])
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        data = generate_wrapped(user, 2026).data
+    cinema = data["cinema"]
+    assert [row["title"] for row in cinema["rated"]] == [f"Movie {n}" for n in (0, 6, 5, 4, 3)]
+    assert cinema["rated"][0]["score"] == "9.5"
+    assert cinema["records"][0] == {"label": "Busiest month", "title": "December", "value": "7 viewings"}
+    assert cinema["records"][1] == {"label": "Longest movie", "title": "Director's cut", "value": "2h 30min"}
+    client.force_login(user)
+    page = client.get(reverse("wrapped_year", args=[2026]))
+    assert page.context["movies"]["distinct"] == 7
+    assert page.context["movies"]["count"] == 8
+    assert page.context["movies"]["minutes"] == 850
+    assert b"Rank movies by" in page.content
+    assert b"What you enjoyed" not in page.content
+    assert page.content.count(b"Your year in movies") == 1
 
 
 def test_snapshot_counts_dated_activity_and_freezes_at_publication(django_user_model):

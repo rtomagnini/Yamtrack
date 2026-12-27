@@ -1,0 +1,46 @@
+{% load humanize %}
+{% with winner=cinema.rated.0|default:movies.top.0 %}
+  <section class="scene media-story cinema-story" data-wrapped-slide x-data="{ rated: true }">
+    {% if winner.image %}
+      <img class="show-background" src="{{ winner.image }}" alt="" loading="lazy"
+           referrerpolicy="no-referrer" @error="$el.hidden = true">
+    {% endif %}
+    <div>
+      <p class="eyebrow">On the big screen</p>
+      <h2>Your year in movies</h2>
+      <p class="cinema-totals">
+        <strong>{{ movies.distinct|intcomma }} film{{ movies.distinct|pluralize }}</strong>
+        · {{ movies.count|intcomma }} viewing{{ movies.count|pluralize }}
+        {% if movies.time %} · {{ movies.time }}{% endif %}
+      </p>
+      <div class="cinema-feature">
+        <div class="cinema-poster" aria-hidden="true">
+          {{ winner.title|first|upper }}
+          {% if winner.image %}<img src="{{ winner.image }}" loading="lazy" alt="" @error="$el.hidden = true">{% endif %}
+        </div>
+        <div>
+          <p class="eyebrow">{% if cinema.rated %}Highest rated{% elif winner.count > 1 %}Most watched{% else %}In the spotlight{% endif %}</p>
+          <strong>{{ winner.title }}</strong>
+          {% if cinema.rated %}<p class="cinema-score">★ {{ winner.score }} / 10</p>{% endif %}
+        </div>
+      </div>
+    </div>
+    <div>
+      {% if cinema.rated %}
+        <div class="show-switch" role="group" aria-label="Rank movies by">
+          <button type="button" :aria-pressed="rated" @click="rated = true">Your ratings</button>
+          <button type="button" :aria-pressed="!rated" @click="rated = false">Viewings</button>
+        </div>
+        <div x-show="rated">
+          {% include "app/components/wrapped_show_list.html" with rows=cinema.rated order="rating" only %}
+        </div>
+      {% else %}
+        <p class="eyebrow">By viewings</p>
+      {% endif %}
+      <div {% if cinema.rated %}x-show="!rated" x-cloak{% endif %}>
+        {% include "app/components/wrapped_show_list.html" with rows=movies.top order="viewings" unit="view" only %}
+      </div>
+    </div>
+    {% include "app/components/wrapped_records.html" with records=cinema.records only %}
+  </section>
+{% endwith %}
