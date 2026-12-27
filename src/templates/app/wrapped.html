@@ -146,20 +146,7 @@
             </section>
           {% endif %}
           {% if total_time %}
-            <section class="scene time" data-wrapped-slide>
-              <div>
-                <h2>Time well spent</h2>
-                <dl>
-                  <div><dt>Estimated watch time</dt><dd>{{ data.estimated_time }}</dd></div>
-                  <div><dt>Recorded play and reading time</dt><dd>{{ data.recorded_time }}</dd></div>
-                  {% if data.music %}<div class="listening"><dt>Music</dt><dd>{% if data.music.provisional %}≈ {% endif %}{{ data.music.time }}</dd></div>{% endif %}
-                </dl>
-                <p class="note">Includes known runtimes and logged sessions.{% if data.music %} Music counts even when activities overlap.{% endif %}</p>
-              </div>
-              <div class="dial" style="--watch: {{ watch_share|unlocalize }}%; --other: {{ other_share|unlocalize }}%">
-                <div><strong>{{ total_time }}</strong><span>Combined time</span></div>
-              </div>
-            </section>
+            {% include "app/components/wrapped_time.html" with breakdown=breakdown provisional=data.music.provisional only %}
           {% endif %}
           {% if data.comparison %}
             {% include "app/components/wrapped_comparison.html" with comparison=data.comparison year=year days=data.active_days only %}

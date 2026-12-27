@@ -157,18 +157,53 @@
 .wrapped-ranking strong { flex: 1; font-size: .9rem; overflow-wrap: anywhere; }
 .wrapped-ranking small { text-align: right; white-space: nowrap; }
 .wrapped-ranking small span { display: block; }
-.time { --glow: #313484; grid-template-columns: 1fr 1fr; align-items: center; }
-.time dl { margin-block: 1.8rem; display: grid; gap: 1rem; }
-.time dt::before { content: ''; display: inline-block; margin-right: .55rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--lime); }
-.time dl div + div dt::before { background: #bd98ff; }
-.time dl .listening dt::before { background: #62efcd; }
-.time dd { font-size: 2rem; font-weight: 750; }
-.dial {
-  width: 95%; justify-self: center; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
-  background: conic-gradient(var(--lime) var(--watch), #bd98ff 0 var(--other), #62efcd 0); box-shadow: 0 0 4rem #a58aff35;
+.scene.time {
+  --accent:#b4edff; --glow:#303685;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+  grid-template-areas:"heading dial" "split dial" "average average";
+  align-items:center; column-gap:4cqw;
 }
-.dial div { width: 80%; aspect-ratio: 1; background: #1d193c; border-radius: 50%; display: grid; align-content: center; text-align: center; gap: .4rem; }
-.dial strong { font-size: 4.6cqw; }
+.time h2 { grid-area:heading; align-self:end; font-size:clamp(2rem,4.9cqw,3.55rem); }
+.time-split { grid-area:split; align-self:start; font-variant-numeric:tabular-nums; }
+.time-split > div, .time-split dt, .time-split dd, .time-average { display:flex; align-items:center; gap:.7rem; }
+.time-split > div { justify-content:space-between; padding:.7rem 0; border-bottom:1px solid #ffffff20; }
+.time-split dt { font-weight:650; }
+.time-split dt span {
+  flex:none; display:grid; place-items:center; width:2.2rem; height:2.2rem; border-radius:.8rem;
+  color:var(--slice); background:color-mix(in srgb,var(--slice) 15%,transparent);
+}
+.time-split dd { text-align:right; font-size:.94rem; }
+.time-split b { color:var(--slice); min-width:4rem; font-size:1.04rem; }
+.dial {
+  grid-area:dial; width:100%; justify-self:center; aspect-ratio:1; position:relative;
+  border-radius:50%; display:grid; place-items:center; background:radial-gradient(#14132e 40%,#9385ff22 70%,transparent);
+}
+.dial svg { position:absolute; width:100%; height:100%; inset:0; transform:rotate(-90deg); }
+.dial div { width:64%; display:grid; gap:.55rem; text-align:center; }
+.dial strong { font-size:3.85cqw; }
+.dial span:last-child { color:#ded8ef; font-weight:600; }
+.time-average { grid-area:average; padding:1.1rem 1.35rem; background:#0b0c2166; border-radius:1.15rem; gap:1.6rem; }
+.time-average p:first-child { flex:none; }
+.time-average strong { color:var(--accent); font-size:clamp(1.15rem,2cqw,1.5rem); }
+@media (prefers-reduced-motion:no-preference) {
+  .dial circle[pathLength] { animation:fill-dial .9s cubic-bezier(.2,.8,.25,1) both; }
+  @keyframes fill-dial { from { stroke-dasharray:0 100; } }
+}
+@container (max-width:48rem) {
+  .scene.time { grid-template-columns:minmax(0,1fr); grid-template-areas:"heading" "dial" "split" "average"; gap:.7rem; }
+  .time h2 { text-align:center; }
+  .dial { width:min(73cqw,18rem); }
+  .dial strong { font-size:min(6.7cqw,1.65rem); }
+  .dial .eyebrow { font-size:.63rem; letter-spacing:.08em; }
+  .dial span:last-child { font-size:.84rem; }
+  .time-split > div { padding:.42rem 0; }
+  .time-split dt, .time-split dd { font-size:clamp(.75rem,4cqw,.84rem); gap:.4rem; }
+  .time-split dd { white-space:nowrap; }
+  .time-split b { min-width:2.8rem; }
+  .time-split dt span { width:1.85rem; height:1.85rem; border-radius:.6rem; }
+  .time-average { align-items:start; flex-direction:column; gap:.25rem; padding:.85rem 1rem; }
+  .time-average .note { font-size:.76rem; }
+}
 .streak-story {
   --accent:#ffda80; --glow:#663276;
   grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); align-items:center;
@@ -398,7 +433,7 @@
   .show-feature p:last-child { font-size: .8rem; }
   .show-calendar { grid-template-columns: repeat(6,minmax(0,1fr)); }
   .show-calendar li { padding: .5rem 0; }
-  .opening, .time { grid-template-columns: minmax(0,1fr); }
+  .opening { grid-template-columns: minmax(0,1fr); }
   .opening { text-align: center; }
   .opening h1 { margin-top: .6rem; font-size: 10cqw; }
   .opening h1 br { display: none; }
@@ -415,10 +450,6 @@
   .gallery li:last-child:nth-child(odd) .cover { grid-row: 1/4; margin: 0; }
   .gallery li:last-child:nth-child(odd) p { align-self: end; }
   .gallery strong { font-size: 1rem; }
-  .dial { grid-row: 1; width: 63%; }
-  .dial strong { font-size: 7cqw; }
-  .dial span { font-size: .8rem; }
-  .time dl { margin-block: 1rem; }
   .wrap-controls { gap: .5rem; }
   .wrapped-ranking { padding-inline: .7rem; }
   .wrapped-ranking li { gap: .45rem; }

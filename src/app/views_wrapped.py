@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from app import music
 from app.helpers import minutes_to_hhmm
 from app.models import AnnualWrapped
 from app.wrapped import featured_year, publication_date
@@ -41,6 +42,67 @@ def _share_card(data, year, total_time):
         "marathon": runs[0]["title"] if runs else "",
         "episodes": runs[0]["count"] if runs else 0,
         "peak": data.get("peak_month", ""),
+    }
+
+
+def _time_breakdown(data, period_days):
+    """Derive the chart from saved category totals, including older recaps."""
+    groups = {g["label"]: g.get("minutes", 0) for g in data.get("counts", [])}
+    listening = data.get("music") or {}
+    music_ms = listening.get("ms", listening.get("minutes", 0) * 60000)
+    rows = []
+
+    def add(icon, label, color, ms):
+        if ms:
+            rows.append({"icon": icon, "label": label, "color": color, "ms": ms})
+
+    def split(field, fallback, categories):
+        # Older snapshots can contain an aggregate without its per-category times.
+        subtotal = sum(minutes for _, _, _, minutes in categories)
+        saved = data.get(field, subtotal)
+        if saved != subtotal:
+            icon, label, color = fallback
+            add(icon, label, color, saved * 60000)
+            return
+        for icon, label, color, minutes in categories:
+            add(icon, label, color, minutes * 60000)
+
+    split("estimated_minutes", ("tv", "Watch time", "#ae9bff"), [
+        ("tv", "TV Shows", "#ae9bff", groups.get("Episodes watched", 0)),
+        ("movie", "Movies", "#ffcf70", groups.get("Movies watched", 0)),
+        ("youtube", "YouTube", "#ff808c", groups.get("YouTube videos watched", 0)),
+    ])
+    reading = sum(groups.get(name, 0) for name in ("Book reading sessions", "Comic issues read", "Manga chapters read"))
+    split("recorded_minutes", ("game", "Games & reading", "#71cbff"), [
+        ("game", "Games", "#71cbff", groups.get("Play sessions", 0)),
+        ("book", "Reading", "#ff9ee2", reading),
+    ])
+    add("music", "Music", "#62efbd", music_ms)
+    total = sum(row["ms"] for row in rows)
+    if not total:
+        return {}
+
+    rows.sort(key=lambda row: -row["ms"])
+    # Allocate the remaining tenths to the largest fractions after truncation.
+    tenths = [row["ms"] * 1000 // total for row in rows]
+    order = sorted(range(len(rows)), key=lambda i: rows[i]["ms"] * 1000 % total, reverse=True)
+    for i in order[:1000 - sum(tenths)]:
+        tenths[i] += 1
+    elapsed = 0
+    for row, units in zip(rows, tenths, strict=True):
+        row["offset"] = round(-100 * elapsed / total, 5)
+        row["share"] = round(100 * row["ms"] / total, 5)
+        row["percent"] = units / 10
+        ms = row["ms"]
+        row["time"] = minutes_to_hhmm(ms // 60000) if ms >= 60000 else music.duration(ms)
+        elapsed += row["ms"]
+    average = max(1, round(total / max(period_days, 1)))
+    return {
+        "rows": rows,
+        "total": minutes_to_hhmm(total // 60000) if total >= 60000 else music.duration(total),
+        "days": total / 86400000,
+        "average": music.duration(average),
+        "period_days": period_days,
     }
 
 
@@ -98,12 +160,9 @@ def render_recap(request, recap, year, *, archive=None, review=None):
     archive = archive or set()
     archive.add(year)
     data = recap.data if recap else {}
-    watch = data.get("estimated_minutes", 0)
-    listening = data.get("music") or {}
-    music_ms = listening.get("ms", listening.get("minutes", 0) * 60000)
-    other_ms = (watch + data.get("recorded_minutes", 0)) * 60000
-    total_ms = other_ms + music_ms
-    total_time = minutes_to_hhmm(total_ms // 60000) if total_ms >= 60000 else listening.get("time", "")
+    period_start = date(year, 1, 1)
+    breakdown = _time_breakdown(data, (recap.period_end - period_start).days + 1) if recap else {}
+    total_time = breakdown.get("total", "")
     return render(
         request,
         "app/wrapped.html",
@@ -114,10 +173,9 @@ def render_recap(request, recap, year, *, archive=None, review=None):
             "share_card": _share_card(data, year, total_time),
             **_chapters(data),
             "total_time": total_time,
-            "watch_share": round(100 * watch * 60000 / total_ms, 2) if total_ms else 0,
-            "other_share": round(100 * other_ms / total_ms, 2) if total_ms else 0,
+            "breakdown": breakdown,
             "year": year,
-            "period_start": date(year, 1, 1),
+            "period_start": period_start,
             "publication_date": release,
             "days_to_release": (release - today).days,
             "previous_wrapped": max((y for y in archive if y < year), default=None),

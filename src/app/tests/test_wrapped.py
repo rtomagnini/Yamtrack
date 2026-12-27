@@ -26,6 +26,7 @@ from app.models import (
 )
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
+from app.views_wrapped import _time_breakdown
 from app.wrapped import generate_wrapped
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
@@ -729,6 +730,44 @@ def test_youtube_category_lookup_batches_and_reuses_resolved_videos(settings):
         lookup.reset_mock()
         assert video_categories(ids) == expected
         lookup.assert_not_called()
+
+
+def test_time_breakdown_from_snapshot(client, django_user_model):
+    user = django_user_model.objects.create_user(username="time-chart")
+    groups = {
+        "Movies watched": 60, "Episodes watched": 120, "YouTube videos watched": 180,
+        "Play sessions": 60, "Book reading sessions": 15, "Manga chapters read": 15,
+        "Comic issues read": 30,
+    }
+    AnnualWrapped.objects.create(
+        user=user, year=2025, period_end=datetime(2025, 1, 3).date(),
+        data={
+            "activity_count": 8, "active_days": 1, "estimated_minutes": 360,
+            "recorded_minutes": 120, "music": {"ms": 60 * 60000, "time": "1 h"},
+            "counts": [{"label": name, "minutes": value, "top": []} for name, value in groups.items()],
+        },
+    )
+    client.force_login(user)
+    page = client.get(reverse("wrapped_year", args=[2025]))
+    breakdown = page.context["breakdown"]
+    assert breakdown["average"] == "3 h 00 min"
+    assert breakdown["total"] == page.context["share_card"]["total"] == "9h 00min"
+    assert breakdown["days"] == 0.375
+    rows = breakdown["rows"]
+    assert [r["label"] for r in rows] == ["YouTube", "TV Shows", "Movies", "Games", "Reading", "Music"]
+    assert len({r["color"] for r in rows}) == 6
+    assert sum(r["percent"] for r in rows) == pytest.approx(100)
+    assert rows[-2]["time"] == "1h 00min"
+    assert page.content.count(b'pathLength="100"') == 6
+
+
+def test_time_breakdown_handles_short_listens_and_missing_category_totals():
+    assert not _time_breakdown({}, 365)
+    data = {"estimated_minutes": 60, "recorded_minutes": 120, "music": {"ms": 30000}}
+    rows = _time_breakdown(data, 365)["rows"]
+    assert [r["label"] for r in rows] == ["Games & reading", "Watch time", "Music"]
+    assert rows[-1]["time"] == "30 s"
+    assert _time_breakdown({"music": {"ms": 30000}}, 365)["total"] == "30 s"
 
 
 def test_card_uses_snapshot_and_escapes_titles(client, django_user_model):
