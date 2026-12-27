@@ -28,7 +28,7 @@ from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
 from app.wrapped import generate_wrapped
 from app.wrapped_comparison import annual_comparison
-from app.wrapped_habits import activity_records, build_habits
+from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_series import Screening, _marathons, _runs
 
 pytestmark = pytest.mark.django_db
@@ -177,6 +177,29 @@ def test_wrapped_habits_and_records_render_from_snapshot(
     assert b"Weekend Warrior" in page.content
     assert b"Busiest week" in page.content
     assert b"12 timed activities" in page.content
+    assert page.content.count(b"Your longest streak") == 1
+    assert page.content.count(b"Busiest week") == 1
+    assert b"perfect-run" not in page.content.split(b"<body")[-1]
+
+
+def test_streak_calendar_cutoff_and_ties():
+    first = CUTOFF.date().replace(month=1, day=1)
+    days = {first + timedelta(days=n): 2 for n in range(361)}
+    full = streak_calendar(days, CUTOFF)
+    assert full["length"] == full["total"] == 361
+    assert full["perfect"]
+    assert full["months"][-1]["days"] == "s" * 27
+    assert full["start"] == "Jan 1" and full["end"] == "Dec 27"
+    assert streak_calendar({}, CUTOFF) is None
+    del days[first + timedelta(days=180)]
+    tied = streak_calendar(days, CUTOFF)
+    assert not tied["perfect"]
+    assert tied["length"] == 180
+    assert "".join(m["days"] for m in tied["months"]) == "s" * 180 + "i" + "a" * 180
+    leap = datetime(2024, 2, 29, 9, tzinfo=MADRID)
+    partial = streak_calendar({leap.date(): 1}, leap)
+    assert partial["total"] == 60
+    assert partial["months"][-1]["days"] == "i" * 28 + "s"
 
 
 def test_variety_counts_formats_not_repeats():

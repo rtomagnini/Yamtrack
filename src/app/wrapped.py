@@ -23,9 +23,9 @@ from app.models import (
 )
 from app.providers.youtube import video_categories, video_id_from_thumbnail
 from app.series_identity import report_scope, series_report
-from app.statistics import calculate_streaks, get_consumption_querysets
+from app.statistics import get_consumption_querysets
 from app.wrapped_comparison import annual_comparison
-from app.wrapped_habits import activity_records, build_habits
+from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_media import MediaStories
 from app.wrapped_revisits import Revisits
 from app.wrapped_series import Screening, series_stories
@@ -254,7 +254,8 @@ def _build_summary(user, year, end, listening_sessions=()):
     )
     peak_value = monthly[peak_month] if peak_month else 0
     peak_day = min(days, key=lambda day: (-days[day], day), default=None)
-    _, longest_streak = calculate_streaks(days, end.date())
+    calendar = streak_calendar(days, end)
+    longest_streak = calendar["length"] if calendar else 0
     counts = [
         _ranked_group(user, label, titles, by_time=label == "Play sessions")
         for label, titles in sorted(activity_titles.items())
@@ -297,6 +298,7 @@ def _build_summary(user, year, end, listening_sessions=()):
         "peak_day": peak_day.strftime("%B %d").replace(" 0", " ") if peak_day else "",
         "peak_day_count": days[peak_day] if peak_day else 0,
         "longest_streak": longest_streak,
+        "streak_calendar": calendar,
         "counts": counts,
         "youtube_categories": youtube_categories,
         "youtube_distinct": len(videos),

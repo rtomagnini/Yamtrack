@@ -1,0 +1,42 @@
+{% load humanize %}
+<section class="scene streak-story{% if calendar.perfect %} perfect-run{% endif %}" data-wrapped-slide>
+  <div class="streak-copy">
+    <p class="eyebrow">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 3h12v6a6 6 0 0 1-12 0ZM6 5H2v2a5 5 0 0 0 5 5m11-7h4v2a5 5 0 0 1-5 5m-5 3v6m-4 0h8"/>
+      </svg>
+      Personal records
+    </p>
+    <h2>Your longest streak</h2>
+    <p class="streak-number"><strong>{{ calendar.length }}</strong> day{{ calendar.length|pluralize }}</p>
+    <p class="streak-range">{{ calendar.start }}{% if calendar.length > 1 %} – {{ calendar.end }}{% endif %}</p>
+    {% if calendar.perfect %}
+      <p class="streak-message">You didn’t miss a single day.</p>
+    {% else %}
+      <p class="streak-message">{{ data.active_days }} of {{ calendar.total }} days active</p>
+    {% endif %}
+  </div>
+  <div class="streak-board" role="img" aria-label="Activity calendar, {{ data.active_days }} of {{ calendar.total }} days active. Longest streak of {{ calendar.length }} day{{ calendar.length|pluralize }} starting {{ calendar.start }}.">
+    <div class="streak-year" aria-hidden="true">
+      {% for month in calendar.months %}
+        <div style="--step:{{ forloop.counter0 }}">
+          <b>{{ month.name }}</b>
+          <div class="streak-month" style="--start:{{ month.offset }}">
+            {% for state in month.days %}<i class="day-{{ state }}"></i>{% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="streak-key" aria-hidden="true">
+      <span><i class="day-s"></i>Longest streak</span>
+      {% if data.active_days > calendar.length %}<span><i class="day-a"></i>Active</span>{% endif %}
+      {% if data.active_days < calendar.total %}<span><i></i>Off</span>{% endif %}
+    </div>
+  </div>
+  <dl class="media-records">
+    <div><dt>Busiest day</dt><dd><strong>{{ data.peak_day }}</strong><span>{{ data.peak_day_count|intcomma }} activit{{ data.peak_day_count|pluralize:"y,ies" }}</span></dd></div>
+    {% for record in data.records %}
+      <div><dt>{{ record.label }}</dt><dd><strong>{{ record.date }}</strong><span>{{ record.value }}</span></dd></div>
+    {% endfor %}
+  </dl>
+</section>

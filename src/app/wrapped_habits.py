@@ -1,6 +1,6 @@
 """Wrapped habits based on activity timestamps, independently of runtimes."""
 
-from calendar import day_abbr
+from calendar import day_abbr, month_abbr
 from collections import Counter
 from datetime import time, timedelta
 
@@ -79,6 +79,40 @@ def build_habits(timestamps, streak, marathons):
             }
             for index, count in enumerate(weekdays)
         ],
+    }
+
+
+def streak_calendar(days, end):
+    """Map local activity through the exclusive cutoff. Earliest run wins ties."""
+    if not days:
+        return None
+    first = end.date().replace(month=1, day=1)
+    last = (end - timedelta(microseconds=1)).date()
+    length = (last - first).days + 1
+    run = best = 0
+    start = first
+    for offset in range(length):
+        day = first + timedelta(days=offset)
+        run = run + 1 if days.get(day, 0) else 0
+        if run > best:
+            best = run
+            start = day - timedelta(days=run - 1)
+    if not best:
+        return None
+
+    finish = start + timedelta(days=best - 1)
+    months = []
+    for offset in range(length):
+        day = first + timedelta(days=offset)
+        if day.day == 1:
+            months.append({"name": month_abbr[day.month], "offset": day.weekday() + 1, "days": ""})
+        # A compact string keeps the snapshot small, one character per date.
+        state = "s" if start <= day <= finish else "a" if days.get(day, 0) else "i"
+        months[-1]["days"] += state
+    return {
+        "months": months, "length": best, "total": length,
+        "perfect": best == length and length > 1,
+        "start": f"{start:%b} {start.day}", "end": f"{finish:%b} {finish.day}",
     }
 
 

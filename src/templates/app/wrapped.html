@@ -96,6 +96,9 @@
               </ul>
             </section>
           {% endif %}
+          {% if data.streak_calendar %}
+            {% include "app/components/wrapped_streak.html" with calendar=data.streak_calendar data=data only %}
+          {% endif %}
           {% if data.series %}
             {% include "app/components/wrapped_series.html" with series=data.series %}
           {% endif %}
@@ -176,6 +179,7 @@
                 </li>
               {% endfor %}
             </ol>
+            {% if not data.streak_calendar %}
             <div class="facts">
               {% if data.peak_day %}<p>Busiest day<strong>{{ data.peak_day }} · {{ data.peak_day_count|intcomma }} activit{{ data.peak_day_count|pluralize:"y,ies" }}</strong></p>{% endif %}
               <p>Longest streak<strong>{{ data.longest_streak }} day{{ data.longest_streak|pluralize }}</strong></p>
@@ -183,6 +187,7 @@
                 <p>{{ record.label }}<strong>{{ record.date }} · {{ record.value }}</strong></p>
               {% endfor %}
             </div>
+            {% endif %}
           </section>
           {% if data.revisits %}
             {% include "app/components/wrapped_revisits.html" with story=data.revisits only %}
