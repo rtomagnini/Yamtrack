@@ -21,6 +21,12 @@ def reload_calendar(user=None, items_to_process=None):
     )
 
 
+@shared_task(name="Start returning series")
+def start_returning_series():
+    """Check scheduled premieres independently of notification preferences."""
+    return calendar.start_returning_series()
+
+
 @shared_task(name="Send release notifications")
 def send_release_notifications():
     """Send notifications for recently released media."""

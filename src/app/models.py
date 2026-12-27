@@ -876,7 +876,7 @@ class MediaManager(models.Manager):
                     if event.datetime.year == datetime.min.year:
                         available.add(number)
                         continue
-                    release = self._home_release(event, season.broadcast_time)
+                    release = self.episode_release(event, season.broadcast_time)
                     if release.datetime <= local_now:
                         available.add(number)
                     else:
@@ -928,7 +928,8 @@ class MediaManager(models.Manager):
             display_time=stamp.strftime("at %H:%M") if broadcast_time else "",
         )
 
-    def _home_release(self, event, broadcast_time):
+    @classmethod
+    def episode_release(cls, event, broadcast_time):
         """Use the same local instant for availability, sorting and the Home label."""
         if broadcast_time is not None and event.air_date is not None:
             day = event.air_date
@@ -938,7 +939,7 @@ class MediaManager(models.Manager):
             day = timezone.localtime(event.datetime).date()
         else:
             return event
-        return self._scheduled_episode(event.content_number, day, broadcast_time)
+        return cls._scheduled_episode(event.content_number, day, broadcast_time)
 
     def _get_local_available_episodes(self, season, current_datetime):
         """Get available episodes from local database (for MANUAL sources)."""
@@ -1470,8 +1471,16 @@ class TV(Media):
             self.item.source,
             season_numbers,
         )
+        today = timezone.localdate().isoformat()
         for season_number in season_numbers:
             season_metadata = tv_with_seasons_metadata[f"season/{season_number}"]
+            # Announced seasons must remain eligible for automatic tracking at launch.
+            episodes = season_metadata["episodes"]
+            if not episodes or all(
+                "air_date" in ep and (not ep["air_date"] or ep["air_date"] > today)
+                for ep in episodes
+            ):
+                continue
 
             item, _ = Item.objects.get_or_create(
                 media_id=self.item.media_id,

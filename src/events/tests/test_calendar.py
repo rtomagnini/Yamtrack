@@ -34,6 +34,7 @@ from events.calendar import (
     process_comic,
     process_other,
     process_tv,
+    start_returning_series,
 )
 from events.models import Event
 
@@ -338,6 +339,76 @@ class ReloadCalendarTaskTests(TestCase):
         # Should include items from both users
         self.assertIn(self.anime_item, all_items)
         self.assertIn(user2_item, all_items)
+
+    @patch("events.calendar.tmdb.tv")
+    @patch("events.calendar.tmdb.tv_with_seasons")
+    def test_calendar_reopens_completed_show_on_return(self, seasons_api, tv_api):
+        show = TV.objects.get(item=self.tv_item)
+        TV.objects.filter(pk=show.pk).update(status=Status.COMPLETED)
+        Season.objects.filter(related_tv=show).update(status=Status.COMPLETED)
+        Event.objects.create(item=self.season_item, content_number=1, datetime=date_parser("2020-01-01"))
+        self.assertIn(self.tv_item, get_items_to_process(self.user))
+        tv_api.return_value = {"related": {"seasons": [{"season_number": n} for n in (1, 2)]}}
+        seasons_api.return_value = {
+            **tv_api.return_value,
+            "season/2": {"image": "", "season_number": 2,
+                         "episodes": [{"episode_number": 1, "air_date": "2021-01-01"}]},
+        }
+        fetch_releases(items_to_process=[self.tv_item])
+        show.refresh_from_db()
+        self.assertEqual(show.status, Status.IN_PROGRESS)
+        self.assertEqual(show.seasons.get(item__season_number=2).status, Status.IN_PROGRESS)
+        self.assertEqual(show.seasons.get(item=self.season_item).status, Status.COMPLETED)
+        self.assertEqual(start_returning_series(), 0)
+        self.assertFalse(Episode.objects.filter(related_season__related_tv=show).exists())
+
+    def test_manual_premiere_requires_dated_episode_and_completed_predecessor(self):
+        fields = {"source": Sources.MANUAL, "media_id": "222", "title": "Manual"}
+        item = Item.objects.create(media_type=MediaTypes.TV, **fields)
+        show = TV.objects.bulk_create([TV(user=self.user, item=item, status=Status.IN_PROGRESS)])[0]
+        first = Item.objects.create(media_type=MediaTypes.SEASON, season_number=1, **fields)
+        second = Item.objects.create(media_type=MediaTypes.SEASON, season_number=2, **fields)
+        Season.objects.bulk_create([Season(
+            user=self.user, related_tv=show, item=first, status=Status.IN_PROGRESS,
+            broadcast_time=datetime.time(20),
+        )])
+        episode = Item.objects.create(media_type=MediaTypes.EPISODE, season_number=2,
+                                      episode_number=1, air_date=datetime.date(2020, 1, 1), **fields)
+        self.assertEqual(start_returning_series(), 0)
+        show.seasons.update(status=Status.COMPLETED)
+        Item.objects.filter(pk=episode.pk).update(air_date=None)
+        self.assertEqual(start_returning_series(), 0)
+        Item.objects.filter(pk=episode.pk).update(air_date=datetime.date(2020, 1, 1))
+        self.assertEqual(start_returning_series(), 1)
+        self.assertEqual(show.seasons.get(item=second).broadcast_time, datetime.time(20))
+
+    def test_premiere_respects_tracking_and_broadcast_time(self):
+        show = TV.objects.get(item=self.tv_item)
+        show.seasons.update(status=Status.COMPLETED)
+        second = Item.objects.create(media_id=show.item.media_id, source=Sources.TMDB,
+                                     media_type=MediaTypes.SEASON, title="Return", season_number=2)
+        planned = Season.objects.bulk_create([Season(
+            item=second, related_tv=show, user=self.user, status=Status.PLANNING,
+            broadcast_time=datetime.time(23, 59, 59),
+        )])[0]
+        day = datetime.date(2026, 12, 27)
+        Event.objects.create(item=second, content_number=1, datetime=date_parser(day.isoformat()), air_date=day)
+        premiere = timezone.make_aware(datetime.datetime.combine(day, planned.broadcast_time))
+        TV.objects.filter(pk=show.pk).update(status=Status.IN_PROGRESS)
+        with patch("events.calendar.timezone.now", return_value=premiere - datetime.timedelta(seconds=1)):
+            self.assertEqual(start_returning_series(), 0)
+        with patch("events.calendar.timezone.now", return_value=premiere):
+            for status in (Status.PAUSED, Status.DROPPED, Status.PLANNING):
+                TV.objects.filter(pk=show.pk).update(status=status)
+                self.assertEqual(start_returning_series(), 0)
+            TV.objects.filter(pk=show.pk).update(status=Status.IN_PROGRESS)
+            for status in (Status.PAUSED, Status.DROPPED):
+                Season.objects.filter(pk=planned.pk).update(status=status)
+                self.assertEqual(start_returning_series(), 0)
+            Season.objects.filter(pk=planned.pk).update(status=Status.PLANNING)
+            self.assertEqual(start_returning_series(), 1)
+        planned.refresh_from_db()
+        self.assertEqual(planned.status, Status.IN_PROGRESS)
 
     @patch("events.calendar.tmdb.tv")
     def test_tracked_season_with_only_past_events_is_refreshed(self, mock_tv):

@@ -1194,6 +1194,22 @@ class TVStatusTests(TestCase):
         )
 
     @patch("app.models.providers.services.get_media_metadata")
+    def test_completion_leaves_announced_seasons_unwatched(self, metadata):
+        metadata.return_value = {
+            "max_progress": 10,
+            "related": {"seasons": [{"season_number": 2}, {"season_number": 3}]},
+            "season/2": {"episodes": [{"episode_number": 1, "air_date": "2999-01-01"}]},
+            "season/3": {"episodes": []},
+        }
+        Season.objects.filter(pk=self.season2.pk).update(status=Status.PLANNING)
+        self.tv.status = Status.COMPLETED
+        self.tv.save()
+        self.season2.refresh_from_db()
+        self.assertEqual(self.season2.status, Status.PLANNING)
+        self.assertFalse(self.tv.seasons.filter(item__season_number=3).exists())
+        self.assertFalse(self.season2.episodes.exists())
+
+    @patch("app.models.providers.services.get_media_metadata")
     def test_completed_status_creates_all_seasons(self, mock_get_metadata):
         """Test setting status to COMPLETED creates all seasons."""
         mock_metadata = {

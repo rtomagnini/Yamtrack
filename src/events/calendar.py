@@ -8,10 +8,10 @@ from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, Subquery
 from django.utils import timezone
-from simple_history.utils import bulk_update_with_history
+from simple_history.utils import bulk_create_with_history, bulk_update_with_history
 
 from app import media_type_config
-from app.models import TV, Item, MediaTypes, Season, Sources, Status
+from app.models import TV, Item, MediaManager, MediaTypes, Season, Sources, Status
 from app.providers import comicvine, services, tmdb
 from events.models import Event, SentinelDatetime
 
@@ -32,6 +32,9 @@ def fetch_releases(user=None, items_to_process=None):
         items_updated = save_events(events_bulk)
         cleanup_invalid_events(events_bulk)
 
+    start_returning_series(user=user, show_ids=[
+        item.pk for item in items_to_process if item.media_type == MediaTypes.TV
+    ])
     return generate_final_message(items_to_process, items_updated)
 
 
@@ -211,7 +214,7 @@ def filter_items_to_fetch(items, *, user=None):
     1. Always include if item has no events
     2. For items with events:
        - If comic: only include if latest event is within 365 days
-       - If TV show: include tracked in-progress seasons or future events
+       - If TV show: include active seasons, returning shows or future events
        - Other media types: only include if has future events
     """
     now = timezone.now()
@@ -274,7 +277,9 @@ def get_tv_items_to_include(tv_items, now, sentinel_datetime, *, user=None):
     tv_items_to_include = []
 
     active_seasons = Season.objects.filter(
-        Q(status=Status.IN_PROGRESS.value) | Q(home_completion_pending=True),
+        Q(status=Status.IN_PROGRESS.value) | Q(home_completion_pending=True)
+        | Q(status=Status.COMPLETED, item__season_number__gt=0,
+            related_tv__status__in=[Status.COMPLETED, Status.IN_PROGRESS]),
         related_tv__item_id=OuterRef("pk"),
         item__source=Sources.TMDB.value,
     )
@@ -294,6 +299,87 @@ def get_tv_items_to_include(tv_items, now, sentinel_datetime, *, user=None):
             tv_items_to_include.append(tv_item.id)
 
     return tv_items_to_include
+
+
+def start_returning_series(*, user=None, show_ids=None):
+    """Start only the next regular season once its premiere is available."""
+    if show_ids == []:
+        return 0
+    later = Season.objects.filter(
+        related_tv_id=OuterRef("related_tv_id"),
+        item__season_number__gt=OuterRef("item__season_number"),
+    ).exclude(status=Status.PLANNING)
+    following = Item.objects.filter(
+        source=OuterRef("item__source"), media_id=OuterRef("item__media_id"),
+        media_type=MediaTypes.SEASON, season_number__gt=OuterRef("item__season_number"),
+    ).order_by("season_number")
+    previous = Season.objects.filter(
+        ~Exists(later), status=Status.COMPLETED, home_completion_pending=False,
+        item__season_number__gt=0, item__source__in=[Sources.TMDB, Sources.MANUAL],
+        related_tv__status__in=[Status.COMPLETED, Status.IN_PROGRESS],
+    )
+    if user:
+        previous = previous.filter(user=user)
+    if show_ids is not None:
+        previous = previous.filter(related_tv__item_id__in=show_ids)
+    candidates = list(previous.annotate(
+        next_item=Subquery(following.values("pk")[:1]),
+    ).filter(next_item__isnull=False).order_by())
+    items = Item.objects.in_bulk({row.next_item for row in candidates})
+    premieres = {
+        event.item_id: event for event in Event.objects.filter(
+            item_id__in=items, content_number=1,
+        ).order_by()
+    }
+    manual_dates = {
+        (key, number): day for key, number, day in Item.objects.filter(
+            source=Sources.MANUAL, media_type=MediaTypes.EPISODE, episode_number=1,
+            media_id__in={i.media_id for i in items.values() if i.source == Sources.MANUAL},
+        ).values_list("media_id", "season_number", "air_date")
+    }
+    now = timezone.now()
+    started = 0
+    for row in candidates:
+        item = items.get(row.next_item)
+        if not item:
+            continue
+        event = premieres.get(item.pk)
+        if item.source == Sources.MANUAL:
+            day = manual_dates.get((item.media_id, item.season_number))
+            if not day:
+                continue
+            event = Event(content_number=1, datetime=date_parser(day.isoformat()), air_date=day)
+        if not event or event.datetime.year in (1, 9999):
+            continue
+        # A custom broadcast time may move the premiere within its local day.
+        if MediaManager.episode_release(event, None).datetime > now and (
+            event.air_date or timezone.localdate(event.datetime)
+        ) > timezone.localdate(now):
+            continue
+        with transaction.atomic():
+            show = TV.objects.select_for_update().filter(
+                pk=row.related_tv_id, user_id=row.user_id, status__in=[Status.COMPLETED, Status.IN_PROGRESS],
+            ).first()
+            if not show or not previous.filter(pk=row.pk).exists():
+                continue
+            tracking = Season.objects.select_for_update().filter(related_tv=show, item=item).first()
+            if tracking and tracking.status != Status.PLANNING:
+                continue
+            broadcast = tracking.broadcast_time if tracking else row.broadcast_time
+            if MediaManager.episode_release(event, broadcast).datetime > now:
+                continue
+            if tracking:
+                tracking.status = Status.IN_PROGRESS
+                bulk_update_with_history([tracking], Season, fields=["status"])
+            else:
+                tracking = Season(user_id=row.user_id, item=item, related_tv=show,
+                                  status=Status.IN_PROGRESS, broadcast_time=broadcast)
+                bulk_create_with_history([tracking], Season)
+            if show.status == Status.COMPLETED:
+                show.status = Status.IN_PROGRESS
+                bulk_update_with_history([show], TV, fields=["status"])
+            started += 1
+    return started
 
 
 def process_anime_bulk(items, events_bulk):
@@ -468,8 +554,11 @@ def get_seasons_to_process(tv_item):
         item__media_type=MediaTypes.SEASON.value,
     ).select_related("item")
 
-    # Create a set of seasons that already have events
-    seasons_with_events = {event.item.season_number for event in existing_season_events}
+    # Retry announced premieres whose first episode had no known date.
+    seasons_with_events = {
+        event.item.season_number for event in existing_season_events
+        if event.content_number == 1 and event.datetime.year not in (1, 9999)
+    }
     tracked_season_numbers = set(
         Season.objects.filter(
             Q(status=Status.IN_PROGRESS.value) | Q(home_completion_pending=True),
