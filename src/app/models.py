@@ -2366,6 +2366,7 @@ class AnnualWrapped(models.Model):
     period_end = models.DateField()
     generated_at = models.DateTimeField(default=timezone.now)
     is_preview = models.BooleanField(default=False)
+    reading_position = models.CharField(max_length=80, blank=True, default="")
     data = models.JSONField()
 
     class Meta:

@@ -340,25 +340,43 @@
     init() {
       this.story = this.$el;
       this.slides = Array.from(this.story.querySelectorAll('[data-wrapped-slide]'));
-      const select = this.story.querySelector('.wrap-jump');
-      let group;
-      this.slides.forEach((slide, i) => {
-        const name = slide.dataset.wrappedSlide;
-        if (group?.label !== name) {
-          group = document.createElement('optgroup');
-          group.label = name;
-          select.append(group);
+      this.chapters = this.slides.map(slide => ({
+        category: slide.dataset.wrappedSlide,
+        title: this.heading(slide),
+        image: slide.querySelector('img[src]')?.getAttribute('src')
+      }));
+      const {resume, position, revision} = this.story.dataset;
+      if (resume) {
+        this.storageKey = 'yamtrack:wrapped:' + resume + ':' + this.slides.length;
+        const [version, count, value] = position.split(':');
+        let saved = version === revision && Number(count) === this.slides.length ? Number(value) : 0;
+        if (!position) {
+          try { saved = Number(localStorage.getItem(this.storageKey)); } catch {}
         }
-        group.append(new Option(this.heading(slide), String(i)));
-      });
-      if (this.story.dataset.resume) {
-        this.storageKey = 'yamtrack:wrapped:' + this.story.dataset.resume + ':' + this.slides.length;
-        try {
-          const saved = Number(localStorage.getItem(this.storageKey));
-          if (Number.isInteger(saved) && saved > 0 && saved < this.slides.length - 1) this.resume = saved;
-        } catch { /* Storage may be disabled in private browsing. */ }
+        if (Number.isInteger(saved) && saved > 0 && saved < this.slides.length - 1) this.resume = saved;
       }
       this.show(0);
+    },
+    chapters: [], presenting: false,
+    async togglePresentation() {
+      if (this.presenting) {
+        if (document.fullscreenElement === this.story) await document.exitFullscreen();
+        this.presenting = false;
+      } else {
+        this.presenting = true;
+        if (document.fullscreenEnabled) {
+          try { await this.story.requestFullscreen(); } catch { /* Use viewport mode. */ }
+        }
+      }
+      this.$nextTick(() => this.story.scrollTop = 0);
+    },
+    savePosition() {
+      const {endpoint, revision, token} = this.story.dataset;
+      const body = new URLSearchParams({revision, count: this.slides.length, index: this.index});
+      // Serialize fast taps so a slower request cannot overwrite the last chapter.
+      this.pending = (this.pending || Promise.resolve()).then(() =>
+        fetch(endpoint, {method: 'POST', headers: {'X-CSRFToken': token}, body, keepalive: true})
+      ).catch(() => { /* Keep the browser copy when offline. */ });
     },
     heading(slide) {
       return slide.querySelector('h1,h2').textContent.trim();
@@ -369,11 +387,12 @@
       const restoreFocus = this.story.contains(document.activeElement);
       this.story.style.setProperty('--arrival', position < this.index ? '-1rem' : '1rem');
       this.index = position;
-      this.story.querySelector('.wrap-jump').value = String(position);
+      if (this.presenting) this.story.scrollTop = 0;
       this.slides.forEach((slide, i) => { slide.hidden = i !== position; });
       countUp(this.slides[position]);
       if (!changed) return;
       if (this.storageKey) {
+        this.savePosition();
         this.resume = position > 0 && position < this.slides.length - 1 ? position : null;
         try {
           if (this.resume === null) localStorage.removeItem(this.storageKey);
@@ -382,7 +401,7 @@
       }
       this.$nextTick(() => {
         const top = document.querySelector('.app-topbar')?.getBoundingClientRect().bottom || 0;
-        if (this.story.getBoundingClientRect().top < top) {
+        if (!this.presenting && this.story.getBoundingClientRect().top < top) {
           this.story.scrollIntoView({block: 'start', behavior: 'instant'});
         }
         if (restoreFocus && (document.activeElement === document.body ||
@@ -397,6 +416,10 @@
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
           event.target.closest('input,textarea,select,[contenteditable],dialog') ||
           document.querySelector('dialog[open]')) return;
+      if (event.key === 'Escape' && this.presenting) {
+        this.togglePresentation();
+        return;
+      }
       if (event.target !== document.body && !this.story.contains(event.target)) return;
       const positions = { ArrowLeft: this.index - 1, ArrowRight: this.index + 1,
         Home: 0, End: this.slides.length - 1 };

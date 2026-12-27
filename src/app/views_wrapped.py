@@ -1,16 +1,17 @@
 from calendar import month_name
 from datetime import date
 
-from django.http import Http404
-from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from app import music
 from app.helpers import minutes_to_hhmm
 from app.models import AnnualWrapped
-from app.wrapped import featured_year, publication_date
+from app.wrapped import featured_year, publication_date, recap_version
 
 
 FORMATS = {
@@ -213,13 +214,36 @@ def _chapters(data):
             if item.get("image") and item["image"] not in covers:
                 covers.append(item["image"])
     return {
-        "covers": covers[:3],
+        "covers": covers[:6],
+        "hero_image": next((row["background"] for row in data.get("favorites", [])
+                            if row.get("background")), covers[0] if covers else ""),
         "series_top": series_top,
         "library": library,
         "reading": reading,
         "games": games,
         "movies": movies,
     }
+
+
+@login_required
+@require_POST
+def save_position(request, year):
+    recap = get_object_or_404(AnnualWrapped, user=request.user, year=year, is_preview=False)
+    revision = recap_version(recap)
+    if request.POST.get("revision") != revision:
+        return HttpResponse(status=409)
+    try:
+        index = int(request.POST["index"])
+        count = int(request.POST["count"])
+    except (KeyError, ValueError):
+        return HttpResponse(status=400)
+    if not 0 <= index < count <= 1000:
+        return HttpResponse(status=400)
+    position = index if index < count - 1 else 0
+    AnnualWrapped.objects.filter(pk=recap.pk).update(
+        reading_position=f"{revision}:{count}:{position}"
+    )
+    return HttpResponse(status=204)
 
 
 @never_cache
@@ -253,6 +277,7 @@ def render_recap(request, recap, year, *, archive=None, review=None):
         "app/wrapped.html",
         {
             "recap": recap,
+            "revision": recap_version(recap) if recap and not review and not recap.is_preview else "",
             "review": review,
             "data": data,
             "share_card": _share_card(data, year, breakdown),

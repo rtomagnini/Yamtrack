@@ -19,11 +19,11 @@ Para el estreno del 1 de enero de 2027, priorizar los bloques **1, 2, 3 y 7**. C
 
 ## 1. Portada y navegación
 
-- [ ] Crear un mosaico animado con portadas y fondos de los favoritos del año. Usar un degradado para mantener el texto legible y una composición alternativa cuando falten imágenes.
-- [ ] Destacar el año, presentar las cifras progresivamente y conservar las opciones de empezar, continuar y reiniciar.
-- [ ] Añadir un modo de presentación a pantalla completa con salida visible y una alternativa para los navegadores que no lo admitan.
-- [ ] Incorporar un índice visual con portadas y mostrar el progreso por categorías también en móvil.
-- [ ] Sincronizar la posición por usuario y edición entre web y PWA. Excluir las vistas previas y limpiar la posición al terminar.
+- [x] Crear un mosaico animado con portadas y fondos de los favoritos del año. Usar un degradado para mantener el texto legible y una composición alternativa cuando falten imágenes.
+- [x] Destacar el año, presentar las cifras progresivamente y conservar las opciones de empezar, continuar y reiniciar.
+- [x] Añadir un modo de presentación a pantalla completa con salida visible y una alternativa para los navegadores que no lo admitan.
+- [x] Incorporar un índice visual con portadas y mostrar el progreso por categorías también en móvil.
+- [x] Sincronizar la posición por usuario y edición entre web y PWA. Excluir las vistas previas y limpiar la posición al terminar.
 
 ## 2. Diseño por categoría y transiciones
 

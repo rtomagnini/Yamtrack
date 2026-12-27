@@ -27,7 +27,7 @@ from app.models import (
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
 from app.views_wrapped import _card_favorites, _monthly_chart, _time_breakdown
-from app.wrapped import generate_wrapped
+from app.wrapped import generate_wrapped, recap_version
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_series import Screening, _marathons, _runs
@@ -881,6 +881,35 @@ def test_card_uses_snapshot_and_escapes_titles(client, django_user_model):
     assert b"<script>unexpected()" not in response.content
     assert b"Yamtrack-Wrapped-2025.png" in response.content
     assert b"What you enjoyed" not in response.content
+
+
+def test_chapter_position_is_private_and_bound_to_edition(client, django_user_model):
+    owner = django_user_model.objects.create_user(username="reader")
+    other = django_user_model.objects.create_user(username="guest")
+    recap = AnnualWrapped.objects.create(
+        user=owner, year=2026, period_end=CUTOFF.date() - timedelta(days=1),
+        data={"activity_count": 1, "active_days": 1},
+    )
+    url = reverse("wrapped_position", args=[2026])
+    revision = recap_version(recap)
+    payload = {"revision": revision, "index": 2, "count": 5}
+    client.force_login(other)
+    assert client.post(url, payload).status_code == 404
+    client.force_login(owner)
+    assert client.post(url, {**payload, "index": 5}).status_code == 400
+    assert client.post(url, payload).status_code == 204
+    page = client.get(reverse("wrapped_year", args=[2026]))
+    assert f'data-position="{revision}:5:2"'.encode() in page.content
+    assert client.post(url, {**payload, "index": 4}).status_code == 204
+    recap.refresh_from_db()
+    assert recap.reading_position == f"{revision}:5:0"
+    recap.data["activity_count"] = 2
+    recap.save()
+    assert client.post(url, payload).status_code == 409
+    recap.is_preview = True
+    recap.save()
+    assert client.post(url, payload).status_code == 404
+    assert b"data-endpoint=" not in client.get(reverse("wrapped_year", args=[2026])).content
 
 
 def test_wrapped_is_private_and_serves_saved_snapshots(client, django_user_model):

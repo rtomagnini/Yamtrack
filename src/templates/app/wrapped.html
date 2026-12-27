@@ -42,13 +42,20 @@
     {% if data.activity_count %}
       {{ share_card|json_script:"wrapped-card-data" }}
       <div class="wrap-story" x-data="wrappedStory" @keydown.window="navigate($event)"
-           {% if not review and not recap.is_preview %}data-resume="{{ recap.pk|unlocalize }}-{{ recap.generated_at|date:'U' }}"{% endif %}>
+           @fullscreenchange.document="if (!document.fullscreenElement) presenting = false"
+           :class="{'presenting': presenting}"
+           {% if revision %}data-resume="{{ recap.pk|unlocalize }}-{{ recap.generated_at|date:'U' }}"
+             data-position="{{ recap.reading_position }}" data-revision="{{ revision }}"
+             data-endpoint="{% url 'wrapped_position' year %}" data-token="{{ csrf_token }}"{% endif %}>
         <nav class="wrap-controls" hidden :hidden="!slides.length" aria-label="Wrapped chapters">
           <button type="button" aria-label="Previous" @click="show(index - 1)" :disabled="index === 0">←</button>
-          <div class="wrap-picker">
-            <select class="wrap-jump" aria-label="Go to chapter" @change="show(Number($el.value))"></select>
-            <span aria-hidden="true" x-text="slides[index]?.dataset.wrappedSlide"></span>
-          </div>
+          <button type="button" class="wrap-picker" aria-label="Browse chapters" aria-haspopup="dialog"
+                  @click="$refs.chapters.showModal()">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z"/>
+            </svg>
+            <span x-text="slides[index]?.dataset.wrappedSlide"></span>
+          </button>
           <div class="wrap-progress">
             <template x-for="(slide, position) in slides" :key="position">
               <button type="button" :aria-label="heading(slide)" :title="slide.dataset.wrappedSlide + ' · ' + heading(slide)"
@@ -59,10 +66,35 @@
           </div>
           <span aria-live="polite" x-text="(index + 1) + ' / ' + slides.length"></span>
           <button type="button" aria-label="Next" @click="show(index + 1)" :disabled="index === slides.length - 1">→</button>
+          <button type="button" @click="togglePresentation()" :aria-pressed="presenting"
+                  :aria-label="presenting ? 'Exit presentation' : 'Start presentation'">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <path :d="presenting ? 'M2 7h5V2m6 0v5h5M2 13h5v5m6 0v-5h5' : 'M2 7V2h5m6 0h5v5M2 13v5h5m6 0h5v-5'"/>
+            </svg>
+          </button>
         </nav>
+        <dialog class="wrap-index" x-ref="chapters" aria-labelledby="wrap-index-title" @click.self="$el.close()">
+          <div>
+            <header><h2 id="wrap-index-title">Chapters</h2>
+              <button type="button" aria-label="Close chapters" @click="$refs.chapters.close()">×</button>
+            </header>
+            <div class="wrap-tiles">
+              <template x-for="(chapter, i) in chapters" :key="i">
+                <button type="button" :aria-current="i === index ? 'step' : null"
+                        @click="$refs.chapters.close(); show(i)">
+                  <span class="tile-art"><b x-text="i+1"></b>
+                    <template x-if="chapter.image"><img :src="chapter.image" alt="" loading="lazy" @error="$el.hidden=true"></template>
+                  </span>
+                  <span><small x-text="chapter.category"></small><strong x-text="chapter.title"></strong></span>
+                </button>
+              </template>
+            </div>
+          </div>
+        </dialog>
         <div aria-live="polite" @touchstart.passive="startSwipe($event)"
              @touchend.passive="swipe($event)" @touchcancel="touch = null">
           <section class="scene opening" data-wrapped-slide="Highlights">
+            {% if hero_image %}<img class="wrap-backdrop" alt="" src="{{ hero_image }}" @error="$el.hidden=true">{% endif %}
             <div class="sleeve">
               <p class="eyebrow">{{ period_start|date:"j M" }} — {{ recap.period_end|date:"j M" }}</p>
               <h1>Your year <br>in media</h1>

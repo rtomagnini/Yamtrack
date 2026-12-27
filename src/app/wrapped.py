@@ -62,6 +62,7 @@ def _favorite(user, item, label, value):
         "label": label,
         "title": effective.title,
         "image": effective.image,
+        "background": getattr(effective, "backdrop_url", None),
         "value": value,
     }
 

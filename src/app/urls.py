@@ -109,6 +109,7 @@ urlpatterns = [
     path("wrapped/<int:year>/backup/<int:backup_id>/", views_music.review, name="wrapped_backup"),
     path("wrapped", views_wrapped.wrapped, name="wrapped"),
     path("wrapped/<int:year>", views_wrapped.wrapped, name="wrapped_year"),
+    path("wrapped/<int:year>/position", views_wrapped.save_position, name="wrapped_position"),
     path("game-sessions/<int:game_id>", views.game_sessions, name="game_sessions"),
     path("game-sessions/<int:game_id>/delete/<str:session_kind>/<int:session_id>", views.delete_game_session, name="delete_game_session"),
 ]
