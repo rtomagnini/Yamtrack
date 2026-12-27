@@ -236,6 +236,18 @@
     }
   })));
 
+  document.addEventListener('alpine:init', () => Alpine.data('wrappedMonths', () => {
+    const chart = JSON.parse(document.getElementById('wrapped-months').textContent);
+    return {
+      mode: chart.time ? 'time' : 'activities',
+      chosen: null,
+      get series() { return chart[this.mode]; },
+      get peak() { return this.series.bars[this.series.peak]; },
+      get selected() { return this.chosen ?? this.series.peak; },
+      get current() { return this.series.bars[this.selected]; },
+    };
+  }));
+
   document.addEventListener('alpine:init', () => Alpine.data('wrappedStory', () => ({
     index: 0, slides: [], touch: null,
     init() {

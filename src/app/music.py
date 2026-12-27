@@ -395,6 +395,7 @@ def _trend(rows, first, last, *, annual=False):
     result["group"] = "Daily" if daily else "Monthly"
     if annual:
         result.update(_annual_habits(dates, hours))
+        result["monthly_ms"] = [buckets.get(first.replace(month=m, day=1), 0) for m in range(1, 13)]
         result["month"] = max(buckets, key=buckets.get).strftime("%B")
     return result
 

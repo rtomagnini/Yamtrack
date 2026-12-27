@@ -249,6 +249,38 @@
   @keyframes streak-spark { from { opacity:0; transform:scale(.3) rotate(-35deg); } 60% { transform:scale(1.25); } }
 }
 .rhythm { --glow: #175958; --accent: #94f5d6; }
+.monthly-story { font-variant-numeric:tabular-nums; }
+.monthly-heading, .monthly-detail p { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.65rem; }
+.monthly-heading h2 { font-size:clamp(1.9rem,4.6cqw,3.3rem); }
+.monthly-heading .show-switch button { min-height:2.75rem; }
+.monthly-story strong, .monthly-detail p span { color:var(--accent); }
+.monthly-bars { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:.55cqw; }
+.monthly-bars button { display:grid; gap:.6rem; padding:.3rem; border-radius:.9rem; cursor:pointer; }
+.monthly-bars button:hover { background:#ffffff0d; }
+.monthly-stack { height:clamp(8rem,17cqw,13rem); display:flex; flex-direction:column-reverse; border-radius:.65rem; overflow:hidden; background:#ffffff0d; }
+.monthly-bars b { padding:.3rem 0; border-radius:.6rem; font-size:.86rem; }
+.monthly-bars [aria-pressed=true] b { color:var(--ink); background:var(--accent); }
+.monthly-bars [aria-pressed=true] .monthly-stack { outline:2px solid var(--accent); outline-offset:2px; }
+.monthly-detail { padding:clamp(.85rem,2cqw,1.35rem); background:#100e26a6; border-radius:1.15rem; }
+.monthly-detail p { margin-bottom:.85rem; font-size:1.15rem; font-weight:750; }
+.monthly-detail dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(7rem,1fr)); gap:.75rem; }
+.monthly-detail dt { display:flex; align-items:center; gap:.4rem; font-size:.8rem; color:#e4def6; }
+.monthly-detail i { display:block; width:.65rem; height:.65rem; border-radius:50%; }
+.monthly-detail dd { font-weight:700; font-size:.95rem; margin-top:.15rem; }
+@media (prefers-reduced-motion:no-preference) {
+  .monthly-stack i { transition:height .3s ease-out; }
+}
+@container (max-width:44rem) {
+  .monthly-bars { grid-template-columns:repeat(6,minmax(0,1fr)); gap:.55rem .1rem; }
+  .monthly-bars button { padding:.25rem; gap:.4rem; }
+  .monthly-bars b { font-size:.75rem; }
+  .monthly-stack { height:clamp(4rem,20cqw,7rem); border-radius:.4rem; }
+  .monthly-detail dl { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .monthly-detail dd { font-size:.83rem; }
+}
+@container (max-width:23rem) {
+  .monthly-detail dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 .months { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 1cqw; text-align: center; }
 .months li { font-size: clamp(.6rem, 1.5cqw, .95rem); }
 .months li div { height: clamp(6rem, 17cqw, 12rem); background: #ffffff0f; border-radius: .5rem; display: flex; align-items: end; overflow: hidden; }

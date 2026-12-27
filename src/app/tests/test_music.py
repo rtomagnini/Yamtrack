@@ -220,7 +220,13 @@ def test_annual_music_habits_and_artist(django_user_model):
         dict(row, endTime="2025-02-04 11:00", artistName="Band", msPlayed=100000),
     ], user.pk)
     with timezone.override(ZoneInfo("Europe/Madrid")):
-        data = generate_wrapped(user, 2025).data["music"]
+        recap = generate_wrapped(user, 2025).data
+        data = recap["music"]
+    assert data["monthly_ms"] == [60000, 280000] + [0] * 10
+    assert sum(data["monthly_ms"]) == data["ms"]
+    assert recap["months"][0]["activities"] == {"music": 1}
+    assert recap["months"][1]["activities"] == {"music": 2}
+    assert sum(row["count"] for row in recap["months"]) == data["sessions"] == 3
     assert data["active_days"] == 3
     assert data["streak"] == {"days": 2, "start": "2025-01-31", "end": "2025-02-01"}
     assert data["record_day"] == {"date": "2025-02-01", "time": "3 min 00 s"}

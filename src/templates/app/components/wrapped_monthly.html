@@ -1,0 +1,38 @@
+{{ chart|json_script:"wrapped-months" }}
+<section class="scene rhythm monthly-story" data-wrapped-slide x-data="wrappedMonths">
+  <div class="monthly-heading">
+    <h2>Your year by month</h2>
+    {% if chart.time %}
+      <div class="show-switch" role="group" aria-label="Monthly metric">
+        <button type="button" @click="mode = 'time'" :aria-pressed="mode === 'time'">Time</button>
+        <button type="button" @click="mode = 'activities'" :aria-pressed="mode === 'activities'">Activities</button>
+      </div>
+    {% endif %}
+  </div>
+  <p class="note">Peak month · <strong x-text="peak.month"></strong> · <span x-text="peak.total"></span><span x-show="mode === 'activities'" x-text="peak.total === '1' ? ' activity' : ' activities'"></span></p>
+  <div class="monthly-bars" role="group" aria-label="Choose a month">
+    <template x-for="(bar, position) in series.bars" :key="bar.month">
+      <button type="button" @click="chosen = position" :aria-pressed="selected === position"
+              :aria-label="bar.month + ' · ' + bar.total" :title="bar.month + ' · ' + bar.total">
+        <span class="monthly-stack" aria-hidden="true">
+          <template x-for="slice in bar.slices" :key="slice.label">
+            <i :style="{height: slice.height + '%', backgroundColor: slice.color}"></i>
+          </template>
+        </span>
+        <b x-text="bar.label"></b>
+      </button>
+    </template>
+  </div>
+  <div class="monthly-detail" aria-live="polite" aria-atomic="true">
+    <p><strong x-text="current.month"></strong><span x-text="current.total + (mode === 'time' ? '' : current.total === '1' ? ' activity' : ' activities')"></span></p>
+    <dl>
+      <template x-for="slice in current.slices" :key="slice.label">
+        <div>
+          <dt><i :style="{backgroundColor: slice.color}"></i><span x-text="slice.label"></span></dt>
+          <dd x-text="slice.value"></dd>
+        </div>
+      </template>
+    </dl>
+  </div>
+  <p class="note" x-text="mode === 'time' ? 'Known durations include overlapping activities.' : 'Music and reading count once per session.'"></p>
+</section>

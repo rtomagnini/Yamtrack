@@ -158,6 +158,9 @@
             {% include "app/components/wrapped_habits.html" with habits=data.habits only %}
           {% endif %}
           {% if data.music %}{% include "app/components/wrapped_music.html" with music=data.music %}{% endif %}
+          {% if monthly_chart %}
+            {% include "app/components/wrapped_monthly.html" with chart=monthly_chart only %}
+          {% else %}
           <section class="scene rhythm" data-wrapped-slide>
             <p class="eyebrow">Activities by month</p>
             <h2>{{ data.peak_month }} was your peak</h2>
@@ -179,6 +182,7 @@
             </div>
             {% endif %}
           </section>
+          {% endif %}
           {% if data.revisits %}
             {% include "app/components/wrapped_revisits.html" with story=data.revisits only %}
           {% endif %}

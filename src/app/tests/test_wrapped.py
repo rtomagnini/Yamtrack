@@ -26,7 +26,7 @@ from app.models import (
 )
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
-from app.views_wrapped import _time_breakdown
+from app.views_wrapped import _monthly_chart, _time_breakdown
 from app.wrapped import generate_wrapped
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
@@ -517,6 +517,12 @@ def test_snapshot_counts_dated_activity_and_freezes_at_publication(django_user_m
         assert official.data["longest_streak"] == 2
         assert official.data["estimated_minutes"] == 170
         assert official.data["recorded_minutes"] == 30
+        months = official.data["months"]
+        assert months[0]["activities"] == {"tv": 2, "game": 1}
+        assert months[0]["minutes"] == {"tv": 70, "game": 30}
+        assert months[-1]["minutes"] == {"movie": 100}
+        assert sum(sum(m["activities"].values()) for m in months) == official.data["activity_count"]
+        assert sum(sum(m["minutes"].values()) for m in months) == 200
         assert [month["count"] for month in official.data["months"]] == [3] + [
             0
         ] * 10 + [1]
@@ -770,6 +776,22 @@ def test_youtube_category_lookup_batches_and_reuses_resolved_videos(settings):
         lookup.reset_mock()
         assert video_categories(ids) == expected
         lookup.assert_not_called()
+
+
+def test_monthly_chart_independent_peaks_and_missing_times():
+    assert not _monthly_chart({"months": [{"label": "Jan", "count": 1}]})
+    months = [
+        {"label": "Jan", "activities": {"book": 2, "music": 1}, "minutes": {"book": 0}},
+        {"label": "Feb", "activities": {"youtube": 1}, "minutes": {"youtube": 90}},
+        {"label": "Mar", "activities": {}, "minutes": {}},
+    ]
+    chart = _monthly_chart({"months": months, "music": {"monthly_ms": [30000, 0, 0]}})
+    assert chart["activities"]["peak"] == 0
+    assert chart["time"]["peak"] == 1
+    assert [row["total"] for row in chart["time"]["bars"]] == ["30 s", "1 h 30 min", "0 s"]
+    assert [row["total"] for row in chart["activities"]["bars"]] == ["3", "1", "0"]
+    assert {s["label"] for s in chart["activities"]["bars"][0]["slices"]} == {"Reading", "YouTube", "Music"}
+    assert set(_monthly_chart({"months": months[:1]})) == {"activities"}
 
 
 def test_time_breakdown_from_snapshot(client, django_user_model):

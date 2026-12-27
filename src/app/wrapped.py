@@ -178,6 +178,9 @@ def _build_summary(user, year, end, listening_sessions=()):
     ranking_items = {}
     ratings = {}
     days = Counter()
+    month_counts = defaultdict(Counter)
+    month_minutes = defaultdict(Counter)
+    formats = {Episode: "tv", Movie: "movie", GameSession: "game"}
     comparison_totals = Counter()
     timestamps = Counter()
     daily_formats = defaultdict(set)
@@ -232,6 +235,10 @@ def _build_summary(user, year, end, listening_sessions=()):
             media = getattr(event, relation)
 
         daily_formats[day].add(label)
+        kind = "youtube" if is_youtube else formats.get(model, "book")
+        # A reading session is one activity, regardless of the number of issues.
+        month_counts[day.month][kind] += 1
+        month_minutes[day.month][kind] += minutes or 0
         count = event.issues_read if model is ComicSession else 1
         comparison_totals["youtube" if is_youtube else model] += (
             minutes if model is GameSession else count
@@ -251,12 +258,11 @@ def _build_summary(user, year, end, listening_sessions=()):
         day = session.end.date()
         days[day] += 1
         daily_formats[day].add("Music")
+        month_counts[day.month]["music"] += 1
         timestamps[session.start.replace(microsecond=0)] += 1
         comparison_totals["music"] += 1
 
-    monthly = Counter()
-    for day, count in days.items():
-        monthly[day.month] += count
+    monthly = Counter({month: counts.total() for month, counts in month_counts.items()})
     peak_month = (
         max(monthly, key=lambda month: (monthly[month], -month)) if monthly else None
     )
@@ -321,6 +327,8 @@ def _build_summary(user, year, end, listening_sessions=()):
             {
                 "label": date(year, month, 1).strftime("%b"),
                 "count": monthly[month],
+                "activities": dict(month_counts[month]),
+                "minutes": dict(month_minutes[month]),
                 "height": round(100 * monthly[month] / peak_value) if peak_value else 0,
             }
             for month in range(1, 13)

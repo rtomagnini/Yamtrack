@@ -1,3 +1,4 @@
+from calendar import month_name
 from datetime import date
 
 from django.http import Http404
@@ -45,6 +46,57 @@ def _share_card(data, year, total_time):
     }
 
 
+FORMATS = {
+    "tv": ("TV Shows", "#ae9bff"),
+    "movie": ("Movies", "#ffcf70"),
+    "youtube": ("YouTube", "#ff808c"),
+    "game": ("Games", "#71cbff"),
+    "book": ("Reading", "#ff9ee2"),
+    "music": ("Music", "#62efbd"),
+}
+
+
+def _monthly_chart(data):
+    """Prepare both scales from the snapshot; keep the original chart for older years."""
+    months = data.get("months", [])
+    if not months or "activities" not in months[0]:
+        return None
+    music_ms = (data.get("music") or {}).get("monthly_ms", [0] * 12)
+    modes = {}
+    for mode in ("time", "activities"):
+        values = []
+        for i, month in enumerate(months):
+            if mode == "time":
+                amounts = {key: minutes * 60000 for key, minutes in month["minutes"].items()}
+                amounts["music"] = music_ms[i]
+            else:
+                amounts = month["activities"]
+            values.append(amounts)
+        totals = [sum(row.values()) for row in values]
+        peak = max(totals)
+        if not peak:
+            continue
+        categories = [key for key in FORMATS if any(row.get(key) for row in values)]
+        bars = []
+        for i, amounts in enumerate(values):
+            slices = []
+            for key in categories:
+                amount = amounts.get(key, 0)
+                label, color = FORMATS[key]
+                slices.append({
+                    "label": label, "color": color,
+                    "height": round(100 * amount / peak, 5),
+                    "value": music.duration(amount) if mode == "time" else f"{amount:,}",
+                })
+            bars.append({
+                "month": month_name[i + 1], "label": months[i]["label"],
+                "total": music.duration(totals[i]) if mode == "time" else f"{totals[i]:,}",
+                "slices": slices,
+            })
+        modes[mode] = {"peak": totals.index(peak), "bars": bars}
+    return modes
+
+
 def _time_breakdown(data, period_days):
     """Derive the chart from saved category totals, including older recaps."""
     groups = {g["label"]: g.get("minutes", 0) for g in data.get("counts", [])}
@@ -68,16 +120,16 @@ def _time_breakdown(data, period_days):
             add(icon, label, color, minutes * 60000)
 
     split("estimated_minutes", ("tv", "Watch time", "#ae9bff"), [
-        ("tv", "TV Shows", "#ae9bff", groups.get("Episodes watched", 0)),
-        ("movie", "Movies", "#ffcf70", groups.get("Movies watched", 0)),
-        ("youtube", "YouTube", "#ff808c", groups.get("YouTube videos watched", 0)),
+        ("tv", *FORMATS["tv"], groups.get("Episodes watched", 0)),
+        ("movie", *FORMATS["movie"], groups.get("Movies watched", 0)),
+        ("youtube", *FORMATS["youtube"], groups.get("YouTube videos watched", 0)),
     ])
     reading = sum(groups.get(name, 0) for name in ("Book reading sessions", "Comic issues read", "Manga chapters read"))
     split("recorded_minutes", ("game", "Games & reading", "#71cbff"), [
-        ("game", "Games", "#71cbff", groups.get("Play sessions", 0)),
-        ("book", "Reading", "#ff9ee2", reading),
+        ("game", *FORMATS["game"], groups.get("Play sessions", 0)),
+        ("book", *FORMATS["book"], reading),
     ])
-    add("music", "Music", "#62efbd", music_ms)
+    add("music", *FORMATS["music"], music_ms)
     total = sum(row["ms"] for row in rows)
     if not total:
         return {}
@@ -178,6 +230,7 @@ def render_recap(request, recap, year, *, archive=None, review=None):
             **_chapters(data),
             "total_time": total_time,
             "breakdown": breakdown,
+            "monthly_chart": _monthly_chart(data),
             "year": year,
             "period_start": period_start,
             "publication_date": release,
