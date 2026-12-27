@@ -617,6 +617,16 @@ main .text-gray-500, .theme-dialog .text-gray-500 { color: #a4a9bd; }
 .media-overview-game .poster-light { height:min(100%,480px); inset:-24px; border-radius:22px; mask-image:linear-gradient(#000,transparent) }
 .media-overview-game .game-detail-sidebar,.media-overview-game .game-detail-main { position:relative }
 .related-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px }
+.season-complete {
+  position:absolute; top:.6rem; left:.6rem; pointer-events:none;
+  display:grid; place-items:center; width:1.9rem; height:1.9rem; border-radius:50%;
+  background:#65edb1; color:#073827; border:2px solid #102c29; box-shadow:0 2px 8px #0007;
+}
+@media(min-width:1024px) {
+  .detail-related [data-related="seasons"] > .grid {
+    grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+  }
+}
 .rail-controls:not([hidden]) { display:flex; gap:6px }
 .rail-controls .filter-control { width:40px; padding:0; cursor:pointer }
 .rail-controls button:disabled { opacity:.4; cursor:default }

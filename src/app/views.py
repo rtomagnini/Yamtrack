@@ -639,6 +639,12 @@ def media_details(request, source, media_type, media_id, title):  # noqa: ARG001
         "user_medias": user_medias,
         "current_instance": current_instance,
     }
+    if media_type == MediaTypes.TV.value and current_instance:
+        context["completed_seasons"] = {
+            season.item.season_number
+            for season in current_instance.seasons.all()
+            if season.status == Status.COMPLETED.value
+        }
     if media_type == MediaTypes.GAME.value and current_instance:
         context["play_sessions"], context["play_sessions_total"] = _game_sessions_page(
             current_instance, request.GET.get("sessions"),

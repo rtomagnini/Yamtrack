@@ -910,6 +910,25 @@ class MediaDetailsViewTests(TestCase):
         self.assertContains(self.client.get(details), "No play sessions recorded yet.")
 
     @patch("app.providers.services.get_media_metadata")
+    def test_completed_badge_on_tv_seasons_only(self, metadata):
+        season = _create_home_season(self.user, "238", [])
+        Season.objects.filter(pk=season.pk).update(status=Status.COMPLETED)
+        show = {"media_id": "238", "title": "Show", "media_type": MediaTypes.TV.value,
+                "source": Sources.MANUAL.value, "image": "https://example.com/show.jpg"}
+        seasons = [
+            dict(show, media_type=MediaTypes.SEASON.value, season_number=n, season_title=f"Season {n}")
+            for n in (1, 2)
+        ]
+        metadata.return_value = dict(show, related={"seasons": seasons, "recommendations": [show]})
+        url = reverse("media_details", args=[Sources.MANUAL.value, MediaTypes.TV.value, "238", "show"])
+        response = self.client.get(url)
+        self.assertEqual(response.context["completed_seasons"], {1})
+        self.assertContains(response, 'class="season-complete"', count=1)
+        self.assertContains(response, 'aria-label="Actions for Season 1"')
+        Season.objects.filter(pk=season.pk).update(status=Status.PLANNING)
+        self.assertNotContains(self.client.get(url), 'class="season-complete"')
+
+    @patch("app.providers.services.get_media_metadata")
     def test_media_details_view(self, mock_get_metadata):
         """Test the media details view."""
         # Mock the metadata

@@ -15,7 +15,14 @@
          data-src="{{ item.image }}"
          src="{{ IMG_NONE }}">
 
-    {% if media.status %}
+    {% if name == "seasons" and item.season_number in completed_seasons %}
+      <span class="season-complete" role="img" aria-label="Completed" title="Completed">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m5 12 4 4L19 6"/>
+        </svg>
+      </span>
+    {% elif media.status %}
       <div class="absolute top-2 left-2 bg-gray-900/90 text-white text-xs px-2 py-1 rounded-md flex items-center shadow-md">
         {% if media.status == Status.COMPLETED.value %}
           <svg xmlns="http://www.w3.org/2000/svg"
