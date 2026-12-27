@@ -1,0 +1,123 @@
+# Yamtrack Wrapped · Plan de mejoras
+
+Propuesta del 27 de diciembre de 2026 para el Wrapped de 2026 y futuras ediciones. Complementa el [plan original](plan_wrapped.md) y el [plan de música](plan_wrapped_music.md). Las casillas indican trabajo pendiente.
+
+## Prioridades
+
+Para el estreno del 1 de enero de 2027, priorizar los bloques **1, 2, 3 y 7**. Conviene empezar pronto la preparación de imágenes y categorías del bloque 7 porque depende de proveedores externos.
+
+| Bloque | Objetivo | Prioridad |
+|---|---|---|
+| 1 | Portada y navegación | Alta |
+| 2 | Diseño por categoría y transiciones | Alta |
+| 3 | Récords históricos y día destacado | Alta |
+| 4 | Series, YouTube y juegos | Media |
+| 5 | Música, lectura y personalidad | Media |
+| 6 | Géneros, países e idiomas | Media |
+| 7 | Imágenes, rendimiento y publicación | Alta |
+| 8 | Tarjetas y revisión final | Media |
+
+## 1. Portada y navegación
+
+- [ ] Crear un mosaico animado con portadas y fondos de los favoritos del año. Usar un degradado para mantener el texto legible y una composición alternativa cuando falten imágenes.
+- [ ] Destacar el año, presentar las cifras progresivamente y conservar las opciones de empezar, continuar y reiniciar.
+- [ ] Añadir un modo de presentación a pantalla completa con salida visible y una alternativa para los navegadores que no lo admitan.
+- [ ] Incorporar un índice visual con portadas y mostrar el progreso por categorías también en móvil.
+- [ ] Sincronizar la posición por usuario y edición entre web y PWA. Excluir las vistas previas y limpiar la posición al terminar.
+
+## 2. Diseño por categoría y transiciones
+
+- [ ] Aplicar una paleta propia a cada categoría manteniendo la tipografía y los controles comunes de Yamtrack.
+- [ ] Diferenciar el cambio de categoría del avance entre capítulos de una misma categoría. Añadir una animación de cierre.
+- [ ] Adaptar capítulos largos a la altura disponible y mantener los controles accesibles en pantallas pequeñas.
+- [ ] Respetar el movimiento reducido, el contraste y las zonas seguras del iPhone.
+
+| Categoría | Paleta propuesta |
+|---|---|
+| Series | Violeta |
+| Películas | Dorado y negro |
+| YouTube | Rojo y coral |
+| Videojuegos | Azul eléctrico |
+| Música | Verde y turquesa |
+| Lectura | Naranja y crema |
+| Récords | Dorado y púrpura |
+| Cierre | Combinación de las categorías presentes |
+
+## 3. Récords históricos y día destacado
+
+- [ ] Comparar los años disponibles y destacar récords personales de actividad anual, racha, maratón, mes más activo y sesión de juego más larga.
+- [ ] Identificar periodos incompletos y evitar proclamar récords cuando falten datos comparables.
+- [ ] Dedicar una pantalla al día con más actividades. Incluir recuentos por formato, tiempo acumulado y una cronología con horas y portadas.
+- [ ] Mostrar equivalencias del tiempo acumulado en días, jornadas de ocho horas o películas de dos horas. Explicar que las actividades simultáneas suman tiempo.
+
+## 4. Series, YouTube y juegos
+
+### Series
+
+- [ ] Mostrar series empezadas y terminadas en el año, abandonadas y seguidas durante más años.
+- [ ] Destacar la serie y la temporada completadas en menos tiempo cuando haya fechas fiables de inicio y finalización.
+- [ ] Añadir un Top 5 de temporadas independiente del ranking de series.
+
+### YouTube
+
+- [ ] Destacar el canal con mayor crecimiento interanual y los canales habituales que dejaron de verse.
+- [ ] Calcular el porcentaje de consumo de los cinco canales favoritos y mostrar su evolución mensual.
+- [ ] Identificar el vídeo más largo y la mayor racha de días viendo un mismo canal.
+- [ ] Resumir las categorías en un Top 5 visual con acceso al listado completo.
+
+### Videojuegos
+
+- [ ] Destacar la sesión más larga, el juego con más días de actividad y el completado en menos tiempo cuando haya datos suficientes.
+- [ ] Mostrar la evolución del progreso del juego favorito y el tiempo por plataforma cuando se conozca la plataforma utilizada.
+
+## 5. Música, lectura y personalidad
+
+### Música
+
+- [ ] Identificar la canción más repetida en una semana, la sesión más larga y el artista con más meses entre los favoritos.
+- [ ] Destacar la canción que volvió tras la pausa más larga y la banda sonora de cada estación.
+- [ ] Calcular qué porcentaje de reproducciones concentran las diez canciones favoritas.
+- [ ] Mantener la distinción entre sesiones para el total de actividades y reproducciones para los rankings musicales. Sumar la duración completa cuando esté disponible.
+
+### Lectura
+
+- [ ] Mostrar la sesión más larga, el mejor mes, la mayor racha de días leyendo y el tiempo por formato.
+- [ ] Destacar los mangas y cómics con mayor avance, distinguiendo capítulos y números.
+
+### Personalidad del año
+
+- [ ] Ampliar el perfil de hábitos con variedad, fidelidad, formatos predominantes y porcentaje de títulos terminados. Definir mínimos de datos y reglas de desempate.
+- [ ] Presentar el resultado con una ilustración, una descripción y tres cifras que lo expliquen. Incluirlo en la tarjeta final.
+
+| Perfil propuesto | Rasgo destacado |
+|---|---|
+| The Night Owl | Actividad nocturna |
+| The Binge Master | Maratones de series |
+| The Explorer | Variedad de contenidos |
+| The Soundtrack | Presencia de música |
+| The Loyal Fan | Seguimiento de pocos favoritos |
+| The Completionist | Proporción de títulos terminados |
+| The All-Rounder | Equilibrio entre formatos |
+| The Channel Surfer | Predominio de YouTube |
+
+## 6. Géneros, países e idiomas
+
+- [ ] Aprovechar los metadatos disponibles de series y películas para mostrar un mapa interactivo, los cinco países de origen principales, su cuota y los idiomas originales más frecuentes.
+- [ ] Crear rankings de géneros por tiempo y por títulos, destacar descubrimientos y mostrar la evolución mensual mediante burbujas o un gráfico radial.
+- [ ] Indicar la cobertura de metadatos. Definir cómo repartir el peso de títulos con varios países o géneros para evitar duplicar tiempo.
+
+## 7. Imágenes, rendimiento y publicación
+
+- [ ] Conservar copias locales de las imágenes principales por edición y usar alternativas visuales si desaparece el original.
+- [ ] Precargar las categorías de YouTube a lo largo del año y reutilizar las ya resueltas durante la generación.
+- [ ] Mantener el cálculo fuera de la apertura del resumen. Medir por separado la generación y la carga con un historial anual amplio.
+- [ ] Mostrar la hora prevista de generación del 1 de enero, a las 03:15 en la zona del servidor, y actualizar la pantalla de espera cuando el resumen esté listo.
+- [ ] Mostrar en administración el estado de generación, los errores y una acción para reintentar sin sobrescribir ediciones publicadas.
+
+## 8. Tarjetas y revisión final
+
+- [ ] Permitir compartir capítulos individuales además de las tarjetas general y musical. Revisar la vista previa, la descarga PNG y el menú nativo de compartir.
+- [ ] Comprobar el recorrido en escritorio y PWA, con teclado y gestos, en temas claro y oscuro y con movimiento reducido.
+- [ ] Revisar años con pocos datos, títulos largos, portadas ausentes y proveedores sin respuesta.
+- [ ] Contrastar los totales con Statistics usando el mismo periodo y zona horaria. Comprobar el corte del 31 de diciembre y los solapamientos.
+- [ ] Mantener legibles los resúmenes antiguos. Para actualizarlos, conservar la vista previa, la confirmación y la restauración de la versión anterior.
