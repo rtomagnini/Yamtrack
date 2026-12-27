@@ -33,7 +33,14 @@ from app.wrapped_series import Screening, series_stories
 
 def publication_date(year):
     """Return the date when the year's recap can be published."""
-    return date(year, 12, 28)
+    return date(year + 1, 1, 1)
+
+
+def featured_year(today, user):
+    """Keep the just-ended year front and center during its release month."""
+    if today.month == 1 and timezone.localdate(user.date_joined) < date(today.year, 1, 1):
+        return today.year - 1
+    return today.year
 
 
 def recap_version(recap):

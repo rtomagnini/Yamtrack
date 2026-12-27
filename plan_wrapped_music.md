@@ -17,7 +17,7 @@ Simulación en una base temporal con los 8.056 registros de StreamingHistory_mus
 | Artista por tiempo | João Gomes, 210 escuchas y 9 h 50 min |
 | Canción por tiempo | Dardos, 55 escuchas y 3 h 16 min |
 
-El resumen cubre desde el 1 de enero hasta el 28 de diciembre a medianoche, sin incluir ese instante. Celery Beat comprueba la publicación a las 03:15 en la zona del servidor. Los días 28 a 31 quedan fuera. El archivo aporta seis días al Wrapped 2025, con 338 escuchas y 15 h 41 min. El incremento mostrado de +2.034,1 % era engañoso.
+El resumen anual incluye todo el año natural. Celery Beat programa su generación el 1 de enero siguiente a las 03:15 en la zona del servidor. Las cifras históricas de esta revisión corresponden al antiguo corte del 27 de diciembre incluido. El archivo aporta seis días al Wrapped 2025, con 338 escuchas y 15 h 41 min. El incremento mostrado de +2.034,1 % era engañoso.
 
 La sección actual reúne tiempo, sesiones, favoritos, hábitos horarios, Top 5 de canciones, artistas y álbumes por tiempo y reproducciones, y Top 5 mensual de canciones. La música suma tiempo incluso si coincide con otra actividad. Las sesiones se separan al cambiar de día local o tras 30 minutos de inactividad. El JSON estándar carece de URI, álbum y duración completa. Se usa el tiempo reproducido cuando falta la duración de la pista.
 

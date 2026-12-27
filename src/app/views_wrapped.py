@@ -8,7 +8,7 @@ from django.views.decorators.http import require_GET
 
 from app.helpers import minutes_to_hhmm
 from app.models import AnnualWrapped
-from app.wrapped import publication_date
+from app.wrapped import featured_year, publication_date
 
 
 def _share_card(data, year, total_time):
@@ -80,12 +80,15 @@ def _chapters(data):
 def wrapped(request, year=None):
     """Render the signed-in user's saved recap or publication date."""
     today = timezone.localdate()
-    year = today.year if year is None else year
+    featured = featured_year(today, request.user)
+    year = featured if year is None else year
     recaps = AnnualWrapped.objects.filter(user=request.user).order_by("-year")
     recap = recaps.filter(year=year).first()
-    if recap is None and year != today.year:
+    if recap is None and year not in (featured, today.year):
         raise Http404
-    return render_recap(request, recap, year, archive=set(recaps.values_list("year", flat=True)))
+    archive = set(recaps.values_list("year", flat=True))
+    archive.add(featured)
+    return render_recap(request, recap, year, archive=archive)
 
 
 def render_recap(request, recap, year, *, archive=None, review=None):
@@ -93,7 +96,7 @@ def render_recap(request, recap, year, *, archive=None, review=None):
     today = timezone.localdate()
     release = publication_date(year)
     archive = archive or set()
-    archive.add(today.year)
+    archive.add(year)
     data = recap.data if recap else {}
     watch = data.get("estimated_minutes", 0)
     listening = data.get("music") or {}

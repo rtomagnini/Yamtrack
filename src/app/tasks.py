@@ -58,7 +58,7 @@ def generate_annual_wrapped(user_id, year):
 def queue_annual_wrapped():
     """Catch up after an outage, while publishing each user's recap once."""
     today = timezone.localdate()
-    year = today.year if today >= publication_date(today.year) else today.year - 1
+    year = today.year - 1
     published = AnnualWrapped.objects.filter(
         user_id=OuterRef("pk"),
         year=year,

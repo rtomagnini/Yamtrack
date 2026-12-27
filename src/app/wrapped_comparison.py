@@ -32,8 +32,9 @@ METRICS = {
 
 
 def _previous_period(user, end):
+    through = end - timedelta(microseconds=1)
     start = end.replace(
-        year=end.year - 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0,
+        year=through.year - 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0,
     )
     try:
         stop = end.replace(year=end.year - 1)
@@ -100,17 +101,17 @@ def annual_comparison(user, end, current, active_days):
     if previous_days < MIN_ACTIVE_DAYS:
         return None
     rows = []
+    through = end - timedelta(days=1) if end.time() == time.min else end
     for key, label in METRICS.items():
         before, now = previous[key], current.get(key, 0)
-        if key == "music" and not music.comparable_periods(user, music.midnight(end.date().replace(month=1, day=1)), end):
+        if key == "music" and not music.comparable_periods(user, music.midnight(through.date().replace(month=1, day=1)), end):
             continue
         if before or now:
             rows.append(_row(label, before, now, duration=key is GameSession))
     if not rows:
         return None
-    through = end - timedelta(days=1) if end.time() == time.min else end
     return {
-        "previous_year": end.year - 1,
+        "previous_year": through.year - 1,
         "previous_days": previous_days,
         "through": through.strftime(
             "%b %d" if end.time() == time.min else "%b %d, %H:%M",

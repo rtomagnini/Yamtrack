@@ -86,8 +86,8 @@ def streak_calendar(days, end):
     """Map local activity through the exclusive cutoff. Earliest run wins ties."""
     if not days:
         return None
-    first = end.date().replace(month=1, day=1)
     last = (end - timedelta(microseconds=1)).date()
+    first = last.replace(month=1, day=1)
     length = (last - first).days + 1
     run = best = 0
     start = first

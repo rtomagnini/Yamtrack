@@ -80,7 +80,7 @@ def test_music_pages_and_published_recap(client, django_user_model):
         "ts": "2025-12-26T23:10:00Z", "ms_played": 30001,
     }
     import_rows([row, dict(row, ts="2025-12-27T00:10:00Z", ms_played=29999),
-                 dict(row, ts="2025-12-27T23:00:00Z", ms_played=40000)], user.pk)
+                 dict(row, ts="2025-12-31T23:00:00Z", ms_played=40000)], user.pk)
     import_rows([dict(row, master_metadata_track_name="Private song")], other.pk)
     with timezone.override(ZoneInfo("Europe/Madrid")):
         day = "2025-12-27"

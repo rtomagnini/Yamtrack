@@ -23,7 +23,7 @@ El navegador lee cada archivo por separado y envía solo los campos necesarios e
 
 ## 3. Wrapped (implementado)
 
-- El bloque opcional `music` en `AnnualWrapped` incluye tiempo, favoritos por duración y hábitos hasta el 28 de diciembre a las 00:00, hora local.
+- El bloque opcional `music` en `AnnualWrapped` incluye tiempo, favoritos por duración y hábitos hasta el 31 de diciembre incluido, hora local.
 - Para un resumen existente, usar Settings → Import → Spotify → Preview Wrapped y confirmar el capítulo musical. Se conserva el resto del resumen.
 
 ## 4. Conexión directa con Spotify (A)

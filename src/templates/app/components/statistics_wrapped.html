@@ -8,7 +8,7 @@
       Yamtrack Wrapped
     </h2>
     <div class="recap-art" aria-hidden="true">
-      <div class="recap-ticket"><b>{{ wrapped_archive.0.year|default:wrapped_release.year|unlocalize }}</b><i></i></div>
+      <div class="recap-ticket"><b>{{ wrapped_archive.0.year|default:wrapped_year|unlocalize }}</b><i></i></div>
     </div>
   </header>
   <nav aria-label="Annual recaps">
@@ -19,9 +19,9 @@
         {% if forloop.first %}<svg width="17" height="17" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 3v14l12-7z"/></svg>{% endif %}
       </a>
     {% endfor %}
-    {% if wrapped_archive.0.year != wrapped_release.year %}
+    {% if wrapped_archive.0.year != wrapped_year %}
       <a class="recap-release" href="{% url 'wrapped' %}">
-        {{ wrapped_release.year|unlocalize }} · {% if wrapped_pending %}Almost ready{% else %}Coming {{ wrapped_release|date:"j F" }}{% endif %}
+        {{ wrapped_year|unlocalize }} · {% if wrapped_pending %}Almost ready{% else %}Coming {{ wrapped_release|date:"j F Y" }}{% endif %}
         <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg>
       </a>
     {% endif %}

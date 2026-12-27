@@ -34,7 +34,36 @@ from app.wrapped_series import Screening, _marathons, _runs
 pytestmark = pytest.mark.django_db
 
 MADRID = ZoneInfo("Europe/Madrid")
-CUTOFF = datetime(2026, 12, 28, tzinfo=MADRID)
+CUTOFF = datetime(2027, 1, 1, tzinfo=MADRID)
+
+
+def test_new_year_release_and_full_year_comparison(client, django_user_model):
+    user = django_user_model.objects.create_user(username="january", date_joined=CUTOFF - timedelta(days=700))
+    client.force_login(user)
+    item = Item.objects.create(source="igdb", media_type="game", media_id="1", title="Game")
+    game = Game.objects.bulk_create([Game(user=user, item=item)])[0]
+    GameSession.objects.bulk_create([
+        GameSession(game=game, minutes=10, session_date=datetime(year, 12, day, 23, 59, tzinfo=MADRID))
+        for year in (2025, 2026) for day in (28, 29, 31)
+    ])
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF - timedelta(seconds=1)):
+        page = client.get(reverse("wrapped"))
+        assert page.context["year"] == 2026
+        assert b"1 January 2027" in page.content
+        with pytest.raises(ValueError):
+            generate_wrapped(user, 2026)
+        with patch("app.tasks.generate_annual_wrapped.delay") as enqueue:
+            queue_annual_wrapped()
+            enqueue.assert_called_once_with(user.pk, 2025)
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        assert b"Almost ready" in client.get(reverse("wrapped")).content
+        recap = generate_wrapped(user, 2026)
+        assert recap.data["activity_count"] == 3
+        assert recap.data["comparison"]["previous_year"] == 2025
+        assert recap.data["comparison"]["through"] == "Dec 31"
+        assert recap.data["comparison"]["rows"][0]["change"] == "0%"
+        assert client.get(reverse("wrapped")).context["recap"] == recap
+        assert client.get(reverse("statistics")).context["wrapped_year"] == 2026
 
 
 def test_comparison_uses_same_local_cutoff_and_units(client, django_user_model):
@@ -183,19 +212,19 @@ def test_wrapped_habits_and_records_render_from_snapshot(
 
 
 def test_streak_calendar_cutoff_and_ties():
-    first = CUTOFF.date().replace(month=1, day=1)
-    days = {first + timedelta(days=n): 2 for n in range(361)}
+    first = CUTOFF.date().replace(year=2026)
+    days = {first + timedelta(days=n): 2 for n in range(365)}
     full = streak_calendar(days, CUTOFF)
-    assert full["length"] == full["total"] == 361
+    assert full["length"] == full["total"] == 365
     assert full["perfect"]
-    assert full["months"][-1]["days"] == "s" * 27
-    assert full["start"] == "Jan 1" and full["end"] == "Dec 27"
+    assert full["months"][-1]["days"] == "s" * 31
+    assert full["start"] == "Jan 1" and full["end"] == "Dec 31"
     assert streak_calendar({}, CUTOFF) is None
-    del days[first + timedelta(days=180)]
+    del days[first + timedelta(days=182)]
     tied = streak_calendar(days, CUTOFF)
     assert not tied["perfect"]
-    assert tied["length"] == 180
-    assert "".join(m["days"] for m in tied["months"]) == "s" * 180 + "i" + "a" * 180
+    assert tied["length"] == 182
+    assert "".join(m["days"] for m in tied["months"]) == "s" * 182 + "i" + "a" * 182
     leap = datetime(2024, 2, 29, 9, tzinfo=MADRID)
     partial = streak_calendar({leap.date(): 1}, leap)
     assert partial["total"] == 60
@@ -438,7 +467,7 @@ def test_snapshot_counts_dated_activity_and_freezes_at_publication(django_user_m
         official = generate_wrapped(user, 2026)
         assert official.pk == preview.pk
         assert not official.is_preview
-        assert official.period_end.isoformat() == "2026-12-27"
+        assert official.period_end.isoformat() == "2026-12-31"
         assert official.data["activity_count"] == 4
         assert official.data["revisits"]["count"] == 2
         assert official.data["revisits"]["longest"]["detail"] == "S01E01"

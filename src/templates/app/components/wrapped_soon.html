@@ -7,7 +7,7 @@
       <p class="premiere-date">Your Wrapped is being prepared.</p>
     {% else %}
       <p class="premiere-date">
-        <time datetime="{{ publication_date|date:'Y-m-d' }}">{{ publication_date|date:"j F" }}</time>
+        <time datetime="{{ publication_date|date:'Y-m-d' }}">{{ publication_date|date:"j F Y" }}</time>
         <span>{{ days_to_release }} day{{ days_to_release|pluralize }} to go</span>
       </p>
     {% endif %}

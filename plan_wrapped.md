@@ -1,6 +1,6 @@
 # Yamtrack Wrapped
 
-Objetivo: contar el año con historias breves y datos personales, fáciles de leer en móvil. Cada capítulo se muestra solo si hay datos suficientes. Calcular todo durante la generación y guardar el resultado en AnnualWrapped. Respetar el corte del 28 de diciembre, la privacidad por usuario y los resúmenes ya publicados.
+Objetivo: contar el año con historias breves y datos personales, fáciles de leer en móvil. Cada capítulo se muestra solo si hay datos suficientes. Calcular todo durante la generación y guardar el resultado en AnnualWrapped. Respetar el corte del 1 de enero siguiente a las 00:00, la privacidad por usuario y los resúmenes ya publicados.
 
 ## Bloque 1 · Series
 
