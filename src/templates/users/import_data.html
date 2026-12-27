@@ -109,13 +109,15 @@
       <p class="text-gray-400 mb-5 text-sm">Import your media data from external services.</p>
       <section id="spotify-history" class="theme-field p-5 rounded-lg mb-4" x-show="importFrequency === 'once'">
         <h3 class="font-semibold mb-2">Spotify · Streaming history</h3>
-        {% if music.first %}
-          <div class="flex flex-wrap gap-3 mb-3 text-sm text-indigo-400">
+        <div class="flex flex-wrap gap-3 mb-3 text-sm text-indigo-400">
+          {% if music.first %}
             <a href="{% url 'statistics' %}?start-date=all&amp;end-date=all#music">Music statistics</a>
-            {% for year in music_recaps %}
-              <a href="{% url 'wrapped_music' year %}">Preview Wrapped {{ year }} · Music</a>
-            {% endfor %}
-          </div>
+          {% endif %}
+          {% for year in music_recaps %}
+            <a href="{% url 'wrapped_music' year %}">Review Wrapped {{ year }} · Music &amp; full recap</a>
+          {% endfor %}
+        </div>
+        {% if music.first %}
           <p class="text-sm mb-2">{{ music.first|date:"M j, Y" }} – {{ music.last|date:"M j, Y" }}
             · <strong>{{ music.hours }} h {{ music.minutes }} min</strong> · {{ music.plays }} plays across API and imports</p>
           {% if music.missing_duration or music.missing_id or music.missing_album %}

@@ -1,5 +1,7 @@
 """Build annual recaps ahead of time and persist them for instant display."""
 
+import hashlib
+import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -32,6 +34,19 @@ from app.wrapped_series import Screening, series_stories
 def publication_date(year):
     """Return the date when the year's recap can be published."""
     return date(year, 12, 28)
+
+
+def recap_version(recap):
+    """Include music-only edits that leave the original generation date intact."""
+    revision = recap.backups.order_by("-pk").values_list("pk", flat=True).first()
+    content = [recap.pk, revision, recap.generated_at.isoformat(), recap.period_end.isoformat(),
+               recap.is_preview, recap.data]
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+
+
+def recap_stop(recap):
+    end = music.midnight(min(publication_date(recap.year), recap.period_end + timedelta(days=1)))
+    return min(end, recap.generated_at) if recap.is_preview else end
 
 
 def _favorite(user, item, label, value):
@@ -327,8 +342,19 @@ def _highlights(user, rankings, items, ratings):
     return favorites
 
 
+def build_recap(user, year, stop):
+    """Calculate all chapters without publishing or changing a saved recap."""
+    start = music.midnight(date(year, 1, 1))
+    listening_sessions = list(music.sessions(music.listens(user, start, stop)))
+    summary = _build_summary(user, year, stop, listening_sessions)
+    listening = music.summary(user, start, stop, annual=True, listening_sessions=listening_sessions)
+    if listening:
+        summary["music"] = listening
+    return summary
+
+
 def generate_wrapped(user, year, *, preview=False):
-    """Persist a recap. Once published, a snapshot is never replaced."""
+    """Scheduled generation never replaces a published snapshot."""
     now = timezone.localtime()
     cutoff = publication_date(year)
     end = timezone.make_aware(datetime.combine(cutoff, time.min))
@@ -342,17 +368,10 @@ def generate_wrapped(user, year, *, preview=False):
     if existing is not None:
         return existing
 
-    start = music.midnight(date(year, 1, 1))
-    stop = min(now, end)
-    listening_sessions = list(music.sessions(music.listens(user, start, stop)))
-    summary = _build_summary(user, year, stop, listening_sessions)
-    listening = music.summary(user, start, stop, annual=True, listening_sessions=listening_sessions)
-    if listening:
-        summary["music"] = listening
     fields = {
         "period_end": min(now.date(), cutoff - timedelta(days=1)),
         "generated_at": now,
-        "data": summary,
+        "data": build_recap(user, year, min(now, end)),
         "is_preview": preview,
     }
     wrapped, created = AnnualWrapped.objects.get_or_create(

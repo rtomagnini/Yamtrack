@@ -80,6 +80,26 @@ Pruebas con Chromium y WebKit móvil simulado. Se descargó el PNG con el histó
 
 ## Bloque 6 · Publicación y revisión
 
-- [ ] Validar en K10 las cifras combinadas de API e importaciones con idéntico intervalo y zona horaria. Comprobar generación, rendimiento y apertura sin llamadas a Spotify.
-- [ ] Revisar la vista previa desde Settings → Import Data antes de guardar música en un Wrapped publicado. Esa acción solo sustituye el capítulo musical. Los totales de actividad, rachas y comparativas del resumen general requieren un recálculo separado.
-- [ ] Diseñar una regeneración explícita con copia previa para resúmenes antiguos. Evitar sobrescribirlos automáticamente.
+- [x] Validar en K10 las cifras combinadas de API e importaciones con idéntico intervalo y zona horaria. Comprobar generación, rendimiento y apertura sin llamadas a Spotify.
+- [x] Revisar la vista previa desde Settings → Import Data antes de guardar música en un Wrapped publicado. Esa acción solo sustituye el capítulo musical. Los totales de actividad, rachas y comparativas del resumen general requieren un recálculo separado.
+- [x] Diseñar una regeneración explícita con copia previa para resúmenes antiguos. Evitar sobrescribirlos automáticamente.
+
+### Uso tras el despliegue
+
+1. Abrir Settings → Import Data → Spotify → Review Wrapped 2025.
+2. Para actualizar solo la música, revisar los seis capítulos y pulsar «Save music to Wrapped». El resumen general conservará sus recuentos.
+3. Para recalcular el año, pulsar «Prepare full preview». Celery prepara una vista temporal con el corte original. Revisar los cambios y pulsar «Replace full Wrapped» en los siguientes 30 minutos. Cancelar conserva la versión publicada.
+4. En «Previous versions», abrir una copia y confirmar «Restore backup». Cada sustitución de un resumen publicado, incluida una restauración, guarda la versión anterior en la misma transacción. Al eliminar el resumen se borran sus copias.
+
+La migración 0076 se aplica al arrancar el contenedor. Se reutilizan Redis y Celery. Una actualización intermedia invalida la confirmación. Las tareas anuales respetan los años publicados.
+
+### Comprobación de K10 en solo lectura
+
+Con 0.26.11.RT instalada, el único resumen publicado era 2025 y carecía de música. Se ejecutó el nuevo cálculo musical en memoria sobre PostgreSQL en una transacción de solo lectura, con zona Europe/Madrid. Los milisegundos coinciden con la suma de las sesiones y la suma directa de los registros. Se excluyeron las filas sin tiempo ni duración.
+
+| Periodo desde el 1 de enero | Importación | API | Reproducciones | Sesiones | Días | Tiempo |
+|---|---:|---:|---:|---:|---:|---:|
+| 2025 hasta el 27 de diciembre incluido | 335 | 0 | 335 | 24 | 6 | 15 h 41 min |
+| 2026 hasta el 27 de diciembre a las 16:45 | 7.298 | 161 | 7.459 | 624 | 255 | 341 h 24 min |
+
+La prueba musical tardó 0,027 s y 0,133 s respectivamente. El cálculo con el resumen general tardó 1,44 s y 2,80 s sin resolver categorías de YouTube ni portadas externas. La vista del resumen 2025 guardado se renderizó en 0,153 s con peticiones HTTP bloqueadas. Son mediciones puntuales del servidor. La interfaz nueva se probó en local con el JSON de 8.056 filas y sin llamadas a Spotify. Queda comprobar la versión desplegada con el trabajador real y las categorías de YouTube tras la actualización de K10.

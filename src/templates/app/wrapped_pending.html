@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load l10n %}
+{% block title %}Preparing Wrapped {{ year|unlocalize }}{% endblock %}
+{% block extra_head %}<meta http-equiv="refresh" content="4">{% endblock %}
+{% block content %}
+  <section class="theme-field p-5 rounded-lg">
+    <h1 class="text-xl font-semibold">Preparing Wrapped {{ year|unlocalize }}</h1>
+    <progress class="my-4" aria-label="Preparing preview"></progress>
+    <p role="status">This page refreshes automatically. Your published Wrapped stays unchanged until you confirm.</p>
+    <a class="block mt-4 underline" href="{% url 'wrapped_music' year %}">Back to music preview</a>
+  </section>
+{% endblock %}

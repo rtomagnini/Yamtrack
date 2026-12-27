@@ -121,8 +121,81 @@ def test_music_pages_and_published_recap(client, django_user_model):
         recap.refresh_from_db()
         assert recap.data["original"] == 1
         assert recap.data["music"]["plays"] == 2
+        assert recap.backups.get().data == {"original": 1}
+        client.post(url, {"preview": preview.context["preview"]})
+        assert recap.backups.count() == 1
         client.force_login(other)
         assert client.get(url).status_code == 404
+
+
+def test_full_review_backup_and_restore(client, django_user_model):
+    user = django_user_model.objects.create_user(username="rebuild")
+    other = django_user_model.objects.create_user(username="other-review")
+    client.force_login(user)
+    recap = generate_wrapped(user, 2025)
+    original, created = recap.data, recap.generated_at
+    import_rows([{"endTime": "2025-01-03 12:00", "trackName": "Song",
+                  "artistName": "Band", "msPlayed": 60000}], user.pk)
+    url = reverse("wrapped_rebuild", args=[2025])
+    assert client.get(url).status_code == 405
+    with patch("integrations.spotify._request") as spotify:
+        target = client.post(url).url
+        page = client.get(target)
+        assert b"Replace full Wrapped" in page.content
+        assert page.context["data"]["music"]["plays"] == 1
+        assert page.context["data"]["activity_count"] == 1
+        token = page.context["review"]["confirm"]
+        client.post(target, {"confirm": "invalid"})
+        recap.refresh_from_db()
+        assert recap.data == original
+        assert not recap.backups.exists()
+        client.post(target, {"confirm": token})
+        recap.refresh_from_db()
+        rebuilt = recap.data
+        assert rebuilt["activity_count"] == 1
+        assert b"Your music card" in client.get(reverse("wrapped_year", args=[2025])).content
+        spotify.assert_not_called()
+    backup = recap.backups.get()
+    assert backup.data == original
+    assert backup.generated_at == created
+    restore = reverse("wrapped_backup", args=[2025, backup.pk])
+    restore_page = client.get(restore)
+    assert b"Restore backup" in restore_page.content
+    client.post(restore, {"confirm": restore_page.context["review"]["confirm"]})
+    recap.refresh_from_db()
+    assert recap.data == original
+    assert recap.generated_at == created
+    assert recap.backups.latest("pk").data == rebuilt
+    client.post(target, {"confirm": token})
+    recap.refresh_from_db()
+    assert recap.data == original
+    assert recap.backups.count() == 2
+    client.force_login(other)
+    assert client.get(restore).status_code == 404
+    assert client.get(target).status_code == 404
+    assert client.post(url).status_code == 404
+
+
+def test_pending_review_and_concurrent_edit(client, django_user_model):
+    user = django_user_model.objects.create_user(username="pending-review")
+    client.force_login(user)
+    recap = generate_wrapped(user, 2025)
+    url = reverse("wrapped_rebuild", args=[2025])
+    with patch("app.views_music.prepare_recap_review.delay") as enqueue:
+        target = client.post(url).url
+        assert client.post(url).url == target
+        enqueue.assert_called_once()
+        assert b"Preparing Wrapped" in client.get(target).content
+    from app.tasks import prepare_recap_review
+
+    prepare_recap_review(*enqueue.call_args.args)
+    token = client.get(target).context["review"]["confirm"]
+    recap.data["music"] = {"time": "10 min"}
+    recap.save(update_fields=["data"])
+    client.post(target, {"confirm": token})
+    recap.refresh_from_db()
+    assert recap.data["music"]["time"] == "10 min"
+    assert not recap.backups.exists()
 
 
 @pytest.mark.parametrize(("hours", "profile"), [

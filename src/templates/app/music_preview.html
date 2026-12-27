@@ -12,7 +12,27 @@
       {% include "app/components/module_banner.html" with module="wrapped" heading="Music preview" caption=year wrapped=True only %}
       <a href="{% url 'import_data' %}#spotify-history">Back to import</a>
     </header>
+    {% if not recap.is_preview %}
+      <section class="theme-field rounded-lg p-5 mb-4">
+        <h2 class="font-semibold">Full Wrapped · {{ year }}</h2>
+        <p class="text-sm my-2">Recalculate all activities, streaks and comparisons through {{ recap.period_end|date:"M j, Y" }}. Review the result before replacing the published version.</p>
+        <form method="post" action="{% url 'wrapped_rebuild' year %}">
+          {% csrf_token %}
+          <button type="submit" class="filter-control">Prepare full preview</button>
+        </form>
+        <p class="text-sm mt-4">Each change to a published Wrapped keeps a private backup.</p>
+        {% if backups %}
+          <details class="mt-2">
+            <summary class="cursor-pointer">Previous versions</summary>
+            {% for backup in backups %}
+              <a class="block py-2 underline" href="{% url 'wrapped_backup' year backup.pk %}">Review backup · {{ backup.saved_at|date:"M j, Y H:i:s" }}</a>
+            {% endfor %}
+          </details>
+        {% endif %}
+      </section>
+    {% endif %}
     {% if music %}
+      <p class="text-sm mb-3">Saving music alone leaves activity counts, streaks and comparisons unchanged.</p>
       {% include "app/components/wrapped_music.html" %}
       <form method="post" class="flex flex-wrap gap-3 items-center mt-4">
         {% csrf_token %}

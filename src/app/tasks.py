@@ -2,6 +2,7 @@
 
 from celery import shared_task
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import OperationalError
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
@@ -9,7 +10,7 @@ from requests.exceptions import RequestException
 
 from app.models import AnnualWrapped, Item, MediaTypes, Sources
 from app.providers import services
-from app.wrapped import generate_wrapped, publication_date
+from app.wrapped import build_recap, generate_wrapped, publication_date, recap_stop, recap_version
 
 
 @shared_task(
@@ -71,3 +72,22 @@ def queue_annual_wrapped():
     users = users.filter(~Exists(published)).values_list("pk", flat=True)
     for user_id in users.iterator():
         generate_annual_wrapped.delay(user_id, year)
+
+
+@shared_task(ignore_result=True)
+def prepare_recap_review(recap_id, key, zone, pending, job):
+    """Build a temporary review only. Publishing requires a separate user action."""
+    try:
+        recap = AnnualWrapped.objects.select_related("user").get(pk=recap_id, is_preview=False)
+        version = recap_version(recap)
+        with timezone.override(zone):
+            data = build_recap(recap.user, recap.year, recap_stop(recap))
+        cache.set(key, {
+            "data": data, "version": version, "generated_at": timezone.now(),
+        }, timeout=1800)
+    except Exception:
+        cache.set(key, "failed", timeout=1800)
+        raise
+    finally:
+        if cache.get(pending) == job:
+            cache.delete(pending)

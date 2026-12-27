@@ -85,8 +85,14 @@ def wrapped(request, year=None):
     recap = recaps.filter(year=year).first()
     if recap is None and year != today.year:
         raise Http404
+    return render_recap(request, recap, year, archive=set(recaps.values_list("year", flat=True)))
+
+
+def render_recap(request, recap, year, *, archive=None, review=None):
+    """Show the same chapters for a saved recap and an uncommitted preview."""
+    today = timezone.localdate()
     release = publication_date(year)
-    archive = set(recaps.values_list("year", flat=True))
+    archive = archive or set()
     archive.add(today.year)
     data = recap.data if recap else {}
     watch = data.get("estimated_minutes", 0)
@@ -100,6 +106,7 @@ def wrapped(request, year=None):
         "app/wrapped.html",
         {
             "recap": recap,
+            "review": review,
             "data": data,
             "share_card": _share_card(data, year, total_time),
             **_chapters(data),

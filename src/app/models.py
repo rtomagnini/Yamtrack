@@ -2372,3 +2372,12 @@ class AnnualWrapped(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user", "year"], name="unique_annual_wrapped_user_year"),
         ]
+
+
+class WrappedBackup(models.Model):
+    """Previous contents of a recap, including its original generation time."""
+
+    recap = models.ForeignKey(AnnualWrapped, related_name="backups", on_delete=models.CASCADE)
+    saved_at = models.DateTimeField(auto_now_add=True)
+    generated_at = models.DateTimeField()
+    data = models.JSONField()

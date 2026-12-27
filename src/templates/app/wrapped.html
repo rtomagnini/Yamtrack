@@ -24,6 +24,21 @@
       {% endif %}
       {% if recap.is_preview %}<span>Preview</span>{% endif %}
     </header>
+    {% if review %}
+      <section class="theme-field rounded-lg p-5 mb-4">
+        <h2 class="font-semibold">{% if review.restore %}Backup{% else %}Full preview{% endif %} · {{ review.generated_at|date:"M j, Y H:i:s" }}</h2>
+        <p class="text-sm my-2">Activities {{ review.previous.activity_count|default:0 }} → {{ data.activity_count|default:0 }}
+          · Active days {{ review.previous.active_days|default:0 }} → {{ data.active_days|default:0 }}
+          · Music {{ review.previous.music.time|default:"—" }} → {{ data.music.time|default:"—" }}</p>
+        <p class="text-sm mb-3">This replaces every chapter through {{ recap.period_end|date:"M j, Y" }}. The current version will be backed up first.</p>
+        <form method="post" class="flex flex-wrap gap-3 items-center">
+          {% csrf_token %}
+          <input type="hidden" name="confirm" value="{{ review.confirm }}">
+          <button class="filter-control" type="submit">{% if review.restore %}Restore backup{% else %}Replace full Wrapped{% endif %}</button>
+          <a class="underline" href="{% url 'wrapped_music' year %}">Cancel</a>
+        </form>
+      </section>
+    {% endif %}
     {% if data.activity_count %}
       {{ share_card|json_script:"wrapped-card-data" }}
       <div class="wrap-story" x-data="wrappedStory" @keydown.window="navigate($event)">
