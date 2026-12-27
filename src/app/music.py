@@ -184,11 +184,28 @@ def _track_rankings(rows, result, annual):
     for metric, categories in result["rankings"].items():
         categories["Tracks"] = top(tracks, metric)
     if annual:
+        artists = result["rankings"]["ms"]["Artists"]
+        if artists:
+            favorite = artists[0]["name"]
+            songs = combine(row for row in grouped if row["artist"] == favorite)
+            artist_ms = sum(song["ms"] for song in songs)
+            result["favorite_artist"] = {
+                "name": favorite, "time": duration(artist_ms),
+                "share": round(100 * artist_ms / result["ms"], 1),
+                "tracks": top(songs, "ms"),
+            }
         result["months"] = []
         for month, records in groupby(grouped, key=lambda row: row["month"]):
+            records = list(records)
             monthly = combine(records)
+            artists_ms = defaultdict(int)
+            for row in records:
+                if row["artist"]:
+                    artists_ms[row["artist"]] += row["ms"]
             result["months"].append({
                 "name": month.strftime("%B"), "ms": top(monthly, "ms"), "plays": top(monthly, "plays"),
+                "time": duration(sum(row["ms"] for row in records)),
+                "artist": min(artists_ms, key=lambda a: (-artists_ms[a], a), default=""),
             })
 
 
@@ -210,7 +227,7 @@ def _annual_details(user, rows, start, end, result):
     from integrations.spotify import ranking_covers, recent_snapshot, track_covers
 
     ranking_covers(user, result["rankings"], recent_snapshot(user))
-    entries = []
+    entries = list(result.get("favorite_artist", {}).get("tracks", []))
     for month in result["months"]:
         entries.extend(month["ms"])
         entries.extend(month["plays"])
@@ -291,10 +308,14 @@ def summary(user, start, end, *, annual=False, listening_sessions=None):
         metric: {"Tracks": [], **{name: _rank(rows, fields, metric) for name, fields in categories.items()}}
         for metric in ("plays", "ms")
     }
+    if annual:
+        result["ms"] = totals["ms"]
     _track_rankings(rows, result, annual)
     if annual:
         result.update(_trend(rows, first, last, annual=True))
-        result["ms"] = totals["ms"]
+        if listening_sessions:
+            longest = max(listening_sessions, key=lambda s: s.ms)
+            result["longest_session_date"] = longest.start.date().isoformat()
         _annual_details(user, rows, start, end, result)
     return result
 
@@ -314,6 +335,37 @@ def listening_trend(user, start, end, listening):
     return _trend(rows, first, last)
 
 
+def _annual_habits(dates, hours):
+    """Dates arrive in local calendar order. Keep the first record on ties."""
+    streak = best = 0
+    previous = None
+    for day in dates:
+        streak = streak + 1 if previous and day - previous == timedelta(days=1) else 1
+        if streak > best:
+            best = streak
+            last = day
+        previous = day
+    record = max(dates, key=dates.get)
+    periods = ("Night", "Morning", "Afternoon", "Evening")
+    profiles = ("Night owl", "Early bird", "Afternoon listener", "Evening listener")
+    totals = [sum(hours.get(h, 0) for h in range(i, i + 6)) for i in range(0, 24, 6)]
+    total = sum(totals)
+    peak = max(totals)
+    dominant = peak * 100 >= 35 * total and totals.count(peak) == 1
+    return {
+        "active_days": len(dates),
+        "streak": {"days": best, "start": (last - timedelta(days=best - 1)).isoformat(),
+                   "end": last.isoformat()},
+        "record_day": {"date": record.isoformat(), "time": duration(dates[record])},
+        "profile": profiles[totals.index(peak)] if dominant else "All-round listener",
+        "periods": [
+            {"name": name, "range": f"{i * 6:02}:00–{i * 6 + 5:02}:59",
+             "time": duration(ms), "share": round(100 * ms / total, 1)}
+            for i, (name, ms) in enumerate(zip(periods, totals, strict=True))
+        ],
+    }
+
+
 def _trend(rows, first, last, *, annual=False):
     result = {"start": first, "end": last} if not annual else {}
     hours = {row["bucket"]: row["ms"] for row in _buckets(rows, ExtractHour("ended_at"))}
@@ -322,9 +374,12 @@ def _trend(rows, first, last, *, annual=False):
     # One local-day aggregate covers both the trend and weekday breakdown.
     daily = not annual and (last - first).days < 62
     days = defaultdict(int)
+    dates = {}
     buckets = defaultdict(int)
     for row in _buckets(rows, TruncDate("ended_at")):
         day = row["bucket"]
+        if annual:
+            dates[day] = row["ms"]
         days[day.isoweekday()] += row["ms"]
         buckets[day if daily else day.replace(day=1)] += row["ms"]
     result["hour"] = f"{max(hours, key=hours.get):02}:00"
@@ -339,6 +394,7 @@ def _trend(rows, first, last, *, annual=False):
     result["trend"] = _bars(values)
     result["group"] = "Daily" if daily else "Monthly"
     if annual:
+        result.update(_annual_habits(dates, hours))
         result["month"] = max(buckets, key=buckets.get).strftime("%B")
     return result
 

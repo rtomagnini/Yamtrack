@@ -114,6 +114,43 @@ def test_music_pages_and_published_recap(client, django_user_model):
         assert client.get(url).status_code == 404
 
 
+@pytest.mark.parametrize(("hours", "profile"), [
+    ({0: 35, 6: 34, 12: 31}, "Night owl"),
+    ({0: 34, 6: 33, 12: 33}, "All-round listener"),
+    ({0: 50, 18: 50}, "All-round listener"),
+])
+def test_listening_profile(hours, profile):
+    day = timezone.localdate()
+    habits = music._annual_habits({day: sum(hours.values())}, hours)
+    assert habits["profile"] == profile
+    assert habits["streak"]["days"] == 1
+
+
+def test_annual_music_habits_and_artist(django_user_model):
+    user = django_user_model.objects.create_user(username="habits")
+    row = {"trackName": "Song", "artistName": "Singer", "msPlayed": 60000}
+    import_rows([
+        dict(row, endTime="2025-01-30 23:30"),
+        dict(row, endTime="2025-01-31 23:30", msPlayed=120000),
+        dict(row, endTime="2025-01-31 23:35", trackName="Other"),
+        dict(row, endTime="2025-02-04 11:00", artistName="Band", msPlayed=100000),
+    ], user.pk)
+    with timezone.override(ZoneInfo("Europe/Madrid")):
+        data = generate_wrapped(user, 2025).data["music"]
+    assert data["active_days"] == 3
+    assert data["streak"] == {"days": 2, "start": "2025-01-31", "end": "2025-02-01"}
+    assert data["record_day"] == {"date": "2025-02-01", "time": "3 min 00 s"}
+    assert data["longest_session_date"] == "2025-02-01"
+    assert data["profile"] == "Night owl"
+    assert [b["share"] for b in data["periods"]] == [70.6, 0, 29.4, 0]
+    assert data["favorite_artist"]["share"] == 70.6
+    assert [r["name"] for r in data["favorite_artist"]["tracks"]] == ["Song", "Other"]
+    february = data["months"][1]
+    assert february["artist"] == "Singer"
+    assert february["time"] == "4 min 40 s"
+    assert february["ms"][0]["name"] == "Song"
+
+
 def test_music_coverage_and_zero_time(django_user_model):
     from datetime import UTC, datetime
 

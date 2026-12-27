@@ -52,8 +52,14 @@ Referencias de Spotify para [búsquedas](https://developer.spotify.com/documenta
 
 ## Bloque 3 · Métricas
 
-- [ ] Añadir racha musical, día récord, fecha de la sesión más larga, distribución por franjas y perfil de escucha con reglas explicables.
-- [ ] Calcular cuota de tiempo y cinco canciones del artista favorito, y evolución mensual con canción y artista destacados.
+- [x] Añadir racha musical, día récord, fecha de la sesión más larga, distribución por franjas y perfil de escucha con reglas explicables.
+- [x] Calcular cuota de tiempo y cinco canciones del artista favorito, y evolución mensual con canción y artista destacados.
+
+La racha cuenta días locales consecutivos con música. El récord se mide por tiempo acumulado y en los empates se conserva la primera fecha. Las cuatro franjas de seis horas empiezan a medianoche y usan la hora local de fin de cada escucha. Una franja define el perfil si lidera en solitario y alcanza el 35 % del tiempo sin redondear. En otro caso el perfil es «All-round listener».
+
+La cuota del artista favorito se calcula sobre todo el tiempo musical del año con el mismo crédito de artista que el ranking. El selector mensual muestra el tiempo total, el artista líder por tiempo y el Top 5 de canciones por tiempo o reproducciones. Los resúmenes guardados necesitan regenerar la parte musical para incluir los nuevos campos.
+
+Con el JSON de prueba de 2026 se mantienen 7.358 reproducciones y 615 sesiones. La racha fue de 66 días del 1 de enero al 7 de marzo. El 8 de febrero sumó 13 h 49 min y tuvo también la sesión más larga. La franja de 18 a 24 h lideró con un 34,7 %, por debajo del umbral.
 
 ## Bloque 4 · Presentación
 
