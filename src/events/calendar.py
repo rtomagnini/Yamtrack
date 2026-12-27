@@ -362,19 +362,14 @@ def start_returning_series(*, user=None, show_ids=None):
             ).first()
             if not show or not previous.filter(pk=row.pk).exists():
                 continue
-            tracking = Season.objects.select_for_update().filter(related_tv=show, item=item).first()
-            if tracking and tracking.status != Status.PLANNING:
+            # An explicitly planned season stays on hold even after its premiere.
+            if Season.objects.filter(related_tv=show, item=item).exists():
                 continue
-            broadcast = tracking.broadcast_time if tracking else row.broadcast_time
-            if MediaManager.episode_release(event, broadcast).datetime > now:
+            if MediaManager.episode_release(event, row.broadcast_time).datetime > now:
                 continue
-            if tracking:
-                tracking.status = Status.IN_PROGRESS
-                bulk_update_with_history([tracking], Season, fields=["status"])
-            else:
-                tracking = Season(user_id=row.user_id, item=item, related_tv=show,
-                                  status=Status.IN_PROGRESS, broadcast_time=broadcast)
-                bulk_create_with_history([tracking], Season)
+            tracking = Season(user_id=row.user_id, item=item, related_tv=show,
+                              status=Status.IN_PROGRESS, broadcast_time=row.broadcast_time)
+            bulk_create_with_history([tracking], Season)
             if show.status == Status.COMPLETED:
                 show.status = Status.IN_PROGRESS
                 bulk_update_with_history([show], TV, fields=["status"])

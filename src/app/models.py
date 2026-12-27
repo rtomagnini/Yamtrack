@@ -1552,6 +1552,9 @@ class TV(Media):
             status__in=[Status.COMPLETED.value],
         ).first()
 
+        if next_unwatched_season and next_unwatched_season.status == Status.PLANNING:
+            return
+
         if not next_unwatched_season:
             # For YouTube channels, don't try to auto-create seasons since they don't have traditional seasons
             if self.item.source == Sources.YOUTUBE.value:

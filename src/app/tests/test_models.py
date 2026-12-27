@@ -1287,8 +1287,8 @@ class TVStatusTests(TestCase):
         )
 
     @patch("app.models.providers.services.get_media_metadata")
-    def test_in_progress_status_activates_next_season(self, _):
-        """Test setting status to IN_PROGRESS activates next available season."""
+    def test_in_progress_status_respects_planned_season(self, _):
+        """Changing the show status must not start a planned season."""
         # Complete season1
         self.season1.status = Status.COMPLETED.value
         self.season1.save()
@@ -1296,9 +1296,8 @@ class TVStatusTests(TestCase):
         self.tv.status = Status.IN_PROGRESS.value
         self.tv.save()
 
-        # Should activate season2 (was in planning)
-        season2 = Season.objects.get(pk=self.season2.pk)
-        self.assertEqual(season2.status, Status.IN_PROGRESS.value)
+        self.season2.refresh_from_db()
+        self.assertEqual(self.season2.status, Status.PLANNING)
 
     @patch("app.models.providers.services.get_media_metadata")
     def test_in_progress_status_creates_new_season_if_needed(self, mock_get_metadata):

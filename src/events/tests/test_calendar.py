@@ -387,13 +387,11 @@ class ReloadCalendarTaskTests(TestCase):
         show.seasons.update(status=Status.COMPLETED)
         second = Item.objects.create(media_id=show.item.media_id, source=Sources.TMDB,
                                      media_type=MediaTypes.SEASON, title="Return", season_number=2)
-        planned = Season.objects.bulk_create([Season(
-            item=second, related_tv=show, user=self.user, status=Status.PLANNING,
-            broadcast_time=datetime.time(23, 59, 59),
-        )])[0]
+        broadcast = datetime.time(23, 59, 59)
+        show.seasons.update(broadcast_time=broadcast)
         day = datetime.date(2026, 12, 27)
         Event.objects.create(item=second, content_number=1, datetime=date_parser(day.isoformat()), air_date=day)
-        premiere = timezone.make_aware(datetime.datetime.combine(day, planned.broadcast_time))
+        premiere = timezone.make_aware(datetime.datetime.combine(day, broadcast))
         TV.objects.filter(pk=show.pk).update(status=Status.IN_PROGRESS)
         with patch("events.calendar.timezone.now", return_value=premiere - datetime.timedelta(seconds=1)):
             self.assertEqual(start_returning_series(), 0)
@@ -402,13 +400,17 @@ class ReloadCalendarTaskTests(TestCase):
                 TV.objects.filter(pk=show.pk).update(status=status)
                 self.assertEqual(start_returning_series(), 0)
             TV.objects.filter(pk=show.pk).update(status=Status.IN_PROGRESS)
-            for status in (Status.PAUSED, Status.DROPPED):
+            planned = Season.objects.bulk_create([Season(
+                item=second, related_tv=show, user=self.user, status=Status.PLANNING,
+            )])[0]
+            for status in (Status.PLANNING, Status.PAUSED, Status.DROPPED):
                 Season.objects.filter(pk=planned.pk).update(status=status)
                 self.assertEqual(start_returning_series(), 0)
-            Season.objects.filter(pk=planned.pk).update(status=Status.PLANNING)
+                planned.refresh_from_db()
+                self.assertEqual(planned.status, status)
+            planned.delete()
             self.assertEqual(start_returning_series(), 1)
-        planned.refresh_from_db()
-        self.assertEqual(planned.status, Status.IN_PROGRESS)
+        self.assertEqual(show.seasons.get(item=second).status, Status.IN_PROGRESS)
 
     @patch("events.calendar.tmdb.tv")
     def test_tracked_season_with_only_past_events_is_refreshed(self, mock_tv):
