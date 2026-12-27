@@ -47,6 +47,34 @@ class SpotifyHistoryTests(TestCase):
         self.upload([self.row])
         self.assertEqual(SpotifyListen.objects.count(), 4)
 
+    def test_standard_history_keeps_replays_and_upgrades_to_extended(self):
+        basic = {"endTime": "2025-12-31 23:59", "trackName": "Track",
+                 "artistName": "Singer", "msPlayed": 30000}
+        rows = [basic, dict(basic, msPlayed=7000)]
+        for batch in (rows, rows, [dict(self.row, ts="2025-12-31T23:59:37Z")], rows):
+            self.assertEqual(self.upload(batch).status_code, 202)
+            self.assertEqual(SpotifyListen.objects.count(), 2)
+        self.assertEqual(SpotifyListen.objects.get(ms_played=30000).album, "Album")
+
+    def test_standard_history_and_repeated_api_sync(self):
+        from datetime import UTC, datetime
+
+        from integrations.imports.spotify import save_recent
+
+        recent = [{"id": "abc", "name": "Track", "artists": "Singer, Guest",
+                   "album": "Album", "duration_ms": 180000,
+                   "played": datetime(2025, 12, 31, 23, 59, 48, tzinfo=UTC)}]
+        basic = {"endTime": "2025-12-31 23:59", "trackName": "Track",
+                 "artistName": "Singer", "msPlayed": 30000}
+        rows = [basic, dict(basic, msPlayed=7000)]
+        self.upload(rows)
+        for _ in range(2):
+            save_recent(recent, self.user.pk)
+            self.assertEqual(SpotifyListen.objects.count(), 2)
+            self.upload(rows)
+            self.assertEqual(SpotifyListen.objects.count(), 2)
+        self.assertEqual(SpotifyListen.objects.get(from_api=True).duration_ms, 180000)
+
     @patch("integrations.spotify.import_spotify.delay")
     def test_private_fields_removed_before_queue(self, delay):
         self.assertEqual(self.upload([{"endTime": "2020"}]).status_code, 400)

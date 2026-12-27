@@ -108,7 +108,7 @@
       </div>
       <p class="text-gray-400 mb-5 text-sm">Import your media data from external services.</p>
       <section id="spotify-history" class="theme-field p-5 rounded-lg mb-4" x-show="importFrequency === 'once'">
-        <h3 class="font-semibold mb-2">Spotify · Extended streaming history</h3>
+        <h3 class="font-semibold mb-2">Spotify · Streaming history</h3>
         {% if music.first %}
           <div class="flex flex-wrap gap-3 mb-3 text-sm text-indigo-400">
             <a href="{% url 'statistics' %}?start-date=all&amp;end-date=all#music">Music statistics</a>
@@ -120,9 +120,10 @@
             · <strong>{{ music.hours }} h {{ music.minutes }} min</strong> · {{ music.plays }} plays across API and imports</p>
         {% endif %}
         <p class="text-sm text-gray-400 mb-3">
-          Select one or more audio JSON files from your unzipped
+          Select one or more StreamingHistory_music or Streaming_History_Audio JSON files from your unzipped
           <a class="text-indigo-400 underline" href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener noreferrer">Spotify export</a>.
-          Only new music listens are added, regardless of import mode. Keep this page open until all files finish.
+          Standard exports include played time only. API and extended history take priority for matching listens.
+          Keep this page open until all files finish.
         </p>
         <form action="{% url 'spotify_import' %}" method="post" enctype="multipart/form-data" class="flex flex-wrap gap-3 items-center">
           {% csrf_token %}

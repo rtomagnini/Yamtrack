@@ -1,7 +1,8 @@
-"""Import extended Spotify history independently of the Web API."""
+"""Import standard and extended Spotify history alongside the Web API."""
 
 import hashlib
 import json
+from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
@@ -18,12 +19,23 @@ NON_MUSIC = (
     "episode_name", "spotify_episode_uri", "audiobook_title",
     "audiobook_uri", "audiobook_chapter_uri",
 )
-FIELDS = ("ts", "ms_played", "skipped", *TRACK_FIELDS, *NON_MUSIC)
+STANDARD_FIELDS = ("endTime", "artistName", "trackName", "msPlayed")
+FIELDS = ("ts", "ms_played", "skipped", *TRACK_FIELDS, *NON_MUSIC, *STANDARD_FIELDS)
+STANDARD_PREFIX = "std:"
 
 
 def _track(row, user_id):
     if any(row.get(name) for name in NON_MUSIC):
         return None
+    standard = "ts" not in row and "endTime" in row
+    if standard:
+        # Spotify's standard export has UTC timestamps with minute precision.
+        ended = datetime.strptime(row["endTime"], "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
+        row = {
+            "ts": ended.isoformat(), "ms_played": row["msPlayed"],
+            "master_metadata_track_name": row["trackName"],
+            "master_metadata_album_artist_name": row["artistName"],
+        }
     ended = datetime.fromisoformat(row["ts"])
     if ended.utcoffset() is None:
         raise ValueError
@@ -40,10 +52,14 @@ def _track(row, user_id):
     if not title.strip() or len(uri) > 128:
         raise ValueError
     identity = [uri or [title, artist, album], ended.isoformat(), ms]
+    fingerprint = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+    if standard:
+        # Preserve time precision without treating a missing URI as proof of format.
+        fingerprint = STANDARD_PREFIX + fingerprint[len(STANDARD_PREFIX):]
     return SpotifyListen(
         user_id=user_id, ended_at=ended, uri=uri, title=title, artist=artist, album=album,
         ms_played=ms, skipped=skipped,
-        fingerprint=hashlib.sha256(json.dumps(identity).encode()).hexdigest(),
+        fingerprint=fingerprint,
     )
 
 
@@ -57,7 +73,53 @@ def _overlap(user_id, tracks, *, from_api):
     return SpotifyListen.objects.filter(
         user_id=user_id, from_api=from_api,
         ended_at__range=(min(times) - timedelta(seconds=1), max(times) + timedelta(seconds=1)),
-    ).only("uri", "title", "artist", "ended_at", "duration_ms")
+    ).exclude(fingerprint__startswith=STANDARD_PREFIX).only("uri", "title", "artist", "ended_at", "duration_ms")
+
+
+def _merge_standard(user_id, tracks, previous_pk):
+    """Keep the more precise source, pairing each listen at most once."""
+    times = [track.ended_at for track in tracks]
+    if not times:
+        return 0
+    rows = SpotifyListen.objects.filter(
+        user_id=user_id,
+        ended_at__gte=min(times).replace(second=0, microsecond=0),
+        ended_at__lt=max(times).replace(second=0, microsecond=0) + timedelta(minutes=1),
+    )
+    standard = rows.filter(fingerprint__startswith=STANDARD_PREFIX)
+    if not standard.exists():
+        return 0
+
+    def key(row):
+        return row.ended_at.replace(second=0, microsecond=0), row.title.strip().casefold()
+
+    candidates = defaultdict(list)
+    fields = ("ended_at", "title", "artist", "ms_played", "from_api")
+    for row in standard.only(*fields).order_by("-ms_played", "pk").iterator():
+        candidates[key(row)].append(row)
+    matched = []
+    detailed = rows.exclude(fingerprint__startswith=STANDARD_PREFIX)
+    for row in detailed.only(*fields).order_by("from_api", "pk").iterator():
+        choices = candidates.get(key(row))
+        if not choices:
+            continue
+        artist = row.artist.strip().casefold()
+        for basic in choices:
+            # A refresh can return the same API records many times. Never
+            # consume another old play with an already processed record.
+            if row.pk <= previous_pk and basic.pk <= previous_pk:
+                continue
+            name = basic.artist.strip().casefold()
+            if artist != name and not (row.from_api and name and artist.startswith(name + ", ")):
+                continue
+            if not row.from_api and basic.ms_played != row.ms_played:
+                continue
+            matched.append(basic.pk)
+            choices.remove(basic)
+            break
+    for start in range(0, len(matched), 500):
+        standard.filter(pk__in=matched[start:start + 500]).delete()
+    return len(matched)
 
 
 def save_recent(tracks, user_id):
@@ -85,12 +147,19 @@ def save_recent(tracks, user_id):
     for row in _overlap(user_id, pending, from_api=False).iterator():
         uri_key, name_key = _matching_keys(row)
         known.add(uri_key if row.uri else name_key)
+    previous_pk = _last_pk(user_id)
     SpotifyListen.objects.bulk_create(
         [row for row in pending if known.isdisjoint(_matching_keys(row))], ignore_conflicts=True,
     )
+    _merge_standard(user_id, pending, previous_pk)
+
+
+def _last_pk(user_id):
+    return SpotifyListen.objects.filter(user_id=user_id).aggregate(last=models.Max("pk"))["last"] or 0
 
 
 def _replace_estimates(user_id, tracks):
+    tracks = [row for row in tracks if not row.fingerprint.startswith(STANDARD_PREFIX)]
     if not tracks:
         return
     official = {}
@@ -130,6 +199,7 @@ def import_rows(rows, user_id):
     keys = list(tracks)
     with transaction.atomic():
         get_user_model().objects.select_for_update().get(pk=user_id)
+        previous_pk = _last_pk(user_id)
         _replace_estimates(user_id, tracks.values())
         for start in range(0, len(keys), 500):
             batch = keys[start:start + 500]
@@ -145,5 +215,8 @@ def import_rows(rows, user_id):
             SpotifyListen.objects.bulk_create(new, batch_size=500)
             added += len(new)
             duplicates += len(existing)
+        merged = _merge_standard(user_id, tracks.values(), previous_pk) if added else 0
+        added -= merged
+        duplicates += merged
     coverage = f"{min(dates)} – {max(dates)} · " if dates else ""
     return f"{coverage}{added} added · {duplicates} duplicates · {excluded} non-music · {errors} errors"

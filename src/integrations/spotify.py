@@ -24,7 +24,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
-from integrations.imports.spotify import FIELDS, save_recent
+from integrations.imports.spotify import FIELDS, STANDARD_FIELDS, save_recent
 from integrations.models import SpotifyConnection, SpotifyListen
 from integrations.tasks import import_spotify
 
@@ -42,9 +42,11 @@ def upload(request):
     except (ValueError, RecursionError):
         rows = None
     if not isinstance(rows, list) or not 1 <= len(rows) <= 10000 or not any(
-        isinstance(row, dict) and "ts" in row and "ms_played" in row for row in rows
+        isinstance(row, dict) and (
+            ("ts" in row and "ms_played" in row) or all(key in row for key in STANDARD_FIELDS)
+        ) for row in rows
     ):
-        return JsonResponse({"error": "Expected Spotify extended streaming history JSON."}, status=400)
+        return JsonResponse({"error": "Choose a Spotify music history JSON (standard or extended)."}, status=400)
     # Keep raw files and private fields out of Celery's stored arguments.
     clean = [
         {key: row[key] for key in FIELDS if key in row and type(row[key]) in (str, int, bool, type(None))}
