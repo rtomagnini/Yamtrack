@@ -299,9 +299,7 @@
               <button type="button" class="rail-more" x-ref="accountOptions" aria-label="Account options" aria-controls="rail-options"
                       :aria-expanded="open" @click="open=!open; $el.focus({preventScroll:true})">
                 <span class="rail-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                  <circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/>
-                </svg>
+                {% include "app/components/navigation_more.html" %}
               </button>
             <div class="rail-options theme-raised" id="rail-options" x-show="open" x-cloak>
               <button type="button" id="shortcut-trigger" aria-label="Keyboard shortcuts"

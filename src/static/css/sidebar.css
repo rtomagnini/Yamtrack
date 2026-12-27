@@ -1,4 +1,4 @@
-.app-rail {
+.app-rail,.mobile-nav {
   --rail-muted:color-mix(in srgb,currentColor 72%,transparent);
   --rail-icon:#aca4fc;
   --rail-tint:color-mix(in srgb,var(--theme-primary) 13%,transparent);
@@ -20,19 +20,19 @@
   color:var(--rail-muted); font-weight:500;
   transition:background-color .16s,color .16s,box-shadow .16s;
 }
-.app-rail nav a[data-kind=youtube] { --rail-icon:#ff858f }
+:is(.app-rail nav,.mobile-nav) a[data-kind=youtube] { --rail-icon:#ff858f }
 .app-rail nav a[data-kind=tv] { --rail-icon:#63d7b6 }
 .app-rail nav a[data-kind=season] { --rail-icon:#c8a4ff }
 .app-rail nav a[data-kind=movie] { --rail-icon:#ffb378 }
-.app-rail nav a:is([data-kind=anime],[data-kind=statistics]) { --rail-icon:#96adff }
+:is(.app-rail nav,.mobile-nav) a:is([data-kind=anime],[data-kind=statistics]) { --rail-icon:#96adff }
 .app-rail nav a:is([data-kind=manga],[data-kind=book]) { --rail-icon:#ef9cce }
-.app-rail nav a:is([data-kind=comic],[data-kind=calendar]) { --rail-icon:#71d7f0 }
+:is(.app-rail nav,.mobile-nav) a:is([data-kind=comic],[data-kind=calendar]) { --rail-icon:#71d7f0 }
 .app-rail nav a[data-kind=wrapped] { --rail-icon:#cced83 }
-.app-rail nav a svg {
+:is(.app-rail nav a,.mobile-nav > *,.rail-more) > svg {
   flex:none; width:1.32rem; height:1.32rem; stroke-width:1.8;
   color:color-mix(in srgb,var(--rail-icon) 75%,var(--color-gray-400));
 }
-[data-theme=light] .app-rail nav a svg { color:color-mix(in srgb,var(--rail-icon) 55%,#11162f) }
+[data-theme=light] :is(.app-rail nav a,.mobile-nav > *,.rail-more) > svg { color:color-mix(in srgb,var(--rail-icon) 55%,#11162f) }
 .app-rail nav a:hover,.rail-profile:hover { color:inherit; background-color:var(--theme-hover) }
 .app-rail nav a.theme-selected,.rail-account:has(.theme-selected) .rail-profile {
   background:linear-gradient(105deg,var(--theme-selected),var(--rail-tint));
