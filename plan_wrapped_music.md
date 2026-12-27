@@ -30,15 +30,25 @@ La sección actual reúne tiempo, sesiones, favoritos, hábitos horarios, Top 5 
 
 ### Resultado del bloque 1
 
-En la simulaci?n corregida, 2026 suma 334 h 53 min, 7.358 escuchas, 615 sesiones, 251 d?as activos, 2.131 pistas y 1.045 artistas. Se excluyeron 73 registros sin duraci?n. La media fue de 32 min 40 s. Los l?deres por tiempo se mantienen, con 206 escuchas de Jo?o Gomes y 53 de Dardos. Los tiempos siguen siendo provisionales para el archivo est?ndar.
+En la simulación corregida, 2026 suma 334 h 53 min, 7.358 escuchas, 615 sesiones, 251 días activos, 2.131 pistas y 1.045 artistas. Se excluyeron 73 registros sin duración. La media fue de 32 min 40 s. Los líderes por tiempo se mantienen, con 206 escuchas de João Gomes y 53 de Dardos. Los tiempos siguen siendo provisionales para el archivo estándar.
 
-La comparaci?n exige actividad en los primeros y ?ltimos 30 d?as de ambos intervalos (un tercio en periodos cortos). Es una estimaci?n de cobertura, no una garant?a de que se haya registrado cada d?a. Con el archivo disponible se omite 2025. En los rankings se usa el ID de pista y, cuando falta, se busca una coincidencia ?nica por t?tulo y artista dentro del periodo. Si hay varias versiones identificadas, la escucha sin ID queda separada. No se modifican los registros originales.
+La comparación exige actividad en los primeros y últimos 30 días de ambos intervalos (un tercio en periodos cortos). Es una estimación de cobertura, no una garantía de que se haya registrado cada día. Con el archivo disponible se omite 2025. En los rankings se usa el ID de pista y, cuando falta, se busca una coincidencia única por título y artista dentro del periodo. Si hay varias versiones identificadas, la escucha sin ID queda separada. No se modifican los registros originales.
 
 ## Bloque 2 · Metadatos
 
-- [ ] Reutilizar identificadores, duración, álbum y portadas de coincidencias fiables. Priorizar el historial ampliado y contabilizar qué queda sin resolver.
-- [ ] Revisar permisos y límites antes de buscar pistas sin ID en Spotify. Procesar fuera de las peticiones web, con caché, reintentos limitados y alternativas visuales para datos incompletos.
-- [ ] Compartir los retratos de artistas de Statistics con Wrapped. Actualmente solo hay portadas parciales de canciones y álbumes.
+- [x] Reutilizar identificadores, duración, álbum y portadas de coincidencias fiables. Priorizar el historial ampliado y contabilizar qué queda sin resolver.
+- [x] Revisar permisos y límites antes de buscar pistas sin ID en Spotify. Procesar fuera de las peticiones web, con caché, reintentos limitados y alternativas visuales para datos incompletos.
+- [x] Compartir los retratos de artistas de Statistics con Wrapped.
+
+### Funcionamiento del bloque 2
+
+El proceso periódico usa la conexión de Spotify con actualización automática activa. Cada minuto revisa hasta tres títulos del historial estándar por usuario, ordenados por tiempo reproducido. Antes de buscar, reutiliza las coincidencias únicas en los registros de la API y del historial ampliado del usuario. La consulta externa envía título y artista. Solo se acepta un resultado exacto con ID válido y duración, sin otras páginas pendientes. Se conservan el tiempo original y la clave de importación.
+
+En Settings → Import Data aparecen los recuentos de escuchas sin ID, álbum o duración completa. Pueden solaparse. Las búsquedas sin coincidencia segura se aplazan 30 días. Los errores temporales esperan 15 minutos y tras tres fallos se aplazan siete días. Se respeta Retry-After. Las imágenes se guardan en caché durante 30 días. El proceso prepara retratos de los artistas destacados del año y Wrapped usa una inicial si falta la foto.
+
+La simulación de la cola inicial con el JSON completo, incluidos los días fuera del corte anual, encontró 7.977 escuchas con tiempo y 2.254 combinaciones de título y artista. Las primeras fueron Dardos, SUPERESTRELLA y Drops Of Skies. Queda por medir la cobertura real en K10. Las respuestas de Spotify se simularon en las pruebas.
+
+Referencias de Spotify para [búsquedas](https://developer.spotify.com/documentation/web-api/reference/search) y [cuotas](https://developer.spotify.com/documentation/web-api/concepts/rate-limits).
 
 ## Bloque 3 · Métricas
 

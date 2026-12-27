@@ -90,6 +90,8 @@ class SpotifyError(Exception):
 
 
 def _request(method, url, **kwargs):
+    if cache.get("spotify:pause") and url.startswith("https://api.spotify.com/"):
+        raise SpotifyError("Spotify rate limit reached. Try again later.")
     try:
         response = requests.request(method, url, timeout=10, allow_redirects=False, **kwargs)
         if response.status_code == 404 and ("/v1/tracks/" in url or "/v1/artists/" in url):
@@ -239,7 +241,8 @@ def ranking_covers(user, rankings, snapshot):
                 and len(track_id) == 22 and track_id.isascii() and track_id.isalnum()):
             pending[track_id] = artist or pending.get(track_id, "")
     if pending:
-        cache.set(f"spotify:artwork:{user.pk}", pending, timeout=3600)
+        key = f"spotify:artwork:{user.pk}"
+        cache.set(key, {**(cache.get(key) or {}), **pending}, timeout=3600)
 
 
 def fill_ranking_covers(connection):
@@ -335,7 +338,9 @@ def fill_durations(connection):
             images = (track.get("album") or {}).get("images") or []
             if images:
                 cache.set(_cover_key(connection.user_id, track_id), images[-1]["url"], timeout=COVER_TTL)
-        # Zero marks an unavailable track so it cannot block subsequent batches.
+            album = (track.get("album") or {}).get("name")
+            if album:
+                rows.filter(uri=uri, album="").update(album=album)
         rows.filter(uri=uri).update(duration_ms=duration)
 
 

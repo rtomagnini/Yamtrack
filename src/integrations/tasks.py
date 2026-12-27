@@ -146,23 +146,27 @@ def import_kitsu(username, user_id, mode):
 def refresh_spotify_recent():
     from django.utils import timezone
 
-    from integrations import spotify as spotify_api
+    from integrations import spotify as spotify_api, spotify_catalog
     from integrations.models import SpotifyConnection
 
     if not spotify_api.configured():
         return
     due = SpotifyConnection.objects.filter(next_sync__lte=timezone.now()).exclude(interval=0)
     for pk in due.values_list("pk", flat=True):
+        if cache.get("spotify:pause"):
+            break
         try:
             spotify_api.refresh(pk, scheduled=True)
         except spotify_api.SpotifyError:
             logger.warning("Spotify refresh failed for connection %s", pk)
     for connection in SpotifyConnection.objects.exclude(interval=0).select_related("user"):
         lock = f"spotify-refresh:{connection.pk}"
-        if not cache.add(lock, True, timeout=150):
+        if cache.get("spotify:pause") or not cache.add(lock, True, timeout=240):
             continue
         try:
             spotify_api.fill_durations(connection)
+            spotify_catalog.enrich_history(connection)
+            spotify_catalog.queue_annual_artwork(connection)
             spotify_api.fill_ranking_covers(connection)
         except spotify_api.SpotifyError:
             logger.warning("Spotify metadata lookup failed for connection %s", connection.pk)

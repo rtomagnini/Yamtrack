@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_celery_beat.models import PeriodicTask
 
 from app.models import AnnualWrapped, Item, MediaTypes
-from app.music import TRACK_TIME, listens
+from app.music import TRACK_TIME, UNKNOWN_LENGTH, listens
 from integrations import spotify
 from users.forms import NotificationSettingsForm, PasswordChangeForm, UserUpdateForm
 
@@ -271,9 +271,16 @@ def import_data(request):
     music = listens(request.user).aggregate(
         first=Min("ended_at"), last=Max("ended_at"), ms=Sum(TRACK_TIME),
         plays=Count("id"),
+        missing_duration=Count("id", filter=UNKNOWN_LENGTH),
+        missing_id=Count("id", filter=Q(uri="")),
+        missing_album=Count("id", filter=Q(album="")),
     )
     music["hours"], music["minutes"] = divmod((music["ms"] or 0) // 60000, 60)
     return render(request, "users/import_data.html", {
+        "spotify_automatic": spotify.configured() and spotify.SpotifyConnection.objects.filter(
+            user=request.user, interval__gt=0,
+        ).exists(),
+        "spotify_paused": cache.get("spotify:pause") or cache.get(f"spotify:search-disabled:{request.user.pk}"),
         "import_tasks": import_tasks, "music": music, "spotify_fields": spotify.FIELDS,
         "music_recaps": AnnualWrapped.objects.filter(user=request.user).order_by("-year").values_list("year", flat=True),
     })

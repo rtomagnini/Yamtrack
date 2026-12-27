@@ -118,6 +118,19 @@
           </div>
           <p class="text-sm mb-2">{{ music.first|date:"M j, Y" }} – {{ music.last|date:"M j, Y" }}
             · <strong>{{ music.hours }} h {{ music.minutes }} min</strong> · {{ music.plays }} plays across API and imports</p>
+          {% if music.missing_duration or music.missing_id or music.missing_album %}
+            <p class="text-sm text-gray-400 mb-2">
+              Plays missing metadata &middot; {{ music.missing_id }} without a track ID
+              &middot; {{ music.missing_duration }} without full duration &middot; {{ music.missing_album }} without an album.
+              {% if not spotify_automatic %}
+                <a class="text-indigo-400 underline" href="{% url 'integrations' %}">Enable Spotify auto-refresh</a> to look up missing tracks.
+              {% elif spotify_paused %}
+                Spotify lookups are temporarily paused.
+              {% else %}
+                Spotify checks for matches in the background. Ambiguous tracks keep their recorded time.
+              {% endif %}
+            </p>
+          {% endif %}
         {% endif %}
         <p class="text-sm text-gray-400 mb-3">
           Select one or more StreamingHistory_music or Streaming_History_Audio JSON files from your unzipped

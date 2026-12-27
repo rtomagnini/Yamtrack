@@ -115,25 +115,25 @@ def period_sessions(user, start, end, history=None):
     return [s for s in history if (not start or s.end >= start) and (not end or s.end <= end)]
 
 
-def _rank(rows, fields, metric, annual=False):
+def _rank(rows, fields, metric):
     groups = rows.exclude(**{fields[0]: ""}).values(*fields).annotate(
         ms=Sum(TRACK_TIME), plays=Count("pk"),
     )
     if metric == "plays":
         groups = groups.filter(plays__gt=0)
-    if not annual and fields[0] != "title":
+    if fields[0] != "title":
         groups = groups.annotate(art_uri=Max("uri"))
     top = groups.order_by("-" + metric, *fields)[:5]
-    return _entries(list(top), fields, metric, annual)
+    return _entries(list(top), fields, metric)
 
 
-def _entries(top, fields, metric, annual):
+def _entries(top, fields, metric):
     return [
         {
             "name": item[fields[0]],
             "artist": item["artist"] if len(fields) > 1 else "",
             "url": track_url(item.get("uri", "")),
-            **({"art_uri": item.get("uri") or item.get("art_uri")} if not annual or "uri" in item else {}),
+            "art_uri": item.get("uri") or item.get("art_uri"),
             "time": duration(item["ms"]),
             "plays": item["plays"],
             "width": round(100 * item[metric] / max(1, top[0][metric])),
@@ -177,7 +177,7 @@ def _track_rankings(rows, result, annual):
 
     def top(records, metric):
         winners = nsmallest(5, records, key=lambda r: (-r[metric], *(r[k] for k in fields)))
-        return _entries(winners, fields, metric, annual)
+        return _entries(winners, fields, metric)
 
     tracks = combine(grouped)
     result["tracks"] = len(tracks)
@@ -207,9 +207,10 @@ def comparable_periods(user, start, end):
 
 
 def _annual_details(user, rows, start, end, result):
-    from integrations.spotify import track_covers
+    from integrations.spotify import ranking_covers, recent_snapshot, track_covers
 
-    entries = [row for groups in result["rankings"].values() for row in groups["Tracks"]]
+    ranking_covers(user, result["rankings"], recent_snapshot(user))
+    entries = []
     for month in result["months"]:
         entries.extend(month["ms"])
         entries.extend(month["plays"])
@@ -226,7 +227,7 @@ def _annual_details(user, rows, start, end, result):
         row["cover"] = covers.get(row.pop("art_uri"), "")
     for row in albums:
         keys = album_tracks[row["name"], row["artist"]]
-        row["cover"] = next((covers[key] for key in keys if key in covers), "")
+        row["cover"] = row.get("cover") or next((covers[key] for key in keys if key in covers), "")
 
     if not comparable_periods(user, start, end):
         return
@@ -287,7 +288,7 @@ def summary(user, start, end, *, annual=False, listening_sessions=None):
         "Artists": ("artist",), "Albums": ("album", "artist"),
     }
     result["rankings"] = {
-        metric: {"Tracks": [], **{name: _rank(rows, fields, metric, annual) for name, fields in categories.items()}}
+        metric: {"Tracks": [], **{name: _rank(rows, fields, metric) for name, fields in categories.items()}}
         for metric in ("plays", "ms")
     }
     _track_rankings(rows, result, annual)
