@@ -909,6 +909,7 @@ def test_wrapped_is_private_and_serves_saved_snapshots(client, django_user_model
     assert response.status_code == 200
     assert "private" in response.headers["Cache-Control"]
     assert b"Private marker" in response.content
+    assert b'data-resume="' in response.content
     assert b"How your year unfolded" not in response.content
 
 

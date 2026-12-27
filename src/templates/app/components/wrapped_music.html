@@ -1,6 +1,6 @@
 {% load humanize l10n %}
 {% with artist=music.rankings.ms.Artists.0 track=music.rankings.ms.Tracks.0 %}
-<section class="scene media-story music-story" data-wrapped-slide>
+<section class="scene media-story music-story" data-wrapped-slide="Music">
   <div>
     <p class="eyebrow">Music · {{ year|unlocalize }}</p>
     <h2>Your soundtrack</h2>
@@ -10,9 +10,9 @@
       <p>About {{ days }} full day{{ days|pluralize }} of music</p>
     {% elif music.minutes %}<p>Less than a day of music</p>{% endif %}
     <dl class="sound-stats">
-      <div><dt>Plays</dt><dd>{{ music.plays|intcomma }}</dd></div>
-      <div><dt>Tracks</dt><dd>{{ music.tracks|intcomma }}</dd></div>
-      <div><dt>Artists</dt><dd>{{ music.artists|intcomma }}</dd></div>
+      <div><dt>Plays</dt><dd data-count>{{ music.plays|intcomma }}</dd></div>
+      <div><dt>Tracks</dt><dd data-count>{{ music.tracks|intcomma }}</dd></div>
+      <div><dt>Artists</dt><dd data-count>{{ music.artists|intcomma }}</dd></div>
     </dl>
     {% if music.first and music.last %}<p class="note">First and last plays · {{ music.first }} – {{ music.last }}</p>{% endif %}
     {% if music.provisional %}<p class="note">Full track length unavailable for {{ music.provisional }} play{{ music.provisional|pluralize }}.</p>{% endif %}
@@ -36,7 +36,7 @@
   </div>
 </section>
 {% if artist %}
-<section class="scene media-story music-story sound-artist" data-wrapped-slide>
+<section class="scene media-story music-story sound-artist" data-wrapped-slide="Music">
   <div>
     <p class="eyebrow">Music · {{ year|unlocalize }}</p>
     <h2>Artist of the year</h2>
@@ -60,7 +60,7 @@
 {% endif %}
 {% endwith %}
 
-<section class="scene media-story music-story sound-ranking" data-wrapped-slide x-data="{category:'Tracks', metric:'ms'}">
+<section class="scene media-story music-story sound-ranking" data-wrapped-slide="Music" x-data="{category:'Tracks', metric:'ms'}">
   <div>
     <p class="eyebrow">Music · {{ year|unlocalize }}</p>
     <h2>Your top 5</h2>
@@ -105,7 +105,7 @@
 </section>
 
 {% if music.months %}
-<section class="scene media-story music-story sound-months" data-wrapped-slide x-data="{month:'0', metric:'ms'}">
+<section class="scene media-story music-story sound-months" data-wrapped-slide="Music" x-data="{month:'0', metric:'ms'}">
   <div>
     <p class="eyebrow">Music · {{ year|unlocalize }}</p>
     <h2>Month by month</h2>
@@ -149,7 +149,7 @@
 </section>
 {% endif %}
 
-<section class="scene media-story music-story sound-habits" data-wrapped-slide>
+<section class="scene media-story music-story sound-habits" data-wrapped-slide="Music">
   <div>
     <p class="eyebrow">Music · {{ year|unlocalize }}</p>
     <h2>Listening habits</h2>
@@ -185,7 +185,7 @@
 </section>
 
 {% with artist=music.rankings.ms.Artists.0 track=music.rankings.ms.Tracks.0 %}
-<section class="scene music-story sound-card" data-wrapped-slide x-data="wrappedCard"
+<section class="scene music-story sound-card" data-wrapped-slide="Music" x-data="wrappedCard"
          data-music-card data-year="{{ year|unlocalize }}"
          data-time="{% if music.provisional %}≈ {% endif %}{{ music.time }}"
          data-plays="{{ music.plays|intcomma }}" data-tracks="{{ music.tracks|intcomma }}"

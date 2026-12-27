@@ -1,5 +1,5 @@
 {% load humanize %}
-<section class="scene streak-story{% if calendar.perfect %} perfect-run{% endif %}" data-wrapped-slide>
+<section class="scene streak-story{% if calendar.perfect %} perfect-run{% endif %}" data-wrapped-slide="Highlights">
   <div class="streak-copy">
     <p class="eyebrow">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -8,7 +8,7 @@
       Personal records
     </p>
     <h2>Your longest streak</h2>
-    <p class="streak-number"><strong>{{ calendar.length }}</strong> day{{ calendar.length|pluralize }}</p>
+    <p class="streak-number"><strong data-count>{{ calendar.length }}</strong> day{{ calendar.length|pluralize }}</p>
     <p class="streak-range">{{ calendar.start }}{% if calendar.length > 1 %} – {{ calendar.end }}{% endif %}</p>
     {% if calendar.perfect %}
       <p class="streak-message">You didn’t miss a single day.</p>

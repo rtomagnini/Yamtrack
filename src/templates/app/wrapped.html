@@ -41,27 +41,28 @@
     {% endif %}
     {% if data.activity_count %}
       {{ share_card|json_script:"wrapped-card-data" }}
-      <div class="wrap-story" x-data="wrappedStory" @keydown.window="navigate($event)">
+      <div class="wrap-story" x-data="wrappedStory" @keydown.window="navigate($event)"
+           {% if not review and not recap.is_preview %}data-resume="{{ recap.pk|unlocalize }}-{{ recap.generated_at|date:'U' }}"{% endif %}>
         <nav class="wrap-controls" hidden :hidden="!slides.length" aria-label="Wrapped chapters">
           <button type="button" aria-label="Previous" @click="show(index - 1)" :disabled="index === 0">←</button>
+          <div class="wrap-picker">
+            <select class="wrap-jump" aria-label="Go to chapter" @change="show(Number($el.value))"></select>
+            <span aria-hidden="true" x-text="slides[index]?.dataset.wrappedSlide"></span>
+          </div>
           <div class="wrap-progress">
             <template x-for="(slide, position) in slides" :key="position">
-              <button type="button" :aria-label="heading(slide)" :title="heading(slide)"
+              <button type="button" :aria-label="heading(slide)" :title="slide.dataset.wrappedSlide + ' · ' + heading(slide)"
                       :aria-current="index === position ? 'step' : null"
-                      :class="{passed: position < index}" @click="show(position)"></button>
+                      :class="{passed: position < index, 'group-start': position > 0 && slides[position - 1].dataset.wrappedSlide !== slide.dataset.wrappedSlide}"
+                      @click="show(position)"></button>
             </template>
           </div>
-          <select class="wrap-jump" aria-label="Go to chapter" @change="show(Number($el.value))">
-            <template x-for="(slide, position) in slides" :key="position">
-              <option :value="position" :selected="position === index" x-text="heading(slide)"></option>
-            </template>
-          </select>
           <span aria-live="polite" x-text="(index + 1) + ' / ' + slides.length"></span>
           <button type="button" aria-label="Next" @click="show(index + 1)" :disabled="index === slides.length - 1">→</button>
         </nav>
         <div aria-live="polite" @touchstart.passive="startSwipe($event)"
              @touchend.passive="swipe($event)" @touchcancel="touch = null">
-          <section class="scene opening" data-wrapped-slide>
+          <section class="scene opening" data-wrapped-slide="Highlights">
             <div class="sleeve">
               <p class="eyebrow">{{ period_start|date:"j M" }} — {{ recap.period_end|date:"j M" }}</p>
               <h1>Your year <br>in media</h1>
@@ -73,12 +74,19 @@
               {% endfor %}
             </div>
             <div class="intro-footer">
-              <p><b>{{ data.activity_count|intcomma }}</b> activit{{ data.activity_count|pluralize:"y,ies" }} across <b>{{ data.active_days }}</b> day{{ data.active_days|pluralize }}</p>
-              <button class="wrap-action" type="button" x-cloak @click="show(1)">Explore your year <span>→</span></button>
+              <p><b data-count>{{ data.activity_count|intcomma }}</b> activit{{ data.activity_count|pluralize:"y,ies" }} across <b data-count>{{ data.active_days }}</b> day{{ data.active_days|pluralize }}</p>
+              <div class="intro-actions" x-cloak>
+                <button class="wrap-action" type="button" x-show="resume !== null" @click="show(resume)">
+                  <span x-text="resume === null ? '' : 'Continue · ' + slides[resume].dataset.wrappedSlide"></span> →
+                </button>
+                <button class="wrap-action" type="button" :class="{restart: resume !== null}" @click="show(1)">
+                  <span x-text="resume === null ? 'Explore your year →' : 'Start over'">Explore your year →</span>
+                </button>
+              </div>
             </div>
           </section>
           {% if data.favorites %}
-            <section class="scene highlights" data-wrapped-slide>
+            <section class="scene highlights" data-wrapped-slide="Highlights">
               <p class="eyebrow">The {{ year|unlocalize }} lineup</p>
               <h2>Your highlights</h2>
               <ul class="gallery">
@@ -106,7 +114,7 @@
             {% include "app/components/wrapped_movies.html" with movies=movies cinema=data.cinema only %}
           {% endif %}
           {% if library %}
-            <section class="scene library" data-wrapped-slide>
+            <section class="scene library" data-wrapped-slide="Library">
               <h2>What you enjoyed</h2>
               <div class="rankings">
                 {% for item in library %}
@@ -123,7 +131,7 @@
             {% include "app/components/wrapped_channels.html" with channels=data.channels only %}
           {% endif %}
           {% if data.youtube_categories %}
-            <section class="scene videos" data-wrapped-slide>
+            <section class="scene videos" data-wrapped-slide="YouTube">
               <p class="eyebrow">{{ data.youtube_distinct|intcomma }} distinct video{{ data.youtube_distinct|pluralize }}</p>
               <h2>Your YouTube categories</h2>
               <div class="rankings">
@@ -138,7 +146,7 @@
             {% include "app/components/wrapped_games.html" with games=games gaming=data.gaming only %}
           {% endif %}
           {% if reading %}
-            <section class="scene reading-story" data-wrapped-slide>
+            <section class="scene reading-story" data-wrapped-slide="Reading">
               <p class="eyebrow">{{ data.reading_days }} reading day{{ data.reading_days|pluralize }}</p>
               <h2>Between the pages</h2>
               <div class="rankings">
@@ -161,7 +169,7 @@
           {% if monthly_chart %}
             {% include "app/components/wrapped_monthly.html" with chart=monthly_chart only %}
           {% else %}
-          <section class="scene rhythm" data-wrapped-slide>
+          <section class="scene rhythm" data-wrapped-slide="Memories">
             <p class="eyebrow">Activities by month</p>
             <h2>{{ data.peak_month }} was your peak</h2>
             <ol class="months">
@@ -189,7 +197,7 @@
           {% if data.milestones %}
             {% include "app/components/wrapped_milestones.html" with rows=data.milestones only %}
           {% endif %}
-          <section class="scene finale" data-wrapped-slide x-data="wrappedCard">
+          <section class="scene finale" data-wrapped-slide="Finale" x-data="wrappedCard">
             <div class="final-copy">
               <p class="eyebrow">Yamtrack Wrapped · {{ year|unlocalize }}</p>
               <h2>Your year at a glance</h2>

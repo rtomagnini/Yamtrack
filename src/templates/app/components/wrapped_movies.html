@@ -1,6 +1,6 @@
 {% load humanize %}
 {% with winner=cinema.rated.0|default:movies.top.0 %}
-  <section class="scene media-story cinema-story" data-wrapped-slide x-data="{ rated: true }">
+  <section class="scene media-story cinema-story" data-wrapped-slide="Movies" x-data="{ rated: true }">
     {% if winner.image %}
       <img class="show-background" src="{{ winner.image }}" alt="" loading="lazy"
            referrerpolicy="no-referrer" @error="$el.hidden = true">

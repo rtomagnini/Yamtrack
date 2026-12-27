@@ -113,6 +113,7 @@ def test_music_pages_and_published_recap(client, django_user_model):
         url = reverse("wrapped_music", args=[2025])
         preview = client.get(url)
         assert preview.content.count(b"music-story") == 6
+        assert b'data-resume="' not in preview.content
         assert b'Yamtrack-Music-Wrapped-2025.png' in preview.content
         assert b'Yamtrack-Wrapped-2025.png' not in preview.content
         recap.refresh_from_db()

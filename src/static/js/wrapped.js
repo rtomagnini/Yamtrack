@@ -306,26 +306,84 @@
     };
   }));
 
+  function countUp(slide) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.dataset.motion === 'off') return;
+    for (const element of slide.querySelectorAll('[data-count]')) {
+      if (element.dataset.count) continue;
+      const total = Number(element.textContent.replaceAll(',', ''));
+      if (!Number.isSafeInteger(total) || total < 2) continue;
+      element.dataset.count = 'played';
+      // Keep the final number in the layout and accessibility tree throughout.
+      const fixed = document.createElement('span');
+      fixed.textContent = element.textContent;
+      fixed.style.opacity = '0';
+      const changing = document.createElement('span');
+      changing.setAttribute('aria-hidden', 'true');
+      element.replaceChildren(fixed, changing);
+      const start = performance.now();
+      function tick(now) {
+        const progress = Math.max(0, (now - start) / 720);
+        if (progress >= 1 || slide.hidden || !slide.isConnected) {
+          element.textContent = fixed.textContent;
+          return;
+        }
+        changing.textContent = Math.round(total * (1 - (1 - progress) ** 3)).toLocaleString('en');
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+  }
+
   document.addEventListener('alpine:init', () => Alpine.data('wrappedStory', () => ({
-    index: 0, slides: [], touch: null,
+    story: null, index: 0, slides: [], touch: null, resume: null, storageKey: null,
     init() {
-      this.slides = Array.from(this.$el.querySelectorAll('[data-wrapped-slide]'));
+      this.story = this.$el;
+      this.slides = Array.from(this.story.querySelectorAll('[data-wrapped-slide]'));
+      const select = this.story.querySelector('.wrap-jump');
+      let group;
+      this.slides.forEach((slide, i) => {
+        const name = slide.dataset.wrappedSlide;
+        if (group?.label !== name) {
+          group = document.createElement('optgroup');
+          group.label = name;
+          select.append(group);
+        }
+        group.append(new Option(this.heading(slide), String(i)));
+      });
+      if (this.story.dataset.resume) {
+        this.storageKey = 'yamtrack:wrapped:' + this.story.dataset.resume + ':' + this.slides.length;
+        try {
+          const saved = Number(localStorage.getItem(this.storageKey));
+          if (Number.isInteger(saved) && saved > 0 && saved < this.slides.length - 1) this.resume = saved;
+        } catch { /* Storage may be disabled in private browsing. */ }
+      }
       this.show(0);
     },
     heading(slide) {
       return slide.querySelector('h1,h2').textContent.trim();
     },
     show(position) {
-      if (position < 0 || position >= this.slides.length) return;
+      if (!Number.isInteger(position) || position < 0 || position >= this.slides.length) return;
       const changed = this.index !== position;
-      const restoreFocus = this.$el.contains(document.activeElement);
+      const restoreFocus = this.story.contains(document.activeElement);
+      this.story.style.setProperty('--arrival', position < this.index ? '-1rem' : '1rem');
       this.index = position;
+      this.story.querySelector('.wrap-jump').value = String(position);
       this.slides.forEach((slide, i) => { slide.hidden = i !== position; });
+      countUp(this.slides[position]);
       if (!changed) return;
+      if (this.storageKey) {
+        this.resume = position > 0 && position < this.slides.length - 1 ? position : null;
+        try {
+          if (this.resume === null) localStorage.removeItem(this.storageKey);
+          else localStorage.setItem(this.storageKey, String(position));
+        } catch { /* Navigation still works without storage. */ }
+      }
       this.$nextTick(() => {
         const top = document.querySelector('.app-topbar')?.getBoundingClientRect().bottom || 0;
-        if (this.$el.getBoundingClientRect().top < top) {
-          this.$el.scrollIntoView({block: 'start', behavior: 'instant'});
+        if (this.story.getBoundingClientRect().top < top) {
+          this.story.scrollIntoView({block: 'start', behavior: 'instant'});
         }
         if (restoreFocus && (document.activeElement === document.body ||
             document.activeElement.disabled || !document.activeElement.getClientRects().length)) {
@@ -339,7 +397,7 @@
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
           event.target.closest('input,textarea,select,[contenteditable],dialog') ||
           document.querySelector('dialog[open]')) return;
-      if (event.target !== document.body && !this.$el.contains(event.target)) return;
+      if (event.target !== document.body && !this.story.contains(event.target)) return;
       const positions = { ArrowLeft: this.index - 1, ArrowRight: this.index + 1,
         Home: 0, End: this.slides.length - 1 };
       if (!Object.hasOwn(positions, event.key)) return;

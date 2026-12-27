@@ -1,4 +1,4 @@
-<section class="scene show-chart" data-wrapped-slide x-data="{ timed: false }">
+<section class="scene show-chart" data-wrapped-slide="TV Shows" x-data="{ timed: false }">
   <div>
     <p class="eyebrow">On your screen</p>
     <h2>Your top shows</h2>
@@ -18,7 +18,7 @@
 
 {% with winner=series.marathons.0 %}
   {% if winner %}
-    <section class="scene show-run" data-wrapped-slide>
+    <section class="scene show-run" data-wrapped-slide="TV Shows">
       {% if winner.background %}<img class="show-background" src="{{ winner.background }}" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$el.hidden = true">{% endif %}
       <p class="eyebrow">Your longest marathon · {{ winner.date }}</p>
       <h2>Just one more episode…</h2>
@@ -44,7 +44,7 @@
 
 {% with show=series.companion %}
   {% if show %}
-    <section class="scene show-days" data-wrapped-slide>
+    <section class="scene show-days" data-wrapped-slide="TV Shows">
       {% if show.background %}<img class="show-background" src="{{ show.background }}" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$el.hidden = true">{% endif %}
       <p class="eyebrow">Your constant companion</p>
       <h2>{{ show.title }}</h2>
