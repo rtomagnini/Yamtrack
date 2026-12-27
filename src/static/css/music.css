@@ -29,6 +29,12 @@
   font-size:clamp(1.2rem,2.5cqw,2rem); letter-spacing:-.035em; line-height:1.2;
 }
 .sound-single a:hover { text-decoration:underline }
+.scene.sound-card {
+  --glow:#126050; grid-template-columns:minmax(0,1fr) minmax(0,34%); align-items:center;
+  column-gap:5cqw; background:radial-gradient(ellipse at 85% 20%,var(--glow),transparent 65%),linear-gradient(130deg,#17132a,#492561);
+}
+.sound-preview { width:100%; aspect-ratio:9/16; justify-self:center }
+.sound-preview .wrap-card { width:100%; display:block }
 .scene.sound-artist { --glow:#92335c; --music-color:#ffd0a3 }
 .sound-portrait {
   width:min(21cqw,14rem); margin:1.6rem auto; font-size:clamp(3rem,9cqw,7rem); font-weight:850;
@@ -54,6 +60,7 @@
 @container (max-width:48rem) {
   .scene.music-story { grid-template-columns:minmax(0,1fr); gap:1.4rem; padding:clamp(1rem,4cqw,2rem) }
   .sound-disc { width:min(45cqw,12rem) }
+  .sound-preview { width:min(62cqw,15rem) }
   .sound-portrait { width:min(38cqw,10rem) }
   .sound-stats { gap:.7rem 1rem; margin:1rem 0 }
   .sound-podium { max-width:22rem; margin:1rem auto 0 }

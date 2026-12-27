@@ -23,17 +23,20 @@
     });
   }
 
-  async function makeCard(data) {
+  async function makeCard(data, draw) {
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1920;
     const ctx = canvas.getContext('2d');
     const images = await Promise.all(data.favorites.map(row => cover(row.image)));
-    function text(value, x, y, size, color = white, width = 930, weight = 800) {
+    function text(value, x, y, size, color = white, width = 930, weight = 800, fit = false) {
       ctx.font = weight + ' ' + size + 'px Inter, Arial, sans-serif';
       ctx.fillStyle = color;
       let label = String(value);
-      if (ctx.measureText(label).width > width) {
+      if (fit) {
+        const fitted = Math.min(size, size * width / ctx.measureText(label).width);
+        ctx.font = weight + ' ' + fitted + 'px Inter, Arial, sans-serif';
+      } else if (ctx.measureText(label).width > width) {
         const chars = Array.from(label);
         while (chars.length && ctx.measureText(chars.join('') + '…').width > width) chars.pop();
         label = chars.join('').trimEnd() + '…';
@@ -46,13 +49,95 @@
       ctx.fillStyle = color;
       ctx.fill();
     }
+    draw({ctx, text, panel}, data, images);
+    return new Promise((resolve, reject) => canvas.toBlob(
+      blob => blob ? resolve(blob) : reject(new Error('PNG unavailable')), 'image/png'
+    ));
+  }
+
+  function drawMusic({ctx, text, panel}, data, images) {
+    const mint = '#a0ffcf';
+    const peach = '#ffc198';
+    const bg = ctx.createLinearGradient(0, 0, 960, 1920);
+    bg.addColorStop(0, '#104f52');
+    bg.addColorStop(.45, '#18132e');
+    bg.addColorStop(1, '#4d205f');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1080, 1920);
+
+    // Grooves and spindle of the record, cropped at the top right.
+    ctx.save();
+    ctx.translate(948, 175);
+    for (let r = 394; r > 112; r -= 10) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, 2 * Math.PI);
+      ctx.strokeStyle = r === 394 ? mint : '#b4ffed50';
+      ctx.lineWidth = r === 394 ? 6 : 2;
+      ctx.stroke();
+    }
+    panel(-112, -112, 224, 224, 112, mint);
+    panel(-18, -18, 36, 36, 18, '#15192c');
+    ctx.restore();
+
+    text('Yamtrack', 70, 127, 52);
+    text('M U S I C   /   W R A P P E D', 72, 196, 29, mint);
+    text(data.year, 56, 434, 190, white, 545);
+    text('Listening time', 72, 598, 46, pale, 930, 600);
+    text(data.time, 62, 740, 128, mint, 945, 800, true);
+    const stats = [[data.plays, 'Plays'], [data.tracks, 'Tracks'], [data.sessions, 'Sessions']];
+    stats.forEach(([value, label], i) => {
+      const x = 68 + i * 320;
+      panel(x, 808, 304, 178, 36, '#ffffff12');
+      text(value || '–', x + 28, 890, 62, white, 248);
+      text(label, x + 30, 950, 34, pale, 248, 600);
+    });
+
+    data.favorites.forEach((row, i) => {
+      const y = 1060 + i * 262;
+      const accent = i ? mint : peach;
+      const radius = i ? 38 : 105;
+      ctx.save();
+      panel(70, y, 210, 210, radius, accent);
+      ctx.clip();
+      const image = images[i];
+      if (image) {
+        const size = Math.min(image.naturalWidth, image.naturalHeight);
+        ctx.drawImage(image, (image.naturalWidth - size) / 2, (image.naturalHeight - size) / 2,
+          size, size, 70, y, 210, 210);
+      } else {
+        ctx.textAlign = 'center';
+        text(i ? '♫' : Array.from(row.title)[0] || '★', 175, y + 145, 112, '#201731', 175);
+      }
+      ctx.restore();
+      text(row.label, 320, y + 49, 37, accent, 690, 650);
+      text(row.title || '–', 318, y + 126, 62, white, 690);
+      text(row.value, 320, y + 187, 36, pale, 690, 550);
+    });
+    panel(70, 1600, 940, 3, 1, '#ffffff40');
+    text(data.profile || 'My year in music', 70, 1720, 68, peach);
+    text(data.streak ? data.streak + '-day listening streak' : 'Yamtrack Wrapped · ' + data.year,
+      72, 1800, 43, white, 930, 600);
+  }
+
+  function musicData(el) {
+    const d = el.dataset;
+    return {
+      ...d,
+      favorites: [
+        {label: 'Artist of the year', title: d.artist, value: d.artistTime, image: d.portrait},
+        {label: 'Track of the year', title: d.track, value: d.credit, image: d.cover},
+      ],
+    };
+  }
+
+  function drawSummary({ctx, text, panel}, data, images) {
     const bg = ctx.createLinearGradient(0, 0, 800, 1920);
     bg.addColorStop(0, '#1b1241');
     bg.addColorStop(.28, '#6131c6');
     bg.addColorStop(.62, '#261643');
     bg.addColorStop(1, '#100f23');
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.strokeStyle = '#d9c6ff55';
     ctx.lineWidth = 3;
     for (let i = 0; i < 21; i++) {
@@ -101,20 +186,61 @@
     const footer = data.marathon ? data.episodes + ' in a row · ' + data.marathon
       : data.peak ? 'Peak month · ' + data.peak : 'Yamtrack Wrapped · ' + data.year;
     text(footer, 72, 1816, 40, white, 930, 600);
-    return new Promise((resolve, reject) => canvas.toBlob(
-      blob => blob ? resolve(blob) : reject(new Error('PNG unavailable')), 'image/png'
-    ));
   }
+
+  document.addEventListener('alpine:init', () => Alpine.data('wrappedCard', () => ({
+    observer: null, disposed: false,
+    cardUrl: '', canShare: false, file: null, preparing: false, message: '',
+    init() {
+      if (!window.IntersectionObserver) return this.prepare();
+      this.observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          this.observer.disconnect();
+          this.prepare();
+        }
+      });
+      this.observer.observe(this.$el);
+    },
+    destroy() {
+      this.observer?.disconnect();
+      this.disposed = true;
+      if (this.cardUrl) URL.revokeObjectURL(this.cardUrl);
+    },
+    async prepare() {
+      if (this.preparing || this.cardUrl) return;
+      this.preparing = true;
+      this.message = 'Preparing your card…';
+      try {
+        const music = this.$el.hasAttribute('data-music-card');
+        const data = music ? musicData(this.$el) : JSON.parse(document.getElementById('wrapped-card-data').textContent);
+        const blob = await makeCard(data, music ? drawMusic : drawSummary);
+        if (this.disposed) return;
+        this.cardUrl = URL.createObjectURL(blob);
+        this.message = 'PNG · 1080 × 1920';
+        if (navigator.canShare && navigator.share) {
+          this.file = new File([blob], this.$el.querySelector('[download]').download, {type: 'image/png'});
+          this.canShare = navigator.canShare({files: [this.file]});
+        }
+      } catch {
+        if (!this.cardUrl) this.message = 'Could not create your card. Try again.';
+      } finally {
+        this.preparing = false;
+      }
+    },
+    async share() {
+      try {
+        await navigator.share({files: [this.file]});
+      } catch (error) {
+        if (error.name !== 'AbortError') this.message = 'Sharing is unavailable. Download the PNG instead.';
+      }
+    }
+  })));
 
   document.addEventListener('alpine:init', () => Alpine.data('wrappedStory', () => ({
     index: 0, slides: [], touch: null,
-    cardUrl: '', canShare: false, file: null, preparing: false, message: '',
     init() {
       this.slides = Array.from(this.$el.querySelectorAll('[data-wrapped-slide]'));
       this.show(0);
-    },
-    destroy() {
-      if (this.cardUrl) URL.revokeObjectURL(this.cardUrl);
     },
     heading(slide) {
       return slide.querySelector('h1,h2').textContent.trim();
@@ -125,7 +251,6 @@
       const restoreFocus = this.$el.contains(document.activeElement);
       this.index = position;
       this.slides.forEach((slide, i) => { slide.hidden = i !== position; });
-      if (position === this.slides.length - 1) this.prepare();
       if (!changed) return;
       this.$nextTick(() => {
         const top = document.querySelector('.app-topbar')?.getBoundingClientRect().bottom || 0;
@@ -162,32 +287,6 @@
       this.touch = null;
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) {
         this.show(this.index + (dx < 0 ? 1 : -1));
-      }
-    },
-    async prepare() {
-      if (this.preparing || this.cardUrl) return;
-      this.preparing = true;
-      this.message = 'Preparing your card…';
-      try {
-        const data = JSON.parse(document.getElementById('wrapped-card-data').textContent);
-        const blob = await makeCard(data);
-        this.cardUrl = URL.createObjectURL(blob);
-        this.message = 'PNG · 1080 × 1920';
-        if (navigator.canShare && navigator.share) {
-          this.file = new File([blob], 'Yamtrack-Wrapped-' + data.year + '.png', {type: 'image/png'});
-          this.canShare = navigator.canShare({files: [this.file]});
-        }
-      } catch {
-        if (!this.cardUrl) this.message = 'Could not create your card. Try again.';
-      } finally {
-        this.preparing = false;
-      }
-    },
-    async share() {
-      try {
-        await navigator.share({files: [this.file]});
-      } catch (error) {
-        if (error.name !== 'AbortError') this.message = 'Sharing is unavailable. Download the PNG instead.';
       }
     }
   })));

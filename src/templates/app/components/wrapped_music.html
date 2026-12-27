@@ -183,3 +183,25 @@
     {% if music.profile %}<p class="note">Your profile follows the time slot with the most listening time. A tie or a peak below 35% makes you an all-round listener.</p>{% endif %}
   </div>
 </section>
+
+{% with artist=music.rankings.ms.Artists.0 track=music.rankings.ms.Tracks.0 %}
+<section class="scene music-story sound-card" data-wrapped-slide x-data="wrappedCard"
+         data-music-card data-year="{{ year|unlocalize }}"
+         data-time="{% if music.provisional %}≈ {% endif %}{{ music.time }}"
+         data-plays="{{ music.plays|intcomma }}" data-tracks="{{ music.tracks|intcomma }}"
+         data-sessions="{{ music.sessions|intcomma }}" data-profile="{{ music.profile }}"
+         data-streak="{{ music.streak.days }}" data-artist="{{ artist.name }}"
+         data-artist-time="{{ artist.time }}" data-portrait="{{ artist.cover }}"
+         data-track="{{ track.name }}" data-credit="{{ track.artist }}" data-cover="{{ track.cover }}">
+  <div class="final-copy">
+    <p class="eyebrow">Music · {{ year|unlocalize }}</p>
+    <h2>Your music card</h2>
+    <p>Save your year in music or share it as a story.</p>
+    {% include "app/components/wrapped_actions.html" with year=year musical=True only %}
+  </div>
+  <div class="sound-preview">
+    <img class="wrap-card" x-show="cardUrl" x-cloak :src="cardUrl || null"
+         alt="Music Wrapped {{ year|unlocalize }} · {{ music.time }} · {{ music.sessions }} sessions · {{ artist.name }} · {{ track.name }}">
+  </div>
+</section>
+{% endwith %}

@@ -2,6 +2,7 @@
 {% load static app_tags %}
 {% block title %}Music preview · Wrapped {{ year }}{% endblock %}
 {% block extra_head %}
+  <script defer src="{% static 'js/wrapped.js' %}{% get_static_file_mtime 'js/wrapped.js' %}"></script>
   <style>{% include "app/components/wrapped_styles.html" %}</style>
   <link rel="stylesheet" href="{% static 'css/music.css' %}{% get_static_file_mtime 'css/music.css' %}">
 {% endblock %}

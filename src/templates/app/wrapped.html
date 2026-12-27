@@ -6,7 +6,7 @@
 {% block extra_head %}
   <link rel="stylesheet" href="{% static 'css/music.css' %}{% get_static_file_mtime 'css/music.css' %}">
   <style>{% include "app/components/wrapped_styles.html" %}</style>
-  {% if data.activity_count %}
+  {% if data.activity_count or data.music %}
     <script defer src="{% static 'js/wrapped.js' %}{% get_static_file_mtime 'js/wrapped.js' %}"></script>
   {% endif %}
 {% endblock extra_head %}
@@ -175,7 +175,7 @@
           {% if data.milestones %}
             {% include "app/components/wrapped_milestones.html" with rows=data.milestones only %}
           {% endif %}
-          <section class="scene finale" data-wrapped-slide>
+          <section class="scene finale" data-wrapped-slide x-data="wrappedCard">
             <div class="final-copy">
               <p class="eyebrow">Yamtrack Wrapped · {{ year|unlocalize }}</p>
               <h2>Your year at a glance</h2>
@@ -189,13 +189,7 @@
                   <p>Combined time<strong>{{ total_time }}</strong></p>
                 {% endif %}
               </div>
-              <div class="wrap-actions" :class="{ 'has-share': canShare }" x-cloak>
-                <a class="wrap-action" x-show="cardUrl" :href="cardUrl" download="Yamtrack-Wrapped-{{ year|unlocalize }}.png">Download PNG <span aria-hidden="true">↓</span></a>
-                <button class="wrap-action secondary" type="button" x-show="canShare" @click="share()">Share</button>
-                <button class="wrap-action" type="button" x-show="!preparing && !cardUrl" @click="prepare()">Retry</button>
-                <button type="button" class="wrap-action secondary" @click="show(0)">Replay <span aria-hidden="true">↻</span></button>
-              </div>
-              <p class="note" role="status" x-cloak x-text="message"></p>
+              {% include "app/components/wrapped_actions.html" with year=year only %}
             </div>
             <img class="wrap-card" x-show="cardUrl" x-cloak :src="cardUrl || null" alt="Preview of your downloadable Yamtrack Wrapped card">
           </section>

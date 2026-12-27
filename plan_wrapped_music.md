@@ -72,7 +72,11 @@ Pruebas locales con el JSON de 2026 en Chromium de escritorio y WebKit móvil si
 
 ## Bloque 5 · Tarjeta musical
 
-- [ ] Crear una sexta pantalla con tarjeta vertical 9:16 descargable. Incluir tiempo, favoritos y sesiones. Revisar la exportación con imágenes externas y sin ellas.
+- [x] Crear una sexta pantalla con tarjeta vertical 9:16 descargable. Incluir tiempo, favoritos y sesiones. Revisar la exportación con imágenes externas y sin ellas.
+
+La tarjeta se genera en el navegador al entrar en el capítulo «Your music card», incluida la vista previa de importación. El PNG de 1080 × 1920 incluye tiempo, reproducciones, canciones, sesiones, artista y canción del año, perfil y racha cuando están disponibles. Si el navegador admite compartir archivos aparece también «Share».
+
+Pruebas con Chromium y WebKit móvil simulado. Se descargó el PNG con el histórico de 2026 y se alternó con la tarjeta general. Se probaron imágenes externas simuladas con CORS permitido y denegado. En ausencia de imágenes exportables se usan la inicial del artista y una nota musical.
 
 ## Bloque 6 · Publicación y revisión
 
