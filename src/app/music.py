@@ -37,7 +37,7 @@ def track_url(uri):
 
 
 def listens(user, start=None, end=None):
-    rows = SpotifyListen.objects.filter(user=user)
+    rows = SpotifyListen.objects.filter(user=user).exclude(UNKNOWN_LENGTH, ms_played=0)
     if start:
         rows = rows.filter(ended_at__gte=start)
     if end:
@@ -142,27 +142,77 @@ def _entries(top, fields, metric, annual):
     ]
 
 
+def _track_rankings(rows, result, annual):
+    """Match unlabelled plays only when one Spotify URI fits the title and artist."""
+    fields = ("title", "artist", "uri")
+    if annual:
+        rows = rows.annotate(month=TruncMonth("ended_at"))
+    keys = ("month", *fields) if annual else fields
+    grouped = list(rows.exclude(title="").values(*keys).annotate(
+        ms=Sum(TRACK_TIME), plays=Count("pk"),
+    ).order_by(*keys))
+    identities = defaultdict(set)
+    labels = {}
+    for row in grouped:
+        if row["uri"]:
+            name = row["title"].strip().casefold()
+            artist = row["artist"].strip().casefold()
+            if artist:
+                identities[name, artist].add(row["uri"])
+                identities[name, artist.split(", ")[0]].add(row["uri"])
+            labels.setdefault(row["uri"], row)
+
+    def combine(records):
+        totals = {}
+        for row in records:
+            name = row["title"].strip().casefold(), row["artist"].strip().casefold()
+            matches = identities.get(name, ())
+            uri = row["uri"] or (next(iter(matches)) if len(matches) == 1 else "")
+            identity = uri or name
+            if identity not in totals:
+                totals[identity] = dict(labels.get(uri, row), ms=0, plays=0)
+            totals[identity]["ms"] += row["ms"]
+            totals[identity]["plays"] += row["plays"]
+        return totals.values()
+
+    def top(records, metric):
+        winners = nsmallest(5, records, key=lambda r: (-r[metric], *(r[k] for k in fields)))
+        return _entries(winners, fields, metric, annual)
+
+    tracks = combine(grouped)
+    result["tracks"] = len(tracks)
+    for metric, categories in result["rankings"].items():
+        categories["Tracks"] = top(tracks, metric)
+    if annual:
+        result["months"] = []
+        for month, records in groupby(grouped, key=lambda row: row["month"]):
+            monthly = combine(records)
+            result["months"].append({
+                "name": month.strftime("%B"), "ms": top(monthly, "ms"), "plays": top(monthly, "plays"),
+            })
+
+
+def comparable_periods(user, start, end):
+    """Require activity in the first and last month of each comparison window."""
+    for offset in (0, 1):
+        first = start - relativedelta(years=offset)
+        stop = end - relativedelta(years=offset)
+        margin = min(timedelta(days=30), (stop - first) / 3)
+        rows = listens(user, first, stop)
+        if not rows.filter(ended_at__lt=first + margin).exists() or not rows.filter(
+            ended_at__gte=stop - margin
+        ).exists():
+            return False
+    return True
+
+
 def _annual_details(user, rows, start, end, result):
     from integrations.spotify import track_covers
 
-    fields = ("title", "artist", "uri")
-    grouped = (
-        rows.exclude(title="").annotate(month=TruncMonth("ended_at"))
-        .values("month", *fields).annotate(ms=Sum(TRACK_TIME), plays=Count("pk"))
-        .order_by("month", *fields)
-    )
-    # One grouped query for both monthly rankings, keeping only the winners.
-    months = []
     entries = [row for groups in result["rankings"].values() for row in groups["Tracks"]]
-    for month, rows_in_month in groupby(grouped.iterator(), key=lambda row: row["month"]):
-        tracks = list(rows_in_month)
-        winners = {"name": month.strftime("%B")}
-        for metric in ("ms", "plays"):
-            top = nsmallest(5, tracks, key=lambda row: -row[metric])
-            winners[metric] = _entries(top, fields, metric, True)
-            entries.extend(winners[metric])
-        months.append(winners)
-    result["months"] = months
+    for month in result["months"]:
+        entries.extend(month["ms"])
+        entries.extend(month["plays"])
     # A different track on the same album may still have artwork in the cache.
     albums = [row for groups in result["rankings"].values() for row in groups["Albums"]]
     album_tracks = defaultdict(list)
@@ -178,6 +228,8 @@ def _annual_details(user, rows, start, end, result):
         keys = album_tracks[row["name"], row["artist"]]
         row["cover"] = next((covers[key] for key in keys if key in covers), "")
 
+    if not comparable_periods(user, start, end):
+        return
     previous = listens(user, start - relativedelta(years=1), end - relativedelta(years=1))
     totals = previous.aggregate(ms=Sum(TRACK_TIME), plays=Count("pk"))
     if totals["plays"]:
@@ -228,17 +280,17 @@ def summary(user, start, end, *, annual=False, listening_sessions=None):
         "time": duration(totals["ms"]), "minutes": totals["ms"] // 60000,
         "plays": totals["plays"], "provisional": totals["provisional"],
         "first": first.isoformat(), "last": last.isoformat(),
-        "tracks": rows.values("title", "artist", "uri").distinct().count(),
         "artists": rows.exclude(artist="").values("artist").distinct().count(),
         "albums": rows.exclude(album="").values("album", "artist").distinct().count(),
     }
     categories = {
-        "Tracks": ("title", "artist", "uri"), "Artists": ("artist",), "Albums": ("album", "artist"),
+        "Artists": ("artist",), "Albums": ("album", "artist"),
     }
     result["rankings"] = {
-        metric: {name: _rank(rows, fields, metric, annual) for name, fields in categories.items()}
+        metric: {"Tracks": [], **{name: _rank(rows, fields, metric, annual) for name, fields in categories.items()}}
         for metric in ("plays", "ms")
     }
+    _track_rankings(rows, result, annual)
     if annual:
         result.update(_trend(rows, first, last, annual=True))
         result["ms"] = totals["ms"]

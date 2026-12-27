@@ -303,7 +303,7 @@ def get_consumption_querysets(user):
 
 
 def _statistics_sources(user):
-    return (*get_consumption_querysets(user), (SpotifyListen.objects.filter(user=user), "ended_at"))
+    return (*get_consumption_querysets(user), (music.listens(user), "ended_at"))
 
 
 def get_user_media(user, start_date, end_date, *, listening_sessions=None):

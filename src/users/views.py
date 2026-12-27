@@ -13,9 +13,8 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_celery_beat.models import PeriodicTask
 
 from app.models import AnnualWrapped, Item, MediaTypes
-from app.music import TRACK_TIME
+from app.music import TRACK_TIME, listens
 from integrations import spotify
-from integrations.models import SpotifyListen
 from users.forms import NotificationSettingsForm, PasswordChangeForm, UserUpdateForm
 
 logger = logging.getLogger(__name__)
@@ -269,7 +268,7 @@ def integrations(request):
 def import_data(request):
     """Render the import data settings page."""
     import_tasks = request.user.get_import_tasks()
-    music = SpotifyListen.objects.filter(user=request.user).aggregate(
+    music = listens(request.user).aggregate(
         first=Min("ended_at"), last=Max("ended_at"), ms=Sum(TRACK_TIME),
         plays=Count("id"),
     )

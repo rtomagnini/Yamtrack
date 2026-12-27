@@ -6,6 +6,7 @@
     <strong class="music-time">{% if music.provisional %}≈ {% endif %}{{ music.time }}</strong>
     {% if music.provisional %}<p class="note">Full track length unavailable for {{ music.provisional }} play{{ music.provisional|pluralize }}.</p>{% endif %}
     <p>{{ music.plays|intcomma }} plays · {{ music.tracks|intcomma }} tracks · {{ music.artists|intcomma }} artists</p>
+    {% if music.first and music.last %}<p class="note">First and last plays ? {{ music.first }} ? {{ music.last }}</p>{% endif %}
     {% if music.sessions %}
       <p class="note">{{ music.sessions|intcomma }} session{{ music.sessions|pluralize }} · {{ music.average_session }} on average · {{ music.plays_per_session }} plays per session</p>
       <p class="note">Longest session · {{ music.longest_session }}</p>
@@ -40,8 +41,10 @@
       </div>
     </div>
     <div class="music-tabs" role="group" aria-label="Music category">
-      {% for name in music.rankings.ms %}
+      {% for name, entries in music.rankings.ms.items %}
+        {% if entries %}
         <button type="button" @click="category='{{ name }}'" :aria-pressed="category === '{{ name }}'">{{ name }}</button>
+        {% endif %}
       {% endfor %}
     </div>
     {% if music.months %}

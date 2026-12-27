@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 
-from app import statistics
+from app import music, statistics
 from app.models import Game, GameSession, Item, MediaTypes, Sources, Status
 from app.wrapped import generate_wrapped
 from integrations.imports.spotify import import_rows, save_recent
@@ -112,3 +112,49 @@ def test_music_pages_and_published_recap(client, django_user_model):
         assert recap.data["music"]["plays"] == 2
         client.force_login(other)
         assert client.get(url).status_code == 404
+
+
+def test_music_coverage_and_zero_time(django_user_model):
+    from datetime import UTC, datetime
+
+    user = django_user_model.objects.create_user(username="coverage")
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    end = datetime(2026, 12, 28, tzinfo=UTC)
+    row = {"trackName": "Song", "artistName": "Singer", "msPlayed": 30000}
+    import_rows([
+        dict(row, endTime="2025-12-22 12:00"),
+        dict(row, endTime="2025-01-03 12:00", msPlayed=0),
+        dict(row, endTime="2026-01-03 12:00"),
+        dict(row, endTime="2026-07-01 12:00", msPlayed=0),
+        dict(row, endTime="2026-12-20 12:00"),
+    ], user.pk)
+    summary = music.summary(user, start, end, annual=True)
+    assert "previous" not in summary
+    assert summary["plays"] == summary["sessions"] == 2
+    assert summary["ms"] == 60000
+    import_rows([dict(row, endTime="2025-01-04 12:00")], user.pk)
+    assert music.summary(user, start, end, annual=True)["previous"]["plays"] == 2
+
+
+def test_music_rankings_resolve_only_unique_matches(django_user_model):
+    from datetime import UTC, datetime
+
+    user = django_user_model.objects.create_user(username="matched")
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    end = datetime(2026, 12, 28, tzinfo=UTC)
+    import_rows([{"endTime": "2026-02-01 12:00", "trackName": "song",
+                  "artistName": "Singer", "msPlayed": 40000}], user.pk)
+    api = {"name": "Song", "artists": "Singer", "album": "Album", "duration_ms": 180000}
+    save_recent([dict(api, id="abc", played=datetime(2026, 2, 2, tzinfo=UTC))], user.pk)
+    for annual in (True, False):
+        summary = music.summary(user, start, end, annual=annual)
+        assert summary["tracks"] == 1
+        assert summary["plays"] == 2
+        assert summary["time"] == "3 min 40 s"
+        assert summary["rankings"]["plays"]["Tracks"][0]["url"].endswith("/abc")
+        if annual:
+            assert summary["months"][0]["ms"][0]["plays"] == 2
+    save_recent([dict(api, id="xyz", played=datetime(2026, 2, 3, tzinfo=UTC))], user.pk)
+    summary = music.summary(user, start, end, annual=True)
+    assert summary["tracks"] == 3
+    assert summary["plays"] == 3

@@ -102,6 +102,8 @@ def annual_comparison(user, end, current, active_days):
     rows = []
     for key, label in METRICS.items():
         before, now = previous[key], current.get(key, 0)
+        if key == "music" and not music.comparable_periods(user, music.midnight(end.date().replace(month=1, day=1)), end):
+            continue
         if before or now:
             rows.append(_row(label, before, now, duration=key is GameSession))
     if not rows:
