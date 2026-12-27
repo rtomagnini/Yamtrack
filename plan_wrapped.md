@@ -37,6 +37,14 @@ Objetivo: contar el año con historias breves y datos personales, fáciles de le
 - [x] Navegación táctil, selector móvil, atajos de teclado, contraste y movimiento reducido. Evitar repetir el ranking de series y conservar los resúmenes antiguos.
 - [x] Tarjeta final PNG de 1080 × 1920 con vista previa, descarga y menú nativo de compartir cuando esté disponible. La genera el navegador con los datos del resumen. Usar iniciales si las portadas faltan o no permiten exportación.
 
+## Bloque 7 · Lanzamiento de Wrapped 2026
+
+- [x] GitHub Actions construyó y publicó la imagen de 0.26.12.RT para el commit `a86395da`. Pasaron las 78 pruebas locales de Wrapped, música, estadísticas y Spotify.
+- [x] El 27 de diciembre se ejecutó el cálculo nuevo en memoria en K10 sobre PostgreSQL en modo de solo lectura. Los doce meses sumaron el total anual parcial. El ensayo tardó 2,86 segundos con las consultas externas bloqueadas y sin resolver categorías de YouTube ni portadas de Spotify. Solo existía el resumen publicado de 2025.
+- [ ] Desplegar 0.26.12.RT en K10 antes del 28 de diciembre a las 03:15 de Madrid. La versión 0.26.11.RT todavía aplica el corte de diciembre. La generación automática conserva cualquier resumen ya publicado.
+- [ ] Tras el despliegue, confirmar la versión en el contenedor, la migración 0076 y el arranque de Celery y Beat. Comprobar que 2026 sigue pendiente y 2025 se abre correctamente.
+- [ ] El 1 de enero de 2027, después de la ejecución de las 03:15, comprobar que el resumen de 2026 incluye el 31 de diciembre, las categorías de YouTube y la música. Si falla la generación, la tarea diaria vuelve a buscar resúmenes pendientes.
+
 ## Verificación por bloque
 
 Probar con datos sintéticos y una vista previa local. Comprobar que abrir el resumen no requiere consultar proveedores ni recalcular el historial. Hacer un commit por bloque y mantener este plan actualizado.
