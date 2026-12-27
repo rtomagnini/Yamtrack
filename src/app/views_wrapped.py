@@ -13,39 +13,6 @@ from app.models import AnnualWrapped
 from app.wrapped import featured_year, publication_date
 
 
-def _share_card(data, year, total_time):
-    """Expose just the content needed to draw the personal card in the browser."""
-    favorites = data.get("favorites", [])[:3]
-    if not favorites:
-        favorites = [
-            {
-                "label": group["label"],
-                "title": row["title"],
-                "image": row.get("image"),
-                "value": row.get("time") or f"{row.get('count', 0)} logged",
-            }
-            for group in data.get("counts", [])
-            for row in group.get("top", [])[:1]
-        ][:3]
-    runs = (data.get("series") or {}).get("marathons", [])
-    return {
-        "year": year,
-        "total": total_time,
-        "has_music": bool(data.get("music")),
-        "days": data.get("active_days", 0),
-        "activities": data.get("activity_count", 0),
-        "streak": data.get("longest_streak", 0),
-        "favorites": [
-            {key: item.get(key) or "" for key in ("label", "title", "image", "value")}
-            for item in favorites
-        ],
-        "profile": (data.get("habits") or {}).get("name"),
-        "marathon": runs[0]["title"] if runs else "",
-        "episodes": runs[0]["count"] if runs else 0,
-        "peak": data.get("peak_month", ""),
-    }
-
-
 FORMATS = {
     "tv": ("TV Shows", "#ae9bff"),
     "movie": ("Movies", "#ffcf70"),
@@ -54,6 +21,68 @@ FORMATS = {
     "book": ("Reading", "#ff9ee2"),
     "music": ("Music", "#62efbd"),
 }
+
+
+def _card_favorites(data):
+    """Prioritize one highlight per format, keeping the card free of private fields."""
+    choices = []
+    kinds = {"Most-watched show": "tv", "Most-watched channel": "youtube", "Most-played game": "game"}
+
+    def add(kind, label, title, image, value):
+        if title and not any(row["title"] == title and row["image"] == (image or "") for row in choices):
+            choices.append({
+                "kind": kind, "color": FORMATS.get(kind, ("", "#ffcf70"))[1],
+                "label": label, "title": title, "image": image or "", "value": value,
+            })
+
+    favorites = data.get("favorites", [])
+    for row in favorites:
+        if row["label"] in kinds:
+            add(kinds[row["label"]], row["label"], row["title"], row.get("image"), row.get("value", ""))
+
+    rankings = (data.get("music") or {}).get("rankings", {}).get("ms", {})
+    artists = rankings.get("Artists") or []
+    if artists:
+        artist = artists[0]
+        add("music", "Top artist", artist["name"], artist.get("cover"), artist.get("time", ""))
+    films = (data.get("cinema") or {}).get("rated", [])
+    if films:
+        film = films[0]
+        add("movie", "Top movie", film["title"], film.get("image"), f"{film['score']} / 10")
+    for row in favorites:
+        if row["label"] not in kinds:
+            add("rating", row["label"], row["title"], row.get("image"), row.get("value", ""))
+    if ranks := rankings.get("Tracks"):
+        track = ranks[0]
+        add("music", "Top track", track["name"], track.get("cover"), track.get("time", ""))
+    for group in data.get("counts", []):
+        if not group.get("top") or len(choices) >= 4:
+            continue
+        row = group["top"][0]
+        kind = {"Movies watched": "movie", "Episodes watched": "tv", "Play sessions": "game",
+                "YouTube videos watched": "youtube"}.get(group["label"], "book")
+        if not any(choice["kind"] == kind for choice in choices):
+            add(kind, group["label"], row["title"], row.get("image"),
+                row.get("time") or f"{row.get('count', 0)} logged")
+    return choices[:4]
+
+
+def _share_card(data, year, breakdown):
+    """Expose just the content needed to draw the personal card in the browser."""
+    runs = (data.get("series") or {}).get("marathons", [])
+    return {
+        "year": year,
+        "total": breakdown.get("total", ""),
+        "slices": [{"color": row["color"], "share": row["share"]} for row in breakdown.get("rows", [])],
+        "days": data.get("active_days", 0),
+        "activities": data.get("activity_count", 0),
+        "streak": data.get("longest_streak", 0),
+        "favorites": _card_favorites(data),
+        "profile": (data.get("habits") or {}).get("name"),
+        "marathon": runs[0]["title"] if runs else "",
+        "episodes": runs[0]["count"] if runs else 0,
+        "peak": data.get("peak_month", ""),
+    }
 
 
 def _monthly_chart(data):
@@ -226,7 +255,7 @@ def render_recap(request, recap, year, *, archive=None, review=None):
             "recap": recap,
             "review": review,
             "data": data,
-            "share_card": _share_card(data, year, total_time),
+            "share_card": _share_card(data, year, breakdown),
             **_chapters(data),
             "total_time": total_time,
             "breakdown": breakdown,

@@ -193,19 +193,19 @@
             <div class="final-copy">
               <p class="eyebrow">Yamtrack Wrapped · {{ year|unlocalize }}</p>
               <h2>Your year at a glance</h2>
+              {% if share_card.profile %}<p class="final-profile">✦ {{ share_card.profile }}</p>{% endif %}
               <div class="facts">
+                {% if total_time %}<p>Combined time<strong>{{ total_time }}</strong></p>{% endif %}
+                <p>Activities<strong>{{ data.activity_count|intcomma }}</strong></p>
                 <p>Active days<strong>{{ data.active_days|intcomma }}</strong></p>
                 <p>Longest streak<strong>{{ data.longest_streak }} day{{ data.longest_streak|pluralize }}</strong></p>
-                <p>Estimated watch time<strong>{{ data.estimated_time }}</strong></p>
-                <p>Play and reading time<strong>{{ data.recorded_time }}</strong></p>
-                {% if data.music %}
-                  <p>Music<strong>{{ data.music.time }}</strong></p>
-                  <p>Combined time<strong>{{ total_time }}</strong></p>
-                {% endif %}
               </div>
               {% include "app/components/wrapped_actions.html" with year=year only %}
             </div>
-            <img class="wrap-card" x-show="cardUrl" x-cloak :src="cardUrl || null" alt="Preview of your downloadable Yamtrack Wrapped card">
+            <div class="final-preview">
+              <img class="wrap-card" x-show="cardUrl" x-cloak :src="cardUrl || null"
+                   alt="Wrapped {{ year|unlocalize }}{% for row in share_card.favorites %} · {{ row.label }} · {{ row.title }}{% endfor %}">
+            </div>
           </section>
         </div>
       </div>

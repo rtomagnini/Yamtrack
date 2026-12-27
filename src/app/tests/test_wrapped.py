@@ -26,7 +26,7 @@ from app.models import (
 )
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
-from app.views_wrapped import _monthly_chart, _time_breakdown
+from app.views_wrapped import _card_favorites, _monthly_chart, _time_breakdown
 from app.wrapped import generate_wrapped
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
@@ -830,6 +830,23 @@ def test_time_breakdown_handles_short_listens_and_missing_category_totals():
     assert [r["label"] for r in rows] == ["Games & reading", "Watch time", "Music"]
     assert rows[-1]["time"] == "30 s"
     assert _time_breakdown({"music": {"ms": 30000}}, 365)["total"] == "30 s"
+
+
+def test_card_combines_four_formats_and_handles_sparse_years():
+    artist = {"name": "Artist", "cover": "https://example.com/portrait", "time": "8 h", "uri": "private"}
+    music = {"rankings": {"ms": {"Artists": [artist]}}}
+    favorites = [
+        {"label": label, "title": label, "value": "10", "notes": "private"}
+        for label in ("Most-watched show", "Most-watched channel", "Most-played game", "Highest-rated title")
+    ]
+    rows = _card_favorites({"music": music, "favorites": favorites})
+    assert [row["kind"] for row in rows] == ["tv", "youtube", "game", "music"]
+    assert len({row["color"] for row in rows}) == 4
+    assert rows[-1]["image"] == artist["cover"]
+    assert "private" not in str(rows)
+    assert _card_favorites({"music": music}) == [rows[-1]]
+    assert _card_favorites({}) == []
+    assert _card_favorites({"cinema": {"rated": [{"title": "Film", "score": "9"}]}})[0]["value"] == "9 / 10"
 
 
 def test_card_uses_snapshot_and_escapes_titles(client, django_user_model):

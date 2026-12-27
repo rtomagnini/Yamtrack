@@ -131,61 +131,119 @@
   }
 
   function drawSummary({ctx, text, panel}, data, images) {
-    const bg = ctx.createLinearGradient(0, 0, 800, 1920);
-    bg.addColorStop(0, '#1b1241');
-    bg.addColorStop(.28, '#6131c6');
-    bg.addColorStop(.62, '#261643');
-    bg.addColorStop(1, '#100f23');
+    const bg = ctx.createLinearGradient(0, 0, 420, 1920);
+    bg.addColorStop(0, '#301774');
+    bg.addColorStop(.24, '#632bd4');
+    bg.addColorStop(.5, '#251847');
+    bg.addColorStop(.8, '#18132d');
+    bg.addColorStop(1, '#323064');
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.strokeStyle = '#d9c6ff55';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 21; i++) {
+    ctx.fillRect(0, 0, 1080, 1920);
+
+    // A fan of tilted rings echoes the opening slide.
+    ctx.save();
+    ctx.translate(922, 214);
+    ctx.rotate(.55);
+    for (let i = 0; i < 16; i++) {
       ctx.beginPath();
-      ctx.ellipse(975, 312, 122 + i * 18, 210 + i * 24, .81, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 80 + i * 17, 162 + i * 22, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = i === 6 ? '#b1ffed' : '#cbb4ff77';
+      ctx.lineWidth = i === 6 ? 9 : 3;
       ctx.stroke();
     }
-    text('Yamtrack', 70, 116, 56);
-    text('W R A P P E D', 69, 187, 34, pale);
-    text(data.year, 54, 457, 305, lime);
+    ctx.restore();
+    function spark(x, y, radius, color) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.quadraticCurveTo(x, y, x, y + radius);
+      ctx.quadraticCurveTo(x, y, x - radius, y);
+      ctx.quadraticCurveTo(x, y, x, y - radius);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    spark(902, 229, 107, lime);
+    spark(770, 120, 35, white);
+    spark(1002, 336, 46, '#ffb9cf');
+    text('Yamtrack', 70, 134, 58);
+    text('W R A P P E D', 72, 196, 33, pale);
+    text(data.year, 54, 437, 264, lime, 692, 900, true);
+
+    panel(48, 504, 984, 412, 56, '#100b2bc9');
     const total = data.total || data.activities.toLocaleString('en');
-    text(total, 70, 633, total.length > 11 ? 104 : 132);
-    const timeLabel = data.has_music ? 'Watch, play, reading & music time' : 'Combined watch, play & reading time';
-    text(data.total ? timeLabel : 'Activities logged', 75, 698, 39, pale, 940, 500);
-    panel(64, 770, 952, 196, 40, '#150d35ad');
-    const stats = [[data.days, 'Active days'], [data.streak, 'Day streak'], [data.activities, 'Activities']];
+    text(data.total ? 'COMBINED TIME' : 'ACTIVITIES LOGGED', 88, 578, 31, pale);
+    text(total, 80, 700, 126, white, 910, 850, true);
+    let left = 88;
+    for (const slice of data.slices) {
+      const width = 904 * slice.share / 100;
+      if (width > 3) panel(left, 738, width - 3, 14, 7, slice.color);
+      left += width;
+    }
+    if (!data.slices.length) panel(88, 738, 904, 5, 2, '#ffffff40');
+    const stats = [[data.days, 'Active days'], [data.streak, 'Day streak']];
+    if (data.total) stats.push([data.activities, 'Activities']);
     stats.forEach(([value, name], i) => {
-      const x = 106 + i * 306;
-      text(value.toLocaleString('en'), x, 866, 66, lime, 275);
-      text(name, x, 921, 32, pale, 275, 600);
+      const x = 88 + i * 930 / stats.length;
+      text(value.toLocaleString('en'), x, 832, 62, lime, 280, 800, true);
+      text(name, x, 880, 33, pale, 280, 600);
     });
+
     const rows = data.favorites;
-    const step = 590 / Math.max(rows.length, 1);
+    const step = 688 / Math.max(1, rows.length);
     rows.forEach((row, i) => {
-      const y = 1005 + i * step + (step - 164) / 2;
-      const image = images[i];
+      const y = 948 + i * step;
+      const size = Math.min(196, step - 38);
+      const round = row.kind === 'music' || row.kind === 'youtube';
+      const w = round ? size : size * .72;
+      const mid = y + (step - 14) / 2;
+      const x = 80 + Math.min(size, 170) / 2;
+      const accent = row.color;
+      panel(50, y, 980, step - 14, 34, accent + '17');
       ctx.save();
-      panel(70, y, 132, 164, 20, ['#623caa', '#235770', '#87395b'][i]);
+      panel(x - w / 2, mid - size / 2, w, size, round ? size / 2 : 16, accent);
       ctx.clip();
+      const image = images[i];
       if (image) {
-        const scale = Math.max(132 / image.naturalWidth, 164 / image.naturalHeight);
-        const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
-        ctx.drawImage(image, 136 - w / 2, y + 82 - h / 2, w, h);
+        const scale = Math.max(w / image.naturalWidth, size / image.naturalHeight);
+        const iw = image.naturalWidth * scale, ih = image.naturalHeight * scale;
+        ctx.drawImage(image, x - iw / 2, mid - ih / 2, iw, ih);
       } else {
         ctx.textAlign = 'center';
-        text(Array.from(row.title)[0] || '★', 136, y + 108, 76);
+        text(Array.from(row.title)[0].toUpperCase(), x, mid + 24, 72, '#18132d', w - 8);
       }
       ctx.restore();
-      text(row.label.toUpperCase(), 240, y + 36, 29, pale, 770, 600);
-      text(row.title, 238, y + 101, 51, white, 770);
-      text(row.value, 240, y + 154, 36, lime, 770, 600);
+      const tx = x + w / 2 + 32;
+      const titleWidth = 990 - tx;
+      ctx.font = '800 50px Inter, Arial, sans-serif';
+      const wrap = ctx.measureText(row.title).width > titleWidth;
+      const labelY = mid - (wrap ? 39 : 19);
+      ctx.textAlign = 'right';
+      text(row.value, 991, labelY, 31, pale, 320, 650);
+      ctx.textAlign = 'left';
+      text(row.label.toUpperCase(), tx, labelY, 29, accent, 650 - tx, 750, true);
+      if (wrap) {
+        ctx.font = '800 40px Inter, Arial, sans-serif';
+        const words = row.title.split(/\s+/);
+        let line = words.shift();
+        while (words.length && ctx.measureText(line + ' ' + words[0]).width <= titleWidth) {
+          line += ' ' + words.shift();
+        }
+        text(line, tx, mid + (words.length ? 9 : 26), 40, white, titleWidth);
+        if (words.length) text(words.join(' '), tx, mid + 55, 40, white, titleWidth);
+      } else {
+        text(row.title, tx, mid + 45, 50, white, titleWidth);
+      }
     });
-    panel(64, 1640, 952, 3, 1, '#ffffff40');
-    if (data.profile) text(data.profile, 70, 1742, 70, lime);
-    else text('My year in media', 70, 1742, 64, lime);
+    if (!rows.length) {
+      spark(540, 1260, 190, lime);
+      spark(748, 1096, 62, pale);
+      spark(326, 1380, 44, '#ffb9cf');
+    }
+    spark(105, 1733, 44, lime);
+    text(data.profile || 'My year in media', 173, 1749, 68, lime, 835);
     const footer = data.marathon ? data.episodes + ' in a row · ' + data.marathon
       : data.peak ? 'Peak month · ' + data.peak : 'Yamtrack Wrapped · ' + data.year;
-    text(footer, 72, 1816, 40, white, 930, 600);
+    text(footer, 176, 1813, 36, white, 826, 600);
   }
 
   document.addEventListener('alpine:init', () => Alpine.data('wrappedCard', () => ({
