@@ -672,7 +672,10 @@ class IntegrationTest(StaticLiveServerTestCase):
             expect(page.locator(".media-tracking-status")).to_have_text("Completed")
             page.get_by_role("link", name="TV Shows", exact=True).click()
             page.get_by_role("link", name="Table View").click()
-            expect(page.locator("tbody")).to_contain_text("62")
+            expect(page.locator("tbody")).to_contain_text("Breaking Bad")
+            show_tracker = TV.objects.get(user=self.user, item__media_id="1396")
+            self.assertEqual(show_tracker.progress, 0)
+            self.assertIsNone(show_tracker.end_date)
 
     @patch("app.providers.services.get_media_metadata", return_value={"max_progress": 100})
     def test_manga_reading_sessions_from_home(self, _provider):

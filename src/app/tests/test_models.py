@@ -19,6 +19,7 @@ from app.models import (
     MediaTypes,
     Movie,
     Season,
+    SkippedEpisode,
     Sources,
     Status,
 )
@@ -1210,8 +1211,17 @@ class TVStatusTests(TestCase):
         self.assertFalse(self.season2.episodes.exists())
 
     @patch("app.models.providers.services.get_media_metadata")
-    def test_completed_status_creates_all_seasons(self, mock_get_metadata):
-        """Test setting status to COMPLETED creates all seasons."""
+    def test_completed_status_closes_seasons_without_adding_watches(self, mock_get_metadata):
+        """Closing a show preserves watches, skips and untouched seasons' progress."""
+        watched_at = datetime(2023, 5, 1, 19, 30, tzinfo=UTC)
+        episode_item = Item.objects.create(
+            media_id="123", source=Sources.TMDB, media_type=MediaTypes.EPISODE,
+            season_number=1, episode_number=1, title="Pilot",
+        )
+        Episode.objects.bulk_create([
+            Episode(related_season=self.season1, item=episode_item, end_date=watched_at),
+        ])
+        SkippedEpisode.objects.create(season=self.season1, episode_number=2)
         mock_metadata = {
             "max_progress": 10,
             "related": {
@@ -1224,17 +1234,17 @@ class TVStatusTests(TestCase):
             "season/1": {
                 "image": "http://example.com/image.jpg",
                 "season_number": 1,
-                "episodes": [{"episode_number": 1}] * 10,
+                "episodes": [{"episode_number": n} for n in range(1, 11)],
             },
             "season/2": {
                 "image": "http://example.com/image.jpg",
                 "season_number": 2,
-                "episodes": [{"episode_number": 1}] * 10,
+                "episodes": [{"episode_number": n} for n in range(1, 11)],
             },
             "season/3": {
                 "image": "http://example.com/image.jpg",
                 "season_number": 3,
-                "episodes": [{"episode_number": 1}] * 10,
+                "episodes": [{"episode_number": n} for n in range(1, 11)],
             },
         }
         mock_get_metadata.return_value = mock_metadata
@@ -1249,9 +1259,15 @@ class TVStatusTests(TestCase):
             3,
         )
 
-        # Verify episodes were created for each season
-        for season in self.tv.seasons.all():
-            self.assertTrue(season.episodes.exists())
+        self.tv.refresh_from_db()
+        self.assertEqual(self.tv.status, Status.COMPLETED)
+        self.assertEqual(self.tv.progress, 1)
+        self.assertEqual(self.tv.end_date, watched_at)
+        self.assertEqual(self.season1.skipped_episodes.get().episode_number, 2)
+        self.assertEqual(
+            list(Episode.objects.filter(related_season__related_tv=self.tv).values_list("item_id", "end_date")),
+            [(episode_item.pk, watched_at)],
+        )
 
     def test_dropped_status_marks_in_progress_seasons_dropped(self):
         """Test setting status to DROPPED marks in-progress seasons as dropped."""

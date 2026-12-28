@@ -17,7 +17,6 @@ from django.db.models import (
     Count,
     F,
     IntegerField,
-    Max,
     OuterRef,
     Prefetch,
     Q,
@@ -1441,7 +1440,7 @@ class TV(Media):
         return max(dates) if dates else None
 
     def _completed(self):
-        """Create remaining seasons and episodes for a TV show."""
+        """Close released seasons without recording any episode watches."""
         # Skip completion logic for YouTube and Manual sources
         if self.item.source in [Sources.YOUTUBE.value, Sources.MANUAL.value]:
             return
@@ -1458,7 +1457,6 @@ class TV(Media):
 
         seasons_to_create = []
         seasons_to_update = []
-        episodes_to_create = []
 
         season_numbers = [
             season["season_number"]
@@ -1516,15 +1514,6 @@ class TV(Media):
 
         bulk_create_with_history(seasons_to_create, Season)
         bulk_update_with_history(seasons_to_update, Season, ["status"])
-
-        for season_instance in seasons_to_create + seasons_to_update:
-            season_metadata = tv_with_seasons_metadata[
-                f"season/{season_instance.item.season_number}"
-            ]
-            episodes_to_create.extend(
-                season_instance.get_remaining_eps(season_metadata),
-            )
-        bulk_create_with_history(episodes_to_create, Episode)
 
     def _mark_in_progress_seasons_as_dropped(self):
         """Mark all in-progress seasons as dropped."""
@@ -1882,34 +1871,6 @@ class Season(Media):
             logger.info("%s did not exist, it was created successfully.", tv)
 
         return tv
-
-    def get_remaining_eps(self, season_metadata):
-        """Build watch records for the whole-series completion flow."""
-        latest_watched_ep_num = Episode.objects.filter(related_season=self).aggregate(
-            latest_watched_ep_num=Max("item__episode_number"),
-        )["latest_watched_ep_num"]
-
-        if latest_watched_ep_num is None:
-            latest_watched_ep_num = 0
-
-        episodes_to_create = []
-        now = timezone.now().replace(second=0, microsecond=0)
-
-        # Create Episode objects for the remaining episodes
-        for episode in reversed(season_metadata["episodes"]):
-            if episode["episode_number"] <= latest_watched_ep_num:
-                break
-
-            item = self.get_episode_item(episode["episode_number"], season_metadata)
-
-            episode_db = Episode(
-                related_season=self,
-                item=item,
-                end_date=now,
-            )
-            episodes_to_create.append(episode_db)
-
-        return episodes_to_create
 
     def get_episode_item(self, episode_number, season_metadata=None):
         """Get the episode item instance, create it if it doesn't exist."""
