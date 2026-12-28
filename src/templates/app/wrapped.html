@@ -50,6 +50,7 @@
         <nav class="wrap-controls" hidden :hidden="!slides.length" aria-label="Wrapped chapters">
           <button type="button" aria-label="Previous" @click="show(index - 1)" :disabled="index === 0">←</button>
           <button type="button" class="wrap-picker" aria-label="Browse chapters" aria-haspopup="dialog"
+                  :data-palette="chapters[index]?.category"
                   @click="$refs.chapters.showModal()">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
               <path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z"/>
@@ -59,6 +60,7 @@
           <div class="wrap-progress">
             <template x-for="(slide, position) in slides" :key="position">
               <button type="button" :aria-label="heading(slide)" :title="slide.dataset.wrappedSlide + ' · ' + heading(slide)"
+                      :data-palette="slide.dataset.wrappedSlide"
                       :aria-current="index === position ? 'step' : null"
                       :class="{passed: position < index, 'group-start': position > 0 && slides[position - 1].dataset.wrappedSlide !== slide.dataset.wrappedSlide}"
                       @click="show(position)"></button>
@@ -81,6 +83,7 @@
             <div class="wrap-tiles">
               <template x-for="(chapter, i) in chapters" :key="i">
                 <button type="button" :aria-current="i === index ? 'step' : null"
+                        :data-palette="chapter.category"
                         @click="$refs.chapters.close(); show(i)">
                   <span class="tile-art"><b x-text="i+1"></b>
                     <template x-if="chapter.image"><img :src="chapter.image" alt="" loading="lazy" @error="$el.hidden=true"></template>
@@ -230,6 +233,13 @@
             {% include "app/components/wrapped_milestones.html" with rows=data.milestones only %}
           {% endif %}
           <section class="scene finale" data-wrapped-slide="Finale" x-data="wrappedCard">
+            <div class="final-spectrum" aria-hidden="true">
+              {% for row in breakdown.rows %}
+                <i style="--ray:{{ row.color }}"></i>
+              {% empty %}
+                <i style="--ray:#987cff"></i><i style="--ray:#53dfcf"></i><i style="--ray:#ffc271"></i>
+              {% endfor %}
+            </div>
             <div class="final-copy">
               <p class="eyebrow">Yamtrack Wrapped · {{ year|unlocalize }}</p>
               <h2>Your year at a glance</h2>

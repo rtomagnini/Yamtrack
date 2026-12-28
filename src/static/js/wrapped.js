@@ -384,6 +384,9 @@
     show(position) {
       if (!Number.isInteger(position) || position < 0 || position >= this.slides.length) return;
       const changed = this.index !== position;
+      const current = this.slides[position];
+      this.story.dataset.transition = this.slides[this.index].dataset.wrappedSlide === current.dataset.wrappedSlide
+        ? 'chapter' : 'category';
       const restoreFocus = this.story.contains(document.activeElement);
       this.story.style.setProperty('--arrival', position < this.index ? '-1rem' : '1rem');
       this.index = position;

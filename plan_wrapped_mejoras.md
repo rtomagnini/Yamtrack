@@ -27,10 +27,10 @@ Para el estreno del 1 de enero de 2027, priorizar los bloques **1, 2, 3 y 7**. C
 
 ## 2. Diseño por categoría y transiciones
 
-- [ ] Aplicar una paleta propia a cada categoría manteniendo la tipografía y los controles comunes de Yamtrack.
-- [ ] Diferenciar el cambio de categoría del avance entre capítulos de una misma categoría. Añadir una animación de cierre.
-- [ ] Adaptar capítulos largos a la altura disponible y mantener los controles accesibles en pantallas pequeñas.
-- [ ] Respetar el movimiento reducido, el contraste y las zonas seguras del iPhone.
+- [x] Aplicar una paleta propia a cada categoría manteniendo la tipografía y los controles comunes de Yamtrack.
+- [x] Diferenciar el cambio de categoría del avance entre capítulos de una misma categoría. Añadir una animación de cierre.
+- [x] Adaptar capítulos largos a la altura disponible y mantener los controles accesibles en pantallas pequeñas.
+- [x] Respetar el movimiento reducido, el contraste y las zonas seguras del iPhone.
 
 | Categoría | Paleta propuesta |
 |---|---|
