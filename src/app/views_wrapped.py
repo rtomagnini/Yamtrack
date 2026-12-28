@@ -12,7 +12,7 @@ from app import music
 from app.helpers import minutes_to_hhmm
 from app.models import AnnualWrapped, WrappedArtwork, WrappedGeneration
 from app.wrapped_artwork import local_artwork
-from app.wrapped import featured_year, publication_date, recap_version
+from app.wrapped import featured_year, publication_date, recap_version, youtube_categories_by_time
 
 
 FORMATS = {
@@ -360,6 +360,7 @@ def render_recap(request, recap, year, *, archive=None, review=None):
             "data": data,
             "share_card": _share_card(data, year, breakdown),
             "opening_title": _opening_title(data),
+            "youtube_categories": youtube_categories_by_time(data.get("youtube_categories") or []),
             **_chapters(data),
             "total_time": total_time,
             "breakdown": breakdown,

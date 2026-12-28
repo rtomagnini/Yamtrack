@@ -224,7 +224,8 @@ def channel_year(user, start, end, channels, dates):
             item__source="youtube", end_date__gte=previous_year, end_date__lt=start,
         ).values_list("related_season__related_tv__item_id", "end_date")
         for key, stamp in rows.iterator():
-            old[key].append(timezone.localdate(stamp))
+            if key is not None:
+                old[key].append(timezone.localdate(stamp))
         def covered(mapping):
             months = {day.month for values in mapping.values() for day in values}
             return 1 in months and 12 in months
@@ -235,11 +236,19 @@ def channel_year(user, start, end, channels, dates):
                 records.append(_record("Largest gain", display_metadata(channels[key].item, user).title,
                                        f"+{gains[key]} view{'s' if gains[key] != 1 else ''} vs {previous_year.year}"))
             missing = [k for k in old.keys() - dates.keys() if len({d.month for d in old[k]}) >= 3]
-            if missing:
-                key = max(missing, key=lambda k: (len(old[k]), -k))
-                item = TV.objects.select_related("item").get(user=user, item_id=key).item
+            missing = sorted(missing, key=lambda k: (-len(old[k]), k))[:3]
+            items = Item.objects.in_bulk(missing)
+            for key in missing:
+                item = items[key]
                 records.append(_record("Not watched this year", display_metadata(item, user).title,
                                        f"{len(old[key])} views in {previous_year.year}"))
+    active_months = {key: len({day.month for day in days}) for key, days in dates.items()}
+    regular = max(active_months, key=lambda key: (
+        active_months[key], len(set(dates[key])), channels[key].minutes, -key,
+    ))
+    if active_months[regular] >= 3:
+        records.append(_record("Most consistent", display_metadata(channels[regular].item, user).title,
+                               f"{active_months[regular]} active months"))
     return {"share": round(100 * sum(row["count"] for row in monthly) / views, 1),
             "leaders": monthly, "records": records}
 

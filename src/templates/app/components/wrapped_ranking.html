@@ -5,7 +5,7 @@
     <span>
       <strong>{% if not youtube %}{{ group.count|intcomma }} {% endif %}{{ group.label }}</strong>
       {% if youtube %}
-        <small>{{ group.distinct|intcomma }} video{{ group.distinct|pluralize }} · {{ group.count|intcomma }} view{{ group.count|pluralize }} · {{ group.share }}%</small>
+        <small>{{ group.distinct|intcomma }} video{{ group.distinct|pluralize }} · {{ group.count|intcomma }} view{{ group.count|pluralize }} · {{ group.share|floatformat:"-1" }}%</small>
         <span class="wrapped-category-share" style="--share: {{ group.share|unlocalize }}%" aria-hidden="true"></span>
       {% elif group.reading_days %}
         <small>{{ group.distinct }} title{{ group.distinct|pluralize }} · {{ group.reading_days }} reading day{{ group.reading_days|pluralize }}</small>
@@ -14,7 +14,7 @@
     <span class="wrapped-group-time">{{ group.time|default:"—" }}</span>
   </summary>
   <div class="wrapped-ranking{% if group.ranking == 'channel_time' %} channel-ranking{% endif %}">
-    <h3>{% if group.ranking == 'channel_time' %}Top channels by watch time{% else %}{{ ranking_label }}{% endif %}</h3>
+    <h3>{% if group.ranking == 'channel_time' %}Top channels by {% if group.minutes %}watch time{% else %}views{% endif %}{% else %}{{ ranking_label }}{% endif %}</h3>
     <ol>
       {% for row in group.top %}
         <li>
@@ -33,5 +33,15 @@
         </li>
       {% endfor %}
     </ol>
+    {% if group.ranking == 'channel_time' and group.top %}
+      <button x-cloak type="button" class="share-category" aria-haspopup="dialog"
+              aria-label="Share {{ group.label }} channels" @click="openExport($el.closest('.wrapped-group'))">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2"/>
+        </svg>
+        Share category
+      </button>
+    {% endif %}
   </div>
 </details>

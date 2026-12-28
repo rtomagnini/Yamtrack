@@ -826,6 +826,9 @@ def test_youtube_categories_count_replays_and_rank_channels(
     url = reverse("wrapped_year", args=[2026])
     html = client.get(url).content
     assert b"Your top channels" in html
+    assert b'Duration known for 8 of 8 views' in html
+    assert b'aria-label="Share Gaming channels"' in html
+    assert b'x-data="{ timed: true }"' in html
     assert b"Top channels by watch time" in html
     assert b"Top videos by views" not in html
     # Older snapshots contain individual videos, without their channel IDs.
@@ -835,6 +838,7 @@ def test_youtube_categories_count_replays_and_rank_channels(
     html = client.get(url).content
     assert b"Top videos by views" in html
     assert b"Original video" in html
+    assert b'aria-label="Share Gaming channels"' not in html
 
 
 def test_youtube_channel_minutes_are_scoped_to_category(django_user_model):
@@ -853,7 +857,9 @@ def test_youtube_channel_minutes_are_scoped_to_category(django_user_model):
     videos["sports", channels[0].pk] = _TitleActivity(channels[0], 1, 90)
     categories = {key: "Sports" if key == "sports" else "Gaming" for key, _ in videos}
     with patch("app.wrapped.video_categories", return_value=categories):
-        gaming, sports = _youtube_breakdown(user, videos)
+        sports, gaming = _youtube_breakdown(user, videos)
+    assert sports["share"] == 78.9
+    assert gaming["share"] == 21.1
     assert (gaming["distinct"], gaming["count"], gaming["minutes"]) == (7, 9, 24)
     assert [row["title"] for row in gaming["top"]] == [
         "Channel 5", "Channel 4", "Channel 0", "Channel 3", "Channel 2",
@@ -862,12 +868,26 @@ def test_youtube_channel_minutes_are_scoped_to_category(django_user_model):
     assert sports["top"][0]["time"] == "1h 30min"
 
 
+def test_legacy_categories_fall_back_to_views_without_mutating_the_snapshot():
+    from app.wrapped import youtube_categories_by_time
+
+    groups = [{"label": "News", "count": 1}, {"label": "Sports", "count": 3}]
+    ranked = youtube_categories_by_time(groups)
+    assert [(row["label"], row["share"]) for row in ranked] == [("Sports", 75), ("News", 25)]
+    assert not ranked[0]["by_time"]
+    assert "share" not in groups[0]
+    groups[0]["minutes"] = 30
+    assert youtube_categories_by_time(groups)[0]["share"] == 100
+
+
 def test_channel_growth_uses_returning_channels_and_three_month_regulars(django_user_model):
     user = django_user_model.objects.create_user(username="channel-trends")
     for key, title, months in [
         ("11", "Returning", [(2025, 1), (2026, 1), (2026, 12)]),
         ("12", "Regular", [(2025, 2), (2025, 4), (2025, 12)]),
         ("13", "One-off", [(2025, 5)]),
+        ("14", "Consistent", [(2026, 2), (2026, 4), (2026, 8)]),
+        ("15", "Another regular", [(2025, 3), (2025, 6), (2025, 9)]),
     ]:
         fields = {"source": "youtube", "media_id": key, "title": title}
         item = Item.objects.create(media_type="youtube", **fields)
@@ -881,7 +901,10 @@ def test_channel_growth_uses_returning_channels_and_three_month_regulars(django_
         ])
     with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
         trend = generate_wrapped(user, 2026).data["channels"]["trend"]
-    assert [row["title"] for row in trend["records"]] == ["Returning", "Regular"]
+    assert [row["title"] for row in trend["records"]] == [
+        "Returning", "Regular", "Another regular", "Consistent",
+    ]
+    assert trend["records"][-1]["value"] == "3 active months"
     assert trend["records"][0]["value"] == "+1 view vs 2025"
 
 

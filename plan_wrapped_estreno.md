@@ -31,10 +31,12 @@ La personalización se aplica también a ediciones antiguas sin regenerarlas. Se
 
 ## 3. YouTube · Prioridad alta
 
-- [ ] Ordenar las categorías y calcular su porcentaje por tiempo visto. Indicar la cobertura de duraciones y conservar el número de reproducciones.
-- [ ] Abrir el ranking general por tiempo, con la opción de cambiar a reproducciones. Mantener los cinco canales por tiempo dentro de cada categoría.
-- [ ] Mostrar el canal con mayor crecimiento, los que se dejaron de ver y el más constante. Comparar solo periodos con historial suficiente.
-- [ ] Compartir la categoría desplegada con su nombre, logos, minutos y reproducciones de sus cinco primeros canales. Conservar la tarjeta de categorías generales.
+- [x] Ordenar las categorías y calcular su porcentaje por tiempo conocido. Indicar cuántas reproducciones tienen duración. Si ninguna la tiene, usar reproducciones.
+- [x] Abrir el ranking general por tiempo, con la opción de cambiar a reproducciones. Mantener los cinco canales por tiempo dentro de cada categoría.
+- [x] Mostrar el mayor crecimiento en reproducciones y hasta tres canales ausentes que tuvieron actividad en al menos tres meses del año anterior. Comparar años cerrados con actividad en enero y diciembre en ambos. Destacar el canal más constante por meses activos (mínimo tres), desempatar por días y después por minutos.
+- [x] Compartir la categoría desplegada con su nombre, logos disponibles, tiempo y reproducciones de sus cinco primeros canales. Conservar la tarjeta de categorías generales.
+
+Las ediciones anteriores aprovechan los tiempos ya guardados. Para añadir la cobertura de duraciones, recalcular tendencias o recuperar canales si solo se guardaron vídeos, revisar y confirmar una vista previa completa.
 
 ## 4. Series, cine y música · Prioridad media
 

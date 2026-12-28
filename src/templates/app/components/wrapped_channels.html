@@ -1,11 +1,11 @@
-<section class="scene channel-story media-story" data-wrapped-slide="YouTube" x-data="{ timed: false }">
+<section class="scene channel-story media-story" data-wrapped-slide="YouTube" x-data="{ timed: {% if channels.by_time %}true{% else %}false{% endif %} }">
   <div>
     <p class="eyebrow">YouTube</p>
     <h2>Your top channels</h2>
     {% if channels.by_time %}
       <div class="show-switch" role="group" aria-label="Rank channels by" x-cloak>
-        <button type="button" :aria-pressed="!timed" @click="timed = false">Views</button>
         <button type="button" :aria-pressed="timed" @click="timed = true">Watch time</button>
+        <button type="button" :aria-pressed="!timed" @click="timed = false">Views</button>
       </div>
     {% endif %}
   </div>

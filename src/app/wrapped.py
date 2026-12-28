@@ -149,6 +149,21 @@ def _ranked_title(user, activity):
     }
 
 
+def youtube_categories_by_time(groups):
+    """Apply the same metric to saved and new editions without changing the snapshot."""
+    minutes = sum(group.get("minutes", 0) for group in groups)
+    metric = "minutes" if minutes else "count"
+    total = minutes or sum(group["count"] for group in groups)
+    ranked = [
+        {**group, "by_time": bool(minutes),
+         "share": round(100 * group.get(metric, 0) / total, 1) if total else 0}
+        for group in groups
+    ]
+    return sorted(ranked, key=lambda group: (
+        -group.get("minutes", 0), -group["count"], group["label"].casefold(),
+    ))
+
+
 def _youtube_breakdown(user, video_channels):
     categories = video_categories({key for key, _ in video_channels if isinstance(key, str)})
     grouped = defaultdict(dict)
@@ -164,21 +179,7 @@ def _youtube_breakdown(user, video_channels):
         result["ranking"] = "channel_time"
         return result
 
-    breakdown = [category(name) for name in grouped if name]
-    breakdown.sort(
-        key=lambda group: (
-            -group["count"],
-            -group["minutes"],
-            group["label"].casefold(),
-        ),
-    )
-    if None in grouped:
-        breakdown.append(category(None))
-    views = sum(group["count"] for group in breakdown)
-    if views:
-        for group in breakdown:
-            group["share"] = round(100 * group["count"] / views)
-    return breakdown
+    return youtube_categories_by_time([category(name) for name in grouped])
 
 
 @report_scope()
@@ -192,6 +193,7 @@ def _build_summary(user, year, end, listening_sessions=()):
     channels = {}
     video_channels = {}
     channel_dates = defaultdict(list)
+    timed_views = 0
     seasons = {}
     game_sessions = []
     stories = MediaStories(
@@ -237,6 +239,7 @@ def _build_summary(user, year, end, listening_sessions=()):
             rankings[group][media.item_id] += 1
             ranking_items[media.item_id] = media.item
             if is_youtube:
+                timed_views += int(bool(minutes))
                 channel_dates[media.item_id].append(day)
                 stories.video(day, event.item, minutes)
                 _record(channels, media.item_id, media.item, 1, minutes)
@@ -334,6 +337,8 @@ def _build_summary(user, year, end, listening_sessions=()):
     if channels:
         timed_channels = {key: row for key, row in channels.items() if row.minutes}
         channel_story = {
+            "timed_views": timed_views,
+            "views": sum(row.count for row in channels.values()),
             "trend": wrapped_trends.channel_year(user, stories.start, end, channels, channel_dates),
             "by_views": _ranked_group(user, "Channels", channels)["top"],
             "by_time": _ranked_group(user, "Channels", timed_channels, by_time=True)[

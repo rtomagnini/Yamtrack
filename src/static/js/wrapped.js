@@ -135,7 +135,7 @@
   }
 
   // Use only visible entries from the selected chapter, including its active filters.
-  function chapterData(scene, year, index) {
+  function chapterData(scene, year, index, group) {
     const visible = selector => [...scene.querySelectorAll(selector)].filter(el => el.getClientRects().length);
     const label = el => {
       if (!el) return '';
@@ -147,6 +147,17 @@
     function add(el, title, value) {
       if (!title || favorites.length >= 5) return;
       favorites.push({title, value, image: el.querySelector('img[src]')?.getAttribute('src')});
+    }
+    const style = getComputedStyle(scene);
+    const base = {year, index, category: scene.dataset.wrappedSlide, favorites,
+      accent: style.getPropertyValue('--accent').trim() || lime,
+      glow: style.getPropertyValue('--glow').trim() || '#5431a7'};
+    if (group) {
+      for (const row of group.querySelectorAll('.channel-ranking li')) {
+        add(row, label(row.querySelector('strong')), [...row.querySelector('small').children].map(label).join(' · '));
+      }
+      return {...base, title: label(group.querySelector('summary strong')),
+        subtitle: label(group.querySelector('h3')) + ' · ' + label(group.querySelector('.wrapped-group-time'))};
     }
     const filters = visible('.music-tabs [aria-pressed=true],.show-switch [aria-pressed=true]').map(label);
     const month = scene.querySelector('.sound-timeline + select');
@@ -215,10 +226,7 @@
         add(el, el.title || label(el), '');
       }
     }
-    const style = getComputedStyle(scene);
-    return {year, index, title, subtitle, category: scene.dataset.wrappedSlide, favorites,
-      accent: style.getPropertyValue('--accent').trim() || lime,
-      glow: style.getPropertyValue('--glow').trim() || '#5431a7'};
+    return {...base, title, subtitle};
   }
 
   function drawChapter({ctx, text, panel}, data, images) {
@@ -458,7 +466,7 @@
         const music = scene.hasAttribute('data-music-card');
         const summary = music ? musicData(scene) : JSON.parse(document.getElementById('wrapped-card-data').textContent);
         const chapter = preview && !music && !scene.matches('.opening,.finale');
-        const data = chapter ? chapterData(scene, summary.year, this.index) : summary;
+        const data = chapter ? chapterData(scene, summary.year, this.index, this.exportGroup) : summary;
         if (preview) link.download = 'Yamtrack-Wrapped-' + summary.year + '-' + (this.index + 1) + '.png';
         const photoUrl = withPhoto ? this.story.querySelector('.wrap-welcome img').getAttribute('src') : '';
         const blob = await makeCard(data, music ? drawMusic : chapter ? drawChapter : drawSummary, photoUrl);
@@ -590,6 +598,12 @@
 
   document.addEventListener('alpine:init', () => Alpine.data('wrappedStory', () => ({
     includePhoto: false,
+    exportGroup: null,
+    openExport(group = null) {
+      this.exportGroup = group;
+      this.$refs.export.showModal();
+      this.exporting = true;
+    },
     story: null, index: 0, slides: [], touch: null, resume: null, storageKey: null, exporting: false,
     init() {
       this.story = this.$el;

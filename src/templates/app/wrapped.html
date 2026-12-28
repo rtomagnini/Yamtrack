@@ -80,7 +80,7 @@
           <span aria-live="polite" x-text="(index + 1) + ' / ' + slides.length"></span>
           <button type="button" aria-label="Next" @click="show(index + 1)" :disabled="index === slides.length - 1">→</button>
           <button type="button" aria-label="Share chapter" title="Share chapter" aria-haspopup="dialog"
-                  @click="$refs.export.showModal(); exporting = true">
+                  @click="openExport()">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2"/>
@@ -214,24 +214,27 @@
               {% include "app/components/wrapped_channel_trend.html" with trend=data.channels.trend only %}
             {% endif %}
           {% endif %}
-          {% if data.youtube_categories %}
+          {% if youtube_categories %}
             <section class="scene videos" data-wrapped-slide="YouTube">
-              <p class="eyebrow">{{ data.youtube_distinct|intcomma }} distinct video{{ data.youtube_distinct|pluralize }}</p>
+              <p class="eyebrow">{% if youtube_categories.0.by_time %}Watch time{% else %}Views{% endif %} · {{ data.youtube_distinct|intcomma }} distinct video{{ data.youtube_distinct|pluralize }}</p>
               <h2>Your YouTube categories</h2>
+              <p class="note">
+                {% if youtube_categories.0.by_time %}Share of known watch time.{% else %}Ranked by views because durations are unavailable.{% endif %}
+                {% if data.channels.views %}Duration known for {{ data.channels.timed_views|intcomma }} of {{ data.channels.views|intcomma }} views.{% endif %}
+              </p>
               <div class="rankings">
-                {% for group in data.youtube_categories|slice:":5" %}
+                {% for group in youtube_categories|slice:":5" %}
                   {% include "app/components/wrapped_ranking.html" with group=group ranking_label="Top videos by views" youtube=True only %}
                 {% endfor %}
-                {% if data.youtube_categories|length > 5 %}
+                {% if youtube_categories|length > 5 %}
                   <details class="more-genres">
-                    <summary>Show remaining categories ({{ data.youtube_categories|length|add:"-5" }})</summary>
-                    {% for group in data.youtube_categories|slice:"5:" %}
+                    <summary>Show remaining categories ({{ youtube_categories|length|add:"-5" }})</summary>
+                    {% for group in youtube_categories|slice:"5:" %}
                       {% include "app/components/wrapped_ranking.html" with group=group ranking_label="Top videos by views" youtube=True only %}
                     {% endfor %}
                   </details>
                 {% endif %}
               </div>
-              <p class="note">Watch time uses available video durations.</p>
             </section>
           {% endif %}
           {% if games %}

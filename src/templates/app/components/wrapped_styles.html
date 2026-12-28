@@ -222,6 +222,13 @@ body:has(.wrap-story.presenting, .wrap-index[open]) { overflow:hidden; }
 .wrapped-ranking img { width: 2.2rem; aspect-ratio: 2/3; object-fit: cover; border-radius: .35rem; }
 .videos .wrapped-ranking img { width: 4.6rem; aspect-ratio: 16/9; }
 .videos .channel-ranking img { width:2.2rem; aspect-ratio:1; border-radius:50%; }
+.share-category {
+  display:flex; align-items:center; justify-content:center; gap:.5rem; min-height:2.75rem;
+  margin:.45rem 0 .25rem auto; padding:0 1rem; border-radius:2rem;
+  border:1px solid #ffffff36; background:#ffffff12; color:var(--accent); font-weight:650; font-size:.9rem;
+}
+.share-category:hover { color:var(--ink); background:var(--accent); }
+@container (max-width:40rem) { .share-category { width:100%; } }
 .channel-ranking small b { color:var(--accent); font-size:.95rem; }
 .wrapped-ranking strong { flex: 1; font-size: .9rem; overflow-wrap: anywhere; }
 .wrapped-ranking small { text-align: right; white-space: nowrap; }
