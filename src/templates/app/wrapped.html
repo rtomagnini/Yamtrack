@@ -152,6 +152,9 @@
           {% if movies %}
             {% include "app/components/wrapped_movies.html" with movies=movies cinema=data.cinema only %}
           {% endif %}
+          {% if data.origins %}
+            {% include "app/components/wrapped_origins.html" with atlas=data.origins only %}
+          {% endif %}
           {% if library %}
             <section class="scene library" data-wrapped-slide="Library">
               <h2>What you enjoyed</h2>

@@ -27,6 +27,7 @@ from app.statistics import get_consumption_querysets
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_personality import personality
+from app.wrapped_origins import origins
 from app.wrapped_media import MediaStories
 from app.wrapped_revisits import Revisits
 from app.wrapped_series import Screening, series_stories
@@ -195,6 +196,7 @@ def _build_summary(user, year, end, listening_sessions=()):
     longest_read = None
     tracked = defaultdict(set)
     title_counts = Counter()
+    watched = defaultdict(Counter)
     screenings = []
     estimated = recorded = 0
 
@@ -258,6 +260,8 @@ def _build_summary(user, year, end, listening_sessions=()):
             minutes if model is GameSession else count
         )
         title = event.item if is_youtube else media.item
+        if kind in ("tv", "movie"):
+            watched[kind, title][day.month] += minutes or 0
         category = categories.get(kind) or label.split()[0]
         display = display_metadata(title, user)
         title_counts[kind, media.item_id] += 1
@@ -376,6 +380,7 @@ def _build_summary(user, year, end, listening_sessions=()):
                 "title": first["title"], "value": f'{first["count"]} {unit}' + ("s" if first["count"] != 1 else ""),
             })
     summary = {
+        "origins": origins(user, stories.start, watched),
         "personal_bests": bests,
         "spotlight": wrapped_records.busiest_day(peak_day, moments[peak_day]) if peak_day else None,
         "series": series,

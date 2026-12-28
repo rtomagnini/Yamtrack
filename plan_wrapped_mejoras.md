@@ -110,9 +110,13 @@ La personalidad exige diez actividades en tres días. Se aplica la primera regla
 
 ## 6. Géneros, países e idiomas
 
-- [ ] Aprovechar los metadatos disponibles de series y películas para mostrar un mapa interactivo, los cinco países de origen principales, su cuota y los idiomas originales más frecuentes.
-- [ ] Crear rankings de géneros por tiempo y por títulos, destacar descubrimientos y mostrar la evolución mensual mediante burbujas o un gráfico radial.
-- [ ] Indicar la cobertura de metadatos. Definir cómo repartir el peso de títulos con varios países o géneros para evitar duplicar tiempo.
+- [x] Aprovechar los metadatos disponibles de series y películas para mostrar un mapa interactivo, los cinco países de origen principales, su cuota y los idiomas originales más frecuentes.
+- [x] Crear rankings de géneros por tiempo y por títulos, destacar descubrimientos y mostrar la evolución mensual mediante burbujas o un gráfico radial.
+- [x] Indicar la cobertura de metadatos. Definir cómo repartir el peso de títulos con varios países o géneros para evitar duplicar tiempo.
+
+Cada serie o película cuenta una vez por tipo e ID de TMDB. Los países y géneros se reparten a partes iguales el peso del título. Los géneros también se reparten los minutos de todos los visionados. Cada porcentaje usa solo los datos conocidos para ese indicador. Solo se señalan descubrimientos cuando hay historial previo con géneros conocidos para todos sus títulos.
+
+El cálculo aprovecha la caché y dedica hasta 60 segundos a iniciar consultas adicionales a TMDB, dando prioridad al año actual. Los fallos del proveedor permiten publicar resultados parciales. La cartografía local de `src/static/wrapped-world.json` deriva de [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) en dominio público. Usa los contornos de Admin 0 a escala 1:110m y los puntos de etiqueta a 1:50m en proyección equirectangular.
 
 ## 7. Imágenes, rendimiento y publicación
 

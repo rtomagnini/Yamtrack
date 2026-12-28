@@ -123,6 +123,18 @@ def find(external_id, external_source):
     return data
 
 
+def wrapped_metadata(response):
+    """Keep every country and distinguish original from spoken languages."""
+    countries = response.get("origin_country") or [
+        row.get("iso_3166_1") for row in response.get("production_countries") or [] if isinstance(row, dict)
+    ]
+    return {
+        "countries": sorted({code.upper() for code in countries if isinstance(code, str) and len(code) == 2}),
+        "language": response.get("original_language") or "",
+        "genres": sorted({row["name"] for row in response.get("genres") or [] if isinstance(row, dict) and row.get("name")}),
+    }
+
+
 def movie(media_id):
     """Return the metadata for the selected movie from The Movie Database."""
     cache_key = f"{Sources.TMDB.value}_{MediaTypes.MOVIE.value}_{media_id}"
@@ -150,6 +162,7 @@ def movie(media_id):
             "source": Sources.TMDB.value,
             "source_url": f"https://www.themoviedb.org/movie/{media_id}",
             "media_type": MediaTypes.MOVIE.value,
+            "wrapped_metadata": wrapped_metadata(response),
             "title": response["title"],
             "max_progress": 1,
             "image": get_image_url(response["poster_path"]),
@@ -320,6 +333,7 @@ def process_tv(response):
         "source": Sources.TMDB.value,
         "source_url": f"https://www.themoviedb.org/tv/{response['id']}",
         "media_type": MediaTypes.TV.value,
+        "wrapped_metadata": wrapped_metadata(response),
         "title": response["name"],
         "max_progress": num_episodes,
         "image": get_image_url(response["poster_path"]),

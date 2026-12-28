@@ -1,0 +1,89 @@
+{% load static l10n %}
+{% if atlas.countries or atlas.languages %}
+  {{ atlas.countries|json_script:"wrapped-countries" }}
+  <section class="scene atlas-story" data-wrapped-slide="Insights" x-data="wrappedAtlas"
+           data-map="{% static 'wrapped-world.json' %}">
+    <div>
+      <p class="eyebrow">TV shows &amp; movies · {{ atlas.total }} title{{ atlas.total|pluralize }}</p>
+      <h2>Across borders</h2>
+    </div>
+    {% if atlas.countries %}
+      <div class="atlas-map">
+        <svg x-ref="world" viewBox="0 0 1080 435" aria-hidden="true" focusable="false"></svg>
+        <div class="atlas-readout">
+          <select aria-label="Explore all countries" x-model="selected">
+            {% for row in atlas.countries %}
+              <option value="{{ row.code }}" x-text="region($el.value)">{{ row.code }}</option>
+            {% endfor %}
+          </select>
+          <strong aria-live="polite" x-text="share + '%'"></strong>
+        </div>
+      </div>
+    {% endif %}
+    <div class="atlas-lists">
+      {% if atlas.countries %}
+        <h3>Countries of origin</h3>
+        {% for row in atlas.countries|slice:":5" %}
+          <button type="button" value="{{ row.code }}" @click="selected = $el.value" :aria-pressed="selected === $el.value">
+            <span x-text="region($el.parentNode.value)">{{ row.code }}</span><b>{{ row.share|floatformat:"-1" }}%</b>
+          </button>
+        {% endfor %}
+      {% endif %}
+      {% if atlas.languages %}
+        <h3>Original languages</h3>
+        {% for row in atlas.languages %}
+          <p><span data-code="{{ row.code }}" x-text="language($el.dataset.code)">{{ row.code }}</span><b>{{ row.share|floatformat:"-1" }}%</b></p>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <p class="note">Countries known for {{ atlas.coverage.countries|default:0 }}/{{ atlas.total }} titles · Languages for {{ atlas.coverage.languages|default:0 }}/{{ atlas.total }}. Co-productions count equally towards each country. Shares use known titles.</p>
+  </section>
+{% endif %}
+{% if atlas.titles %}
+  <section class="scene genre-story" data-wrapped-slide="Insights" x-data="{ timed: {% if atlas.time %}true{% else %}false{% endif %} }">
+    <div class="monthly-heading">
+      <div><p class="eyebrow">TV shows &amp; movies</p><h2>Your genres</h2></div>
+      {% if atlas.time %}
+        <div class="show-switch" role="group" aria-label="Rank genres by">
+          <button type="button" :aria-pressed="timed" @click="timed=true">Time</button>
+          <button type="button" :aria-pressed="!timed" @click="timed=false">Titles</button>
+        </div>
+      {% endif %}
+    </div>
+    <div class="genre-grid">
+      <div>
+        {% for row in atlas.time %}
+          <div class="genre-row" x-show="timed" style="--pct:{{ row.share|unlocalize }}%">
+            <strong>{{ row.name }}</strong><span>{{ row.value }} · {{ row.share|floatformat:"-1" }}%</span>
+          </div>
+        {% endfor %}
+        {% for row in atlas.titles %}
+          <div class="genre-row" x-show="!timed" style="--pct:{{ row.share|unlocalize }}%">
+            <strong>{{ row.name }}</strong><span>{{ row.value }} · {{ row.share|floatformat:"-1" }}%</span>
+          </div>
+        {% endfor %}
+      </div>
+      {% if atlas.bubbles %}
+        <div class="genre-calendar" x-data="{ detail: 'Select a bubble to see watch time' }">
+          <h3>Watch time by month</h3>
+          {% for row in atlas.bubbles %}
+            <p>{{ row.name }}</p>
+            <div>
+              {% for month in row.months %}
+                <button type="button" aria-label="{{ row.name }} · {{ month.name }} · {{ month.time }}"
+                        @click="detail=$el.getAttribute('aria-label')" @focus="detail=$el.getAttribute('aria-label')"
+                        @mouseenter="detail=$el.getAttribute('aria-label')">
+                  <i style="width:{{ month.size|unlocalize }}%"></i>
+                  {% if forloop.parentloop.last %}<small>{{ month.name|first }}</small>{% endif %}
+                </button>
+              {% endfor %}
+            </div>
+          {% endfor %}
+          <output x-text="detail"></output>
+        </div>
+      {% endif %}
+    </div>
+    {% if atlas.discoveries %}<p>New this year · <b>{{ atlas.discoveries|join:", " }}</b></p>{% endif %}
+    <p class="note">Genres known for {{ atlas.coverage.genres }}/{{ atlas.total }} titles. Each title and its known watch time are split equally across its genres.</p>
+  </section>
+{% endif %}

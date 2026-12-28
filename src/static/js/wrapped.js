@@ -294,6 +294,67 @@
     }
   })));
 
+  document.addEventListener('alpine:init', () => Alpine.data('wrappedAtlas', () => {
+    const countries = JSON.parse(document.getElementById('wrapped-countries').textContent);
+    const names = type => {
+      const labels = Intl.DisplayNames && new Intl.DisplayNames('en', {type});
+      return code => {
+        try { return labels?.of(code) || code; } catch { return code; }
+      };
+    };
+    return {
+      selected: countries[0]?.code,
+      region: names('region'), language: names('language'),
+      get share() { return countries.find(row => row.code === this.selected)?.share; },
+      init() {
+        const svg = this.$refs.world;
+        if (!svg) return;
+        const load = async () => {
+          try {
+            const response = await fetch(this.$el.dataset.map);
+            if (!response.ok) throw new Error();
+            this.draw(svg, await response.json());
+          } catch { svg.hidden = true; svg.style.display = 'none'; }
+        };
+        if (!window.IntersectionObserver) return load();
+        this.observer = new IntersectionObserver(entries => {
+          if (entries.some(entry => entry.isIntersecting)) {
+            this.observer.disconnect();
+            load();
+          }
+        });
+        this.observer.observe(svg);
+      },
+      destroy() { this.observer?.disconnect(); },
+      draw(svg, world) {
+        const add = (tag, attrs, code) => {
+          const element = document.createElementNS(svg.namespaceURI, tag);
+          for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+          if (code) {
+            element.dataset.country = code;
+            element.addEventListener('click', () => { this.selected = code; });
+          }
+          svg.append(element);
+        };
+        const codes = new Set(countries.map(row => row.code));
+        for (const [code, [, , d]] of Object.entries(world)) {
+          if (d) add('path', {d}, codes.has(code) ? code : null);
+        }
+        for (const {code, share} of countries) {
+          if (!world[code]) continue;
+          const [cx, cy] = world[code];
+          add('circle', {cx, cy, r: 6 + Math.sqrt(share) * 2}, code);
+        }
+        const highlight = code => {
+          svg.querySelectorAll('[data-country]').forEach(node =>
+            node.classList.toggle('selected', node.dataset.country === code));
+        };
+        highlight(this.selected);
+        this.$watch('selected', highlight);
+      }
+    };
+  }));
+
   document.addEventListener('alpine:init', () => Alpine.data('wrappedMonths', () => {
     const chart = JSON.parse(document.getElementById('wrapped-months').textContent);
     return {
