@@ -12,6 +12,8 @@ from app.models import (
     YouTubeChannelFilter,
     Game,
     GameSession,
+    AnnualWrapped,
+    WrappedGeneration,
 )
 
 
@@ -187,13 +189,56 @@ class GameSessionAdmin(admin.ModelAdmin):
 admin.site.register(GameSession, GameSessionAdmin)
 
 
+class WrappedAdmin(admin.ModelAdmin):
+    list_filter = ("year",)
+    search_fields = ("user__username",)
+    list_select_related = ("user",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def get_readonly_fields(self, request, obj=None):
+        return self.fields
+
+
+@admin.register(WrappedGeneration)
+class WrappedGenerationAdmin(WrappedAdmin):
+    fields = list_display = ("user", "year", "state", "updated_at", "error")
+    list_filter = ("state", "year")
+    actions = ("retry",)
+
+    @admin.action(description="Retry missing Wrapped editions", permissions=["change"])
+    def retry(self, request, queryset):
+        from app.tasks import enqueue_wrapped
+
+        queued = sum(enqueue_wrapped(job.user_id, job.year) for job in queryset)
+        self.message_user(request, f"Queued {queued} missing editions.")
+
+
+@admin.register(AnnualWrapped)
+class AnnualWrappedAdmin(WrappedAdmin):
+    fields = list_display = ("user", "year", "period_end", "generated_at", "is_preview")
+    actions = ("archive_images",)
+
+    @admin.action(description="Archive missing cover images", permissions=["change"])
+    def archive_images(self, request, queryset):
+        from app.tasks import archive_wrapped_artwork
+
+        for recap_id in queryset.filter(is_preview=False).values_list("pk", flat=True):
+            archive_wrapped_artwork.delay(recap_id)
+        self.message_user(request, "Queued cover archiving for published editions.")
+
+
 # Auto-register remaining models
 app_models = apps.get_app_config("app").get_models()
 SpecialModels = ["Item", "Episode", "BasicMedia", "ExternalIdMapping", "YouTubeChannelFilter", "GameSession", "ComicSession", "MangaSession", "BookSession", "SkippedEpisode", "AnnualWrapped", "WrappedBackup"]
 for model in app_models:
     if (
         not model.__name__.startswith("Historical")
-        and model.__name__ not in SpecialModels
+        and model.__name__ not in SpecialModels + ["WrappedGeneration", "WrappedArtwork"]
     ):
         with contextlib.suppress(AlreadyRegistered):
             admin.site.register(model, MediaAdmin)

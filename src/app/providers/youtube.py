@@ -31,17 +31,20 @@ def video_id_from_thumbnail(url):
 
 def video_categories(video_ids):
     """Resolve public video IDs to category names in batches, outside page requests."""
-    if not settings.YOUTUBE_API_KEY or not video_ids:
+    if not video_ids:
         return {}
 
     cache_keys = {video_id: f"youtube_video_category:{video_id}" for video_id in video_ids}
     cached = cache.get_many(cache_keys.values())
     categories = {
-        video_id: cached[key] for video_id, key in cache_keys.items() if key in cached
+        video_id: cached[key] for video_id, key in cache_keys.items() if cached.get(key)
     }
+    if not settings.YOUTUBE_API_KEY:
+        return categories
     fetched = {}
     try:
-        for batch in batched(sorted(cache_keys.keys() - categories.keys()), 50):
+        missing = [key for key, name in cache_keys.items() if name not in cached]
+        for batch in batched(sorted(missing), 50):
             videos = _category_items("videos", batch, "items(id,snippet(categoryId))")
             fetched.update(
                 (video["id"], video.get("snippet", {}).get("categoryId"))
@@ -65,8 +68,9 @@ def video_categories(video_ids):
     }
     cache.set_many(
         {cache_keys[video_id]: name for video_id, name in resolved.items()},
-        timeout=86400,
+        timeout=30 * 86400,
     )
+    cache.set_many({cache_keys[key]: "" for key in missing if key not in resolved}, timeout=86400)
     return categories | resolved
 
 

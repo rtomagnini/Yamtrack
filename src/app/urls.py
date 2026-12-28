@@ -110,6 +110,8 @@ urlpatterns = [
     path("wrapped", views_wrapped.wrapped, name="wrapped"),
     path("wrapped/<int:year>", views_wrapped.wrapped, name="wrapped_year"),
     path("wrapped/<int:year>/position", views_wrapped.save_position, name="wrapped_position"),
+    path("wrapped/<int:year>/status", views_wrapped.publication_status, name="wrapped_status"),
+    path("wrapped/<int:year>/artwork/<int:pk>", views_wrapped.artwork, name="wrapped_artwork"),
     path("game-sessions/<int:game_id>", views.game_sessions, name="game_sessions"),
     path("game-sessions/<int:game_id>/delete/<str:session_kind>/<int:session_id>", views.delete_game_session, name="delete_game_session"),
 ]

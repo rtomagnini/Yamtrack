@@ -120,11 +120,17 @@ El cálculo aprovecha la caché y dedica hasta 60 segundos a iniciar consultas a
 
 ## 7. Imágenes, rendimiento y publicación
 
-- [ ] Conservar copias locales de las imágenes principales por edición y usar alternativas visuales si desaparece el original.
-- [ ] Precargar las categorías de YouTube a lo largo del año y reutilizar las ya resueltas durante la generación.
-- [ ] Mantener el cálculo fuera de la apertura del resumen. Medir por separado la generación y la carga con un historial anual amplio.
-- [ ] Mostrar la hora prevista de generación del 1 de enero, a las 03:15 en la zona del servidor, y actualizar la pantalla de espera cuando el resumen esté listo.
-- [ ] Mostrar en administración el estado de generación, los errores y una acción para reintentar sin sobrescribir ediciones publicadas.
+- [x] Conservar copias locales de las imágenes principales por edición y usar alternativas visuales si desaparece el original.
+- [x] Precargar las categorías de YouTube a lo largo del año y reutilizar las ya resueltas durante la generación.
+- [x] Mantener el cálculo fuera de la apertura del resumen. Medir por separado la generación y la carga con un historial anual amplio.
+- [x] Mostrar la hora prevista de generación del 1 de enero, a las 03:15 en la zona del servidor, y actualizar la pantalla de espera cuando el resumen esté listo.
+- [x] Mostrar en administración el estado de generación, los errores y una acción para reintentar sin sobrescribir ediciones publicadas.
+
+La migración 0079 guarda el estado y las portadas privadas en la base de datos. Celery Beat precarga categorías de YouTube a las 02:15 si hay clave y comprueba ediciones pendientes del año anterior a las 03:15, en la zona del servidor. La pantalla de espera consulta el estado cada 30 segundos desde esa hora mientras esté visible.
+
+En administración, «Retry missing Wrapped editions» reintenta tareas fallidas o bloqueadas durante dos horas. «Archive missing cover images» permite recuperar portadas de años anteriores. La tarea de imágenes se ejecuta tras publicar y revisa hasta 32 URL HTTPS de proveedores admitidos. Las imágenes del NAS siguen dependiendo de la URL original.
+
+Medición local con SQLite en memoria, 7.358 reproducciones de 2026 y cinco películas de prueba. Generación de 412 ms, primera respuesta de 231 ms y mediana de 25 ms en diez aperturas posteriores. Se midió el HTML autenticado sin la descarga de portadas, la red ni el renderizado del navegador.
 
 ## 8. Tarjetas y revisión final
 

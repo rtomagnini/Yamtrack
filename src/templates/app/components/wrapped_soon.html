@@ -1,16 +1,20 @@
 {% load l10n %}
-<section class="scene premiere">
+<section class="scene premiere" data-status="{% url 'wrapped_status' year %}"
+         data-zone="{{ server_zone }}" data-scheduled="{{ scheduled|date:'U' }}">
   <div class="premiere-copy">
     <p class="premiere-badge">{% if is_pending %}Almost ready{% else %}Coming soon{% endif %}</p>
     <h1>Your year,<br><em>wrapped.</em></h1>
-    {% if is_pending %}
-      <p class="premiere-date">Your Wrapped is being prepared.</p>
+    {% if waiting_for_job %}
+      <p class="premiere-date" role="status">Your Wrapped is being prepared.</p>
     {% else %}
       <p class="premiere-date">
         <time datetime="{{ publication_date|date:'Y-m-d' }}">{{ publication_date|date:"j F Y" }}</time>
-        <span>{{ days_to_release }} day{{ days_to_release|pluralize }} to go</span>
+        <span>{{ scheduled_time }} · {{ server_zone }}</span>
       </p>
     {% endif %}
+    <p class="note" data-wrapped-wait aria-live="polite">
+      {% if days_to_release > 0 %}{{ days_to_release }} day{{ days_to_release|pluralize }} to go{% else %}This page will refresh when your recap is ready.{% endif %}
+    </p>
     {% if previous_wrapped %}
       <a class="wrap-action" href="{% url 'wrapped_year' previous_wrapped %}">
         Replay {{ previous_wrapped|unlocalize }}

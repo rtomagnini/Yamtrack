@@ -1,8 +1,8 @@
 from calendar import month_name
-from datetime import date
+from datetime import date, datetime, time
 
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -10,7 +10,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from app import music
 from app.helpers import minutes_to_hhmm
-from app.models import AnnualWrapped
+from app.models import AnnualWrapped, WrappedArtwork, WrappedGeneration
+from app.wrapped_artwork import local_artwork
 from app.wrapped import featured_year, publication_date, recap_version
 
 
@@ -228,6 +229,27 @@ def _chapters(data):
 
 
 @login_required
+@require_GET
+def artwork(request, year, pk):
+    image = get_object_or_404(
+        WrappedArtwork, pk=pk, recap__year=year, recap__user=request.user, recap__is_preview=False,
+    )
+    return HttpResponse(bytes(image.jpeg), content_type="image/jpeg",
+                        headers={"Cache-Control": "private, max-age=86400"})
+
+
+@login_required
+@never_cache
+@require_GET
+def publication_status(request, year):
+    ready = AnnualWrapped.objects.filter(user=request.user, year=year, is_preview=False).exists()
+    failed = not ready and WrappedGeneration.objects.filter(
+        user=request.user, year=year, state=WrappedGeneration.State.FAILED,
+    ).exists()
+    return JsonResponse({"ready": ready, "failed": failed})
+
+
+@login_required
 @require_POST
 def save_position(request, year):
     recap = get_object_or_404(AnnualWrapped, user=request.user, year=year, is_preview=False)
@@ -270,7 +292,11 @@ def render_recap(request, recap, year, *, archive=None, review=None):
     release = publication_date(year)
     archive = archive or set()
     archive.add(year)
-    data = recap.data if recap else {}
+    data = {}
+    if recap:
+        data = recap.data if recap.is_preview else local_artwork(recap)
+    zone = timezone.get_default_timezone()
+    scheduled = datetime.combine(release, time(3, 15), tzinfo=zone)
     period_start = date(year, 1, 1)
     breakdown = _time_breakdown(data, (recap.period_end - period_start).days + 1) if recap else {}
     total_time = breakdown.get("total", "")
@@ -290,6 +316,10 @@ def render_recap(request, recap, year, *, archive=None, review=None):
             "year": year,
             "period_start": period_start,
             "publication_date": release,
+            "scheduled": scheduled,
+            "server_zone": str(zone),
+            "scheduled_time": scheduled.strftime("%H:%M"),
+            "waiting_for_job": timezone.now() >= scheduled,
             "days_to_release": (release - today).days,
             "previous_wrapped": max((y for y in archive if y < year), default=None),
             "is_pending": today >= release,

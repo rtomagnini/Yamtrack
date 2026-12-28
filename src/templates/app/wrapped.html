@@ -8,6 +8,8 @@
   <style>{% include "app/components/wrapped_styles.html" %}</style>
   {% if data.activity_count or data.music %}
     <script defer src="{% static 'js/wrapped.js' %}{% get_static_file_mtime 'js/wrapped.js' %}"></script>
+  {% elif not recap %}
+    <script defer src="{% static 'js/wrapped_wait.js' %}{% get_static_file_mtime 'js/wrapped_wait.js' %}"></script>
   {% endif %}
 {% endblock extra_head %}
 

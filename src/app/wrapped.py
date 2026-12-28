@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
+from django.db import transaction
 from django.utils import timezone
 
 from app.helpers import minutes_to_hhmm
@@ -462,6 +463,12 @@ def build_recap(user, year, stop):
     return summary
 
 
+def schedule_artwork(recap):
+    if not recap.is_preview:
+        from app.tasks import archive_wrapped_artwork
+        transaction.on_commit(lambda: archive_wrapped_artwork.delay(recap.pk), robust=True)
+
+
 def generate_wrapped(user, year, *, preview=False):
     """Scheduled generation never replaces a published snapshot."""
     now = timezone.localtime()
@@ -489,4 +496,5 @@ def generate_wrapped(user, year, *, preview=False):
     if not created:
         AnnualWrapped.objects.filter(pk=wrapped.pk, is_preview=True).update(**fields)
         wrapped.refresh_from_db()
+    schedule_artwork(wrapped)
     return wrapped

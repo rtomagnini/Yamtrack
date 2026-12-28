@@ -5,7 +5,7 @@
 
   // Only draw images that can safely be exported by the browser.
   function cover(url) {
-    if (!/^https?:\/\//i.test(url)) return Promise.resolve(null);
+    if (!/^(https?:\/\/|\/(?!\/))/i.test(url)) return Promise.resolve(null);
     return new Promise(resolve => {
       const image = new Image();
       const timer = setTimeout(() => {

@@ -2376,6 +2376,41 @@ class AnnualWrapped(models.Model):
         ]
 
 
+class WrappedArtwork(models.Model):
+    """Private, size-limited artwork retained alongside the annual snapshot."""
+
+    recap = models.ForeignKey(AnnualWrapped, related_name="artwork", on_delete=models.CASCADE)
+    source_hash = models.CharField(max_length=64)
+    jpeg = models.BinaryField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["recap", "source_hash"], name="unique_wrapped_artwork"),
+        ]
+
+
+class WrappedGeneration(models.Model):
+    class State(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        FAILED = "failed", "Failed"
+        READY = "ready", "Published"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    year = models.PositiveSmallIntegerField()
+    state = models.CharField(max_length=12, choices=State.choices)
+    updated_at = models.DateTimeField(auto_now=True)
+    error = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "year"], name="unique_wrapped_generation"),
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.year}"
+
+
 class WrappedBackup(models.Model):
     """Previous contents of a recap, including its original generation time."""
 

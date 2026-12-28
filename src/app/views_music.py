@@ -19,7 +19,7 @@ from app import music
 from app.models import AnnualWrapped
 from app.tasks import prepare_recap_review
 from app.views_wrapped import render_recap
-from app.wrapped import recap_stop, recap_version
+from app.wrapped import recap_stop, recap_version, schedule_artwork
 from integrations.spotify import track_covers
 
 
@@ -95,6 +95,7 @@ def _replace(recap, data, generated_at):
     recap.data = data
     recap.generated_at = generated_at
     recap.save(update_fields=["data", "generated_at"])
+    schedule_artwork(recap)
 
 
 def _review_key(recap, job):
