@@ -2377,5 +2377,6 @@ class WrappedBackup(models.Model):
 
     recap = models.ForeignKey(AnnualWrapped, related_name="backups", on_delete=models.CASCADE)
     saved_at = models.DateTimeField(auto_now_add=True)
+    period_end = models.DateField()
     generated_at = models.DateTimeField()
     data = models.JSONField()

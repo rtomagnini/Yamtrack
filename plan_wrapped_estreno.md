@@ -1,0 +1,67 @@
+# Yamtrack Wrapped · Estreno de 2026 y mejoras posteriores
+
+Revisión del 29 de diciembre de 2026 sobre 0.26.13.RT. Complementa [el plan de mejoras](plan_wrapped_mejoras.md) y [el de música](plan_wrapped_music.md).
+
+El resumen de 2026 cubre el año natural de Madrid. La generación está prevista para el 1 de enero de 2027 a las 03:15. Mantener el cálculo en segundo plano, la apertura desde datos guardados y la suma de actividades simultáneas. Las ediciones publicadas se modifican solo tras revisar y confirmar.
+
+## 1. Integridad y publicación · Prioridad alta
+
+- [x] Comprobar K10 en solo lectura. El 29 de diciembre estaba en 0.26.13.RT con Europe/Madrid y Spotify cada 60 minutos. Solo estaba publicada la edición 2025, con corte el 27 de diciembre. La de 2026 sigue pendiente.
+- [x] Permitir recalcular una edición cerrada hasta el 31 de diciembre. Mostrar el periodo en la vista previa y recuperar tanto el contenido como el corte original al restaurar la copia.
+- [x] Exigir visionados suficientes para los récords de serie o temporada terminada más rápido. Revisar huecos, repeticiones, temporadas enteras pendientes, especiales y series enlazadas entre Manual y TMDB. Usar episodios manuales y calendario local de TMDB. Omitir el récord si falta el calendario de una temporada de TMDB sin otra fuente.
+- [x] Antes de generar la edición anual el 1 de enero, comprobar que Spotify haya sincronizado después de medianoche. Respetar el modo manual, la deduplicación y la exclusión de podcasts.
+- [x] Reintentar durante el estreno si hay incidencias. Evitar ejecuciones duplicadas y conservar la recuperación diaria y el reintento desde administración.
+- [ ] Tras desplegar en K10, verificar la migración y el funcionamiento de Celery y Beat. El 1 de enero comprobar periodo, música, categorías de YouTube y totales frente a Statistics.
+
+### Comprobaciones al desplegar
+
+1. Verificar que se ha aplicado `app.0080_wrappedbackup_period_end` y que Beat y los trabajadores ejecutan la versión nueva con la hora de Madrid.
+2. Para revisar 2025, ir a Settings → Import Data → Spotify → Wrapped 2025 y elegir «Prepare full preview». Verificar el cambio del 27 al 31 de diciembre y los totales antes de confirmar. «Previous versions» permite volver al corte anterior.
+3. El 1 de enero, comprobar la generación de 2026 a las 03:15. Si Spotify falla, se reintenta a las 03:30 y 03:45. A partir de las 03:45 se publica con el historial local y un aviso. Tras sincronizar, preparar una vista previa completa para actualizar también los totales.
+4. Si la edición sigue pendiente por otro fallo, comprobar las ejecuciones cada hora desde las 04:15 hasta las 23:15 y la recuperación diaria a las 03:15. Revisar el estado de generación en administración antes de reintentar.
+
+## 2. Portada y personalización · Prioridad alta
+
+- [ ] Incorporar foto de perfil, nombre y año. Usar la inicial cuando falte la foto.
+- [ ] Personalizar la bienvenida según los hábitos del año. Ejemplo en la interfaz inglesa, «Rodrigo, this was your 2026».
+- [ ] Dar protagonismo a cinco favoritos del año en el cierre, adaptando el número al historial disponible.
+- [ ] Permitir incluir u ocultar la foto en la tarjeta final y revisar el resultado antes de compartir.
+
+## 3. YouTube · Prioridad alta
+
+- [ ] Ordenar las categorías y calcular su porcentaje por tiempo visto. Indicar la cobertura de duraciones y conservar el número de reproducciones.
+- [ ] Abrir el ranking general por tiempo, con la opción de cambiar a reproducciones. Mantener los cinco canales por tiempo dentro de cada categoría.
+- [ ] Mostrar el canal con mayor crecimiento, los que se dejaron de ver y el más constante. Comparar solo periodos con historial suficiente.
+- [ ] Compartir la categoría desplegada con su nombre, logos, minutos y reproducciones de sus cinco primeros canales. Conservar la tarjeta de categorías generales.
+
+## 4. Series, cine y música · Prioridad media
+
+- [ ] Elegir la serie del año combinando minutos, episodios y días distintos, con criterios visibles.
+- [ ] Destacar la maratón más larga por duración junto a la de más episodios.
+- [ ] Mostrar desde cuándo se sigue la serie más longeva y un calendario de estrenos y finales.
+- [ ] Aprovechar TMDB para destacar intérpretes, directores y cadenas o plataformas de origen. Preparar metadatos antes de abrir la edición e indicar la cobertura.
+- [ ] Mostrar la evolución mensual de artista y canción, la canción más repetida en un día y los artistas escuchados en más meses distintos.
+- [ ] Distinguir descubrimientos de Spotify cuando haya historial anterior suficiente.
+- [ ] Mostrar la sesión musical más larga con duración, canciones y artista predominante.
+- [ ] Reunir las veinte canciones protagonistas del año con enlaces a Spotify.
+
+## 5. Comparativas y curiosidades · Prioridad media
+
+- [ ] Comparar el tiempo total con el año anterior y destacar la categoría con mayor crecimiento.
+- [ ] Contrastar días laborables y fines de semana, con distribución por mañana, tarde, noche y madrugada.
+- [ ] Identificar el día con más horas acumuladas y el mes de mayor cambio de hábitos.
+- [ ] Expresar el tiempo de YouTube, series, música y juegos en días equivalentes. Explicar que las actividades simultáneas suman.
+
+## 6. Navegación, animaciones y tarjetas · Prioridad media
+
+- [ ] Ofrecer avance automático opcional con pausa, navegación manual y reproducción de una sola categoría.
+- [ ] Agrupar el índice por categorías e iconos. Simplificar los datos secundarios en móvil.
+- [ ] Diferenciar transiciones por categoría, revelar rankings del quinto al primero y celebrar récords con confeti. Respetar la preferencia de movimiento reducido.
+- [ ] Mejorar fondos panorámicos y ofrecer una tarjeta horizontal para escritorio junto a la vertical.
+- [ ] Revisar teclado, gestos, temas, PWA instalada y menú nativo de compartir en iPhone.
+
+## Diagnóstico de administración · Complemento del bloque 1
+
+- [ ] Mostrar última sincronización de Spotify y hora programada de generación con zona horaria.
+- [ ] Indicar la cobertura real de categorías de YouTube, portadas y metadatos de TMDB con su denominador.
+- [ ] Contar episodios sin duración y mostrar el estado de la generación, el último fallo y las opciones de recuperación.

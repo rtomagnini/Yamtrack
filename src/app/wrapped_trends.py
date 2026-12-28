@@ -9,8 +9,9 @@ from django.utils import timezone
 
 from app.helpers import minutes_to_hhmm
 from app.metadata import display_metadata
-from app.models import Game, Season, Status, TV
+from app.models import Game, Item, MediaTypes, Season, Sources, Status, TV
 from app.series_identity import series_report
+from events.models import Event
 
 
 def _record(label, title, value):
@@ -31,17 +32,59 @@ def _transitions(model, ids, start, end):
     return changes
 
 
-def add_season(grouped, season, show, stamp, minutes):
+def add_season(grouped, season, show, stamp, minutes, episode_number):
     """Keep a single poster and tracker per linked season, not one per watch."""
     key = (show.item_id, season.item.season_number)
     if key not in grouped:
         grouped[key] = {
-            "item": season.item, "show": show, "dates": [], "minutes": 0, "ids": set(),
+            "item": season.item, "show": show, "dates": [], "minutes": 0, "ids": set(), "first": {},
         }
     row = grouped[key]
     row["dates"].append(stamp)
     row["minutes"] += minutes or 0
     row["ids"].add(season.pk)
+    if episode_number:
+        first = row["first"]
+        first[episode_number] = min(first.get(episode_number, stamp), stamp)
+
+
+def _completion_catalog(report, candidates):
+    """Collect expected episodes for potential records, including unwatched seasons."""
+    catalog = defaultdict(lambda: defaultdict(dict))
+    if not candidates:
+        return catalog
+    keys = {(item.source, item.media_id): pk for pk, item in candidates.items()}
+    for primary, *others in report.groups:
+        if primary.item_id in candidates:
+            for other in others:
+                keys[other.item.source, other.item.media_id] = primary.item_id
+    seasons = Item.objects.filter(
+        media_type=MediaTypes.SEASON, season_number__gt=0,
+        media_id__in={key[1] for key in keys},
+    ).order_by().values_list("pk", "source", "media_id", "season_number")
+    manual = {}
+    remote = {}
+    for pk, source, media_id, number in seasons:
+        key = keys.get((source, media_id))
+        if key is None:
+            continue
+        episodes = catalog[key][number]
+        if source == Sources.MANUAL:
+            manual[media_id, number] = episodes
+        else:
+            remote[pk] = episodes
+    # TMDB episode items alone can be just the subset the user watched.
+    for item_id, number, day, stamp in Event.objects.filter(
+        item_id__in=remote, content_number__gt=0,
+    ).order_by().values_list("item_id", "content_number", "air_date", "datetime").iterator():
+        remote[item_id][number] = day or (timezone.localdate(stamp) if stamp.year not in (1, 9999) else None)
+    for media_id, season, number, day in Item.objects.filter(
+        source=Sources.MANUAL, media_type=MediaTypes.EPISODE,
+        media_id__in={key[0] for key in manual}, episode_number__gt=0,
+    ).order_by().values_list("media_id", "season_number", "episode_number", "air_date").iterator():
+        if (media_id, season) in manual:
+            manual[media_id, season][number] = day
+    return catalog
 
 
 def series_year(user, start, end, grouped, shows):
@@ -84,11 +127,35 @@ def series_year(user, start, end, grouped, shows):
     ).distinct())
     fastest = {}
     finished = dropped = started = 0
+    candidates = {
+        key[0]: row["show"].item for key, row in grouped.items()
+        if changes.get(row["show"].pk, (None,))[0] == Status.COMPLETED
+        or any(season_changes.get(pk, (None,))[0] == Status.COMPLETED for pk in row["ids"])
+    }
+    catalog = _completion_catalog(report, candidates)
 
-    def consider(label, title, dates, change):
+    def consider(label, title, item_id, change, season_number=None):
         if not change or change[0] != Status.COMPLETED:
             return
-        watches = {stamp for stamp in dates if stamp <= change[1]}
+        cutoff = timezone.localdate(change[1])
+        watches = set()
+        included = set()
+        for number, episodes in catalog[item_id].items():
+            if season_number is not None and number != season_number:
+                continue
+            if not episodes:
+                return
+            expected = {n for n, day in episodes.items() if not day or day <= cutoff}
+            if not expected:
+                continue
+            included.add(number)
+            first = grouped.get((item_id, number), {}).get("first", {})
+            seen = {n for n, stamp in first.items() if stamp <= change[1]}
+            if not expected <= seen or len(seen) != max(seen):
+                return
+            watches.update(first[n] for n in seen)
+        if season_number is None and included and len(included) != max(included):
+            return
         if len(watches) < 2:
             return
         span = (timezone.localdate(max(watches)) - timezone.localdate(min(watches))).days + 1
@@ -104,12 +171,12 @@ def series_year(user, start, end, grouped, shows):
         started += 1
         if change and change[0] == Status.COMPLETED and min(dates) <= change[1]:
             finished += 1
-            consider("Fastest show", display_metadata(shows[item_id].item, user).title, dates, change)
+            consider("Fastest show", display_metadata(shows[item_id].item, user).title, item_id, change)
     for key, row in grouped.items():
         if row["item"].season_number == 0 or key in prior_seasons:
             continue
         for pk in row["ids"]:
-            consider("Fastest season", season_name(row), row["dates"], season_changes.get(pk))
+            consider("Fastest season", season_name(row), key[0], season_changes.get(pk), key[1])
     records = [
         _record(label, title, f"{days} day{'s' if days != 1 else ''}")
         for label, (days, title) in fastest.items()

@@ -11,11 +11,12 @@ from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from requests.exceptions import RequestException
 
+from app import music
 from app.models import AnnualWrapped, Episode, Item, MediaTypes, Sources, WrappedGeneration
 from app.providers.youtube import video_categories, video_id_from_thumbnail
 from app.wrapped_artwork import archive
 from app.providers import services
-from app.wrapped import build_recap, generate_wrapped, publication_date, recap_stop, recap_version
+from app.wrapped import build_recap, generate_wrapped, publication_date, rebuild_end, recap_version
 
 
 @shared_task(
@@ -92,6 +93,34 @@ def enqueue_wrapped(user_id, year):
     return True
 
 
+def _spotify_ready(user, year):
+    """Confirm a post-midnight sync before freezing the previous year's listens."""
+    from integrations import spotify
+    from integrations.models import SpotifyConnection
+
+    now = timezone.localtime()
+    if now.date() != publication_date(year):
+        return True
+    midnight = music.midnight(now.date())
+    automatic = SpotifyConnection.objects.filter(user=user).exclude(interval=0)
+    connection = automatic.only("pk", "last_synced").first()
+    if not connection or (connection.last_synced and connection.last_synced >= midnight):
+        return True
+    try:
+        if not spotify.configured():
+            raise spotify.SpotifyError("Spotify configuration unavailable.")
+        if spotify.refresh(connection.pk, wrapped_cutoff=midnight) is None:
+            raise spotify.SpotifyError("Spotify connection changed during sync.")
+    except spotify.SpotifyError:
+        # A concurrent sync, disconnect or switch to manual may have resolved it.
+        if not automatic.exclude(last_synced__gte=midnight).exists():
+            return True
+        if now < midnight.replace(hour=3, minute=45):
+            raise
+        return False
+    return True
+
+
 @shared_task(
     name="Generate annual Wrapped",
     autoretry_for=(OperationalError,),
@@ -125,7 +154,8 @@ def generate_annual_wrapped(user_id, year):
         job.state, job.error = state.RUNNING, ""
         job.save()
     try:
-        generate_wrapped(user, year)
+        ready = _spotify_ready(user, year)
+        generate_wrapped(user, year, spotify_incomplete=not ready)
     except Exception as exc:
         _failed(job, exc)
         raise
@@ -160,9 +190,11 @@ def prepare_recap_review(recap_id, key, zone, pending, job):
         recap = AnnualWrapped.objects.select_related("user").get(pk=recap_id, is_preview=False)
         version = recap_version(recap)
         with timezone.override(zone):
-            data = build_recap(recap.user, recap.year, recap_stop(recap))
+            period_end = rebuild_end(recap)
+            stop = music.midnight(period_end + timedelta(days=1))
+            data = build_recap(recap.user, recap.year, stop)
         cache.set(key, {
-            "data": data, "version": version, "generated_at": timezone.now(),
+            "data": data, "version": version, "generated_at": timezone.now(), "period_end": period_end,
         }, timeout=1800)
     except Exception:
         cache.set(key, "failed", timeout=1800)

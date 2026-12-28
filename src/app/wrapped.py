@@ -59,6 +59,14 @@ def recap_stop(recap):
     return min(end, recap.generated_at) if recap.is_preview else end
 
 
+def rebuild_end(recap):
+    """Only expand coverage after the full calendar year has elapsed."""
+    release = publication_date(recap.year)
+    if timezone.localdate() >= release:
+        return release - timedelta(days=1)
+    return recap.period_end
+
+
 def _favorite(user, item, label, value):
     effective = display_metadata(item, user)
     return {
@@ -233,7 +241,9 @@ def _build_summary(user, year, end, listening_sessions=()):
                 stories.video(day, event.item, minutes)
                 _record(channels, media.item_id, media.item, 1, minutes)
             else:
-                wrapped_trends.add_season(seasons, event.related_season, media, stamp, minutes)
+                wrapped_trends.add_season(
+                    seasons, event.related_season, media, stamp, minutes, event.item.episode_number,
+                )
                 screenings.append(
                     Screening(
                         event.end_date,
@@ -479,7 +489,7 @@ def schedule_artwork(recap):
         transaction.on_commit(lambda: archive_wrapped_artwork.delay(recap.pk), robust=True)
 
 
-def generate_wrapped(user, year, *, preview=False):
+def generate_wrapped(user, year, *, preview=False, spotify_incomplete=False):
     """Scheduled generation never replaces a published snapshot."""
     now = timezone.localtime()
     cutoff = publication_date(year)
@@ -494,10 +504,13 @@ def generate_wrapped(user, year, *, preview=False):
     if existing is not None:
         return existing
 
+    data = build_recap(user, year, min(now, end))
+    if spotify_incomplete:
+        data["spotify_incomplete"] = True
     fields = {
         "period_end": min(now.date(), cutoff - timedelta(days=1)),
         "generated_at": now,
-        "data": build_recap(user, year, min(now, end)),
+        "data": data,
         "is_preview": preview,
     }
     wrapped, created = AnnualWrapped.objects.get_or_create(

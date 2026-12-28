@@ -19,7 +19,7 @@ from app import music
 from app.models import AnnualWrapped
 from app.tasks import prepare_recap_review
 from app.views_wrapped import render_recap
-from app.wrapped import recap_stop, recap_version, schedule_artwork
+from app.wrapped import rebuild_end, recap_stop, recap_version, schedule_artwork
 from integrations.spotify import track_covers
 
 
@@ -80,21 +80,25 @@ def wrapped_music(request, year):
         messages.info(request, "Preview expired or listening history changed. Review the updated preview.")
         return redirect("wrapped_music", year=year)
     return render(request, "app/music_preview.html", {
-        "backups": recap.backups.only("pk", "saved_at").order_by("-pk"),
+        "backups": recap.backups.only("pk", "saved_at", "period_end").order_by("-pk"),
+        "rebuild_end": rebuild_end(recap),
         "recap": recap, "music": data, "year": year,
         "preview": signing.dumps([recap_version(recap), data], salt="wrapped-music", compress=True),
     })
 
 
-def _replace(recap, data, generated_at):
+def _replace(recap, data, generated_at, period_end=None):
     """Call under a row lock so the backup and replacement commit together."""
-    if recap.data == data and recap.generated_at == generated_at:
+    period_end = period_end or recap.period_end
+    if recap.data == data and recap.generated_at == generated_at and recap.period_end == period_end:
         return
     if not recap.is_preview:
-        recap.backups.create(data=recap.data, generated_at=recap.generated_at)
+        recap.backups.create(data=recap.data, generated_at=recap.generated_at, period_end=recap.period_end)
     recap.data = data
     recap.generated_at = generated_at
-    recap.save(update_fields=["data", "generated_at"])
+    recap.period_end = period_end
+    recap.reading_position = ""
+    recap.save(update_fields=["data", "generated_at", "period_end", "reading_position"])
     schedule_artwork(recap)
 
 
@@ -125,7 +129,7 @@ def review(request, year, job=None, backup_id=None):
     version = recap_version(recap)
     if backup_id is not None:
         backup = get_object_or_404(recap.backups, pk=backup_id)
-        data, generated_at = backup.data, backup.generated_at
+        data, generated_at, period_end = backup.data, backup.generated_at, backup.period_end
     else:
         key = _review_key(recap, job)
         result = cache.get(key)
@@ -135,9 +139,10 @@ def review(request, year, job=None, backup_id=None):
             messages.error(request, "Review failed, expired or out of date. Your Wrapped is unchanged.")
             return redirect("wrapped_music", year=year)
         data, generated_at = result["data"], result["generated_at"]
+        period_end = result.get("period_end", recap.period_end)
 
     signer = signing.TimestampSigner(salt="wrapped-review")
-    identity = f"{version}:{job}:{backup_id}"
+    identity = f"{version}:{job}:{backup_id}:{period_end}"
     if request.method == "POST":
         try:
             verified = signer.unsign(request.POST.get("confirm", ""), max_age=1800)
@@ -146,15 +151,17 @@ def review(request, year, job=None, backup_id=None):
         with transaction.atomic():
             current = get_object_or_404(AnnualWrapped.objects.select_for_update(), pk=recap.pk, user=request.user)
             if verified == identity and recap_version(current) == version:
-                _replace(current, data, generated_at)
+                _replace(current, data, generated_at, period_end)
                 messages.success(request, "Wrapped saved. You can restore the previous version from Import Data.")
                 return redirect("wrapped_year", year=year)
         messages.error(request, "Review expired or outdated. Your Wrapped is unchanged.")
         return redirect("wrapped_music", year=year)
 
     previous = recap.data
+    previous_end = recap.period_end
+    recap.period_end = period_end
     recap.data = data
     return render_recap(request, recap, year, review={
         "restore": bool(backup_id), "confirm": signer.sign(identity),
-        "previous": previous, "generated_at": generated_at,
+        "previous": previous, "previous_end": previous_end, "generated_at": generated_at,
     })

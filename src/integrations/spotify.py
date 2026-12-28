@@ -372,7 +372,7 @@ def _load_tracks(connection):
     return tracks
 
 
-def refresh(pk, *, scheduled=False):
+def refresh(pk, *, scheduled=False, wrapped_cutoff=None):
     lock = f"spotify-refresh:{pk}"
     if not cache.add(lock, True, timeout=90):
         raise SpotifyError("Spotify refresh already in progress.")
@@ -380,6 +380,8 @@ def refresh(pk, *, scheduled=False):
         connections = SpotifyConnection.objects.filter(pk=pk)
         if scheduled:
             connections = connections.filter(next_sync__lte=timezone.now()).exclude(interval=0)
+        if wrapped_cutoff is not None:
+            connections = connections.exclude(interval=0).exclude(last_synced__gte=wrapped_cutoff)
         connection = connections.select_related("user").first()
         if not connection:
             return None

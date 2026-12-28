@@ -190,7 +190,9 @@ def test_full_review_backup_and_restore(client, django_user_model):
     client.force_login(user)
     recap = generate_wrapped(user, 2025)
     original, created = recap.data, recap.generated_at
-    import_rows([{"endTime": "2025-01-03 12:00", "trackName": "Song",
+    recap.period_end = datetime(2025, 12, 27).date()
+    recap.save(update_fields=["period_end"])
+    import_rows([{"endTime": "2025-12-31 12:00", "trackName": "Song",
                   "artistName": "Band", "msPlayed": 60000}], user.pk)
     url = reverse("wrapped_rebuild", args=[2025])
     assert client.get(url).status_code == 405
@@ -200,6 +202,7 @@ def test_full_review_backup_and_restore(client, django_user_model):
         assert b"Replace full Wrapped" in page.content
         assert page.context["data"]["music"]["plays"] == 1
         assert page.context["data"]["activity_count"] == 1
+        assert page.context["recap"].period_end.isoformat() == "2025-12-31"
         token = page.context["review"]["confirm"]
         client.post(target, {"confirm": "invalid"})
         recap.refresh_from_db()
@@ -208,10 +211,12 @@ def test_full_review_backup_and_restore(client, django_user_model):
         client.post(target, {"confirm": token})
         recap.refresh_from_db()
         rebuilt = recap.data
+        assert recap.period_end.isoformat() == "2025-12-31"
         assert rebuilt["activity_count"] == 1
         assert b"Your music card" in client.get(reverse("wrapped_year", args=[2025])).content
         spotify.assert_not_called()
     backup = recap.backups.get()
+    assert backup.period_end.isoformat() == "2025-12-27"
     assert backup.data == original
     assert backup.generated_at == created
     restore = reverse("wrapped_backup", args=[2025, backup.pk])
@@ -221,6 +226,8 @@ def test_full_review_backup_and_restore(client, django_user_model):
     recap.refresh_from_db()
     assert recap.data == original
     assert recap.generated_at == created
+    assert recap.period_end.isoformat() == "2025-12-27"
+    assert recap.backups.latest("pk").period_end.isoformat() == "2025-12-31"
     assert recap.backups.latest("pk").data == rebuilt
     client.post(target, {"confirm": token})
     recap.refresh_from_db()

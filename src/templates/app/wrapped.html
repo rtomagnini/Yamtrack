@@ -26,9 +26,18 @@
       {% endif %}
       {% if recap.is_preview %}<span>Preview</span>{% endif %}
     </header>
+    {% if data.spotify_incomplete and not review %}
+      <p class="theme-field rounded-lg p-4 mb-4">
+        Spotify couldn't sync before publication. Some final plays may be missing.
+        <a class="underline" href="{% url 'wrapped_music' year %}">Review the full Wrapped after syncing</a>
+      </p>
+    {% endif %}
     {% if review %}
       <section class="theme-field rounded-lg p-5 mb-4">
         <h2 class="font-semibold">{% if review.restore %}Backup{% else %}Full preview{% endif %} · {{ review.generated_at|date:"M j, Y H:i:s" }}</h2>
+        {% if review.previous_end != recap.period_end %}
+          <p class="text-sm my-2">Last day included · {{ review.previous_end|date:"M j, Y" }} → {{ recap.period_end|date:"M j, Y" }}</p>
+        {% endif %}
         <p class="text-sm my-2">Activities {{ review.previous.activity_count|default:0 }} → {{ data.activity_count|default:0 }}
           · Active days {{ review.previous.active_days|default:0 }} → {{ data.active_days|default:0 }}
           · Music {{ review.previous.music.time|default:"—" }} → {{ data.music.time|default:"—" }}</p>

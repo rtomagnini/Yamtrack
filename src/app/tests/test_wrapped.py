@@ -34,6 +34,7 @@ from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_records import busiest_day, measures, personal_bests
 from app.wrapped_personality import personality
 from app.wrapped_series import Screening, _marathons, _runs
+from events.models import Event
 
 pytestmark = pytest.mark.django_db
 
@@ -242,6 +243,68 @@ def test_variety_counts_formats_not_repeats():
     assert not activity_records({day: 10}, {day: {"series"}})
     records = activity_records({day: 10}, {day: {"series", "game", "movie"}})
     assert records[0]["value"] == "3 formats"
+
+
+@pytest.mark.parametrize("missing", ["episode", "season", "repeat"])
+def test_unwatched_episodes_do_not_earn_speed_records(django_user_model, missing):
+    user = django_user_model.objects.create_user(username="unfinished")
+    fields = {"source": "manual", "media_id": "71", "title": "Partly watched"}
+    tv = Item.objects.create(media_type="tv", **fields)
+    show, = TV.objects.bulk_create([TV(user=user, item=tv)])
+    item = Item.objects.create(media_type="season", season_number=1, **fields)
+    season, = Season.objects.bulk_create([Season(user=user, item=item, related_tv=show)])
+    for model, instance in [(TV, show), (Season, season)]:
+        model.history.model.objects.create(
+            id=instance.pk, status=Status.COMPLETED, history_date=CUTOFF - timedelta(days=1),
+            history_type="~",
+        )
+    episodes = [
+        Item.objects.create(media_type="episode", season_number=1, episode_number=n, **fields)
+        for n in (1, 2, 3)
+    ]
+    if missing == "season":
+        Item.objects.create(media_type="season", season_number=2, **fields)
+        Item.objects.create(media_type="episode", season_number=2, episode_number=1, **fields)
+    watched = {"season": [0, 1, 2], "episode": [0, 2], "repeat": [0, 0, 0]}[missing]
+    Episode.objects.bulk_create([
+        Episode(related_season=season, item=episodes[n], end_date=CUTOFF - timedelta(days=5 - i))
+        for i, n in enumerate(watched)
+    ])
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        data = generate_wrapped(user, 2026).data
+    records = data["series"]["seasons"]["records"]
+    assert [row["label"] for row in records] == (["Fastest season"] if missing == "season" else [])
+
+
+@pytest.mark.parametrize("calendar", [(), (1, 2), (1, 2, 3)])
+def test_tmdb_speed_record_requires_calendar_evidence(django_user_model, calendar):
+    user = django_user_model.objects.create_user(username="calendar")
+    fields = {"source": "tmdb", "media_id": "72", "title": "Weekly"}
+    tv = Item.objects.create(media_type="tv", **fields)
+    show, = TV.objects.bulk_create([TV(user=user, item=tv)])
+    Item.objects.create(media_type="season", season_number=0, **fields)
+    item = Item.objects.create(media_type="season", season_number=1, **fields)
+    season, = Season.objects.bulk_create([Season(user=user, item=item, related_tv=show)])
+    for model, instance in [(TV, show), (Season, season)]:
+        model.history.model.objects.create(
+            id=instance.pk, status=Status.COMPLETED, history_date=CUTOFF - timedelta(days=1),
+            history_type="~",
+        )
+    Event.objects.bulk_create([
+        Event(item=item, content_number=n, datetime=CUTOFF - timedelta(days=10)) for n in calendar
+    ])
+    Episode.objects.bulk_create([
+        Episode(
+            related_season=season, end_date=CUTOFF - timedelta(days=5 - n),
+            item=Item.objects.create(media_type="episode", season_number=1, episode_number=n, **fields),
+        )
+        for n in (1, 2)
+    ])
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        data = generate_wrapped(user, 2026).data
+    records = data["series"]["seasons"]["records"]
+    expected = {"Fastest show", "Fastest season"} if calendar == (1, 2) else set()
+    assert {row["label"] for row in records} == expected
 
 
 def test_series_stories_cross_midnight_and_seasons(client, django_user_model):

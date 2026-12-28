@@ -15,7 +15,13 @@
     {% if not recap.is_preview %}
       <section class="theme-field rounded-lg p-5 mb-4">
         <h2 class="font-semibold">Full Wrapped · {{ year }}</h2>
-        <p class="text-sm my-2">Recalculate all activities, streaks and comparisons through {{ recap.period_end|date:"M j, Y" }}. Review the result before replacing the published version.</p>
+        {% if recap.data.spotify_incomplete %}
+          <p class="text-sm my-2">After syncing Spotify, use the full preview to update listening totals, activity counts and streaks together.</p>
+        {% endif %}
+        <p class="text-sm my-2">
+          {% if rebuild_end != recap.period_end %}Your saved edition ends on {{ recap.period_end|date:"M j, Y" }}.{% endif %}
+          Recalculate all activities, streaks and comparisons through {{ rebuild_end|date:"M j, Y" }}. Review the result before replacing the published version.
+        </p>
         <form method="post" action="{% url 'wrapped_rebuild' year %}">
           {% csrf_token %}
           <button type="submit" class="filter-control">Prepare full preview</button>
@@ -25,7 +31,7 @@
           <details class="mt-2">
             <summary class="cursor-pointer">Previous versions</summary>
             {% for backup in backups %}
-              <a class="block py-2 underline" href="{% url 'wrapped_backup' year backup.pk %}">Review backup · {{ backup.saved_at|date:"M j, Y H:i:s" }}</a>
+              <a class="block py-2 underline" href="{% url 'wrapped_backup' year backup.pk %}">Review backup · {{ backup.saved_at|date:"M j, Y H:i:s" }} · Through {{ backup.period_end|date:"M j, Y" }}</a>
             {% endfor %}
           </details>
         {% endif %}

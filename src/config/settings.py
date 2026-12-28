@@ -543,6 +543,14 @@ CELERY_BEAT_SCHEDULE = {
         "task": "Queue annual Wrapped",
         "schedule": crontab(hour=3, minute=15),
     },
+    "wrapped_launch_retries": {
+        "task": "Queue annual Wrapped",
+        "schedule": crontab(month_of_year=1, day_of_month=1, hour=3, minute="30,45"),
+    },
+    "wrapped_launch_recovery": {
+        "task": "Queue annual Wrapped",
+        "schedule": crontab(month_of_year=1, day_of_month=1, hour="4-23", minute=15),
+    },
     "warm_wrapped_categories": {
         "task": "Warm Wrapped YouTube categories",
         "schedule": crontab(hour=2, minute=15),

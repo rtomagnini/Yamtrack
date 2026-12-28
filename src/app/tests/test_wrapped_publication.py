@@ -1,17 +1,63 @@
-from datetime import date
+from datetime import date, datetime
 from io import BytesIO
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
 from app.models import AnnualWrapped, WrappedGeneration
 from app.providers.youtube import video_categories
 from app.tasks import enqueue_wrapped, generate_annual_wrapped
 from app.wrapped_artwork import archive, local_artwork
+from integrations import spotify
+from integrations.models import SpotifyConnection
 
 pytestmark = pytest.mark.django_db
+
+
+def test_spotify_release_retries_and_fallback(client, django_user_model):
+    user = django_user_model.objects.create_user(username="midnight")
+    client.force_login(user)
+    connection = SpotifyConnection.objects.create(user=user, credentials="unused")
+    zone = ZoneInfo("Europe/Madrid")
+    release = datetime(2027, 1, 1, tzinfo=zone)
+    with (
+        timezone.override(zone),
+        patch.object(spotify, "configured", return_value=True),
+        patch.object(spotify, "refresh", side_effect=spotify.SpotifyError("offline")) as refresh,
+        patch.object(timezone, "now") as now,
+    ):
+        for minute in (15, 30):
+            now.return_value = release.replace(hour=3, minute=minute)
+            with pytest.raises(spotify.SpotifyError):
+                generate_annual_wrapped(user.pk, 2026)
+            assert not AnnualWrapped.objects.filter(user=user).exists()
+        now.return_value = release.replace(hour=3, minute=45)
+        generate_annual_wrapped(user.pk, 2026)
+        refresh.assert_called_with(connection.pk, wrapped_cutoff=release)
+        assert AnnualWrapped.objects.get(user=user).data["spotify_incomplete"]
+        assert b"Some final plays may be missing" in client.get(reverse("wrapped_year", args=[2026])).content
+        assert b"After syncing Spotify" in client.get(reverse("wrapped_music", args=[2026])).content
+
+
+@pytest.mark.parametrize("interval, synced, expected", [(0, False, 0), (60, True, 0), (60, False, 1)])
+def test_spotify_release_refresh_policy(django_user_model, interval, synced, expected):
+    user = django_user_model.objects.create_user(username="sync-policy")
+    zone = ZoneInfo("Europe/Madrid")
+    now = datetime(2027, 1, 1, 3, 15, tzinfo=zone)
+    SpotifyConnection.objects.create(
+        user=user, credentials="unused", interval=interval, last_synced=now if synced else None,
+    )
+    with (
+        timezone.override(zone), patch.object(timezone, "now", return_value=now),
+        patch.object(spotify, "configured", return_value=True), patch.object(spotify, "refresh") as refresh,
+    ):
+        generate_annual_wrapped(user.pk, 2026)
+        assert refresh.call_count == expected
+        assert not AnnualWrapped.objects.get(user=user).data.get("spotify_incomplete")
 
 
 def test_failure_retry_and_duplicate_delivery(client, django_user_model, django_capture_on_commit_callbacks):
