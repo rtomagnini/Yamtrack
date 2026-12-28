@@ -1,0 +1,51 @@
+{% load humanize l10n %}
+{% if bests.rows %}
+  <section class="scene best-story" data-wrapped-slide="Highlights">
+    <div>
+      <p class="eyebrow">Across {{ bests.years|length }} years of activity</p>
+      <h2>Personal bests</h2>
+      {% if bests.new %}<p class="best-total"><b data-count>{{ bests.new }}</b> new record{{ bests.new|pluralize }} this year</p>{% endif %}
+    </div>
+    <dl class="best-board">
+      {% for row in bests.rows %}
+        <div>
+          <dt>{{ row.label }}{% if row.new %}<small>New</small>{% endif %}</dt>
+          <dd><strong>{{ row.value }}</strong><span>{{ row.month }} {{ row.year|unlocalize }}</span></dd>
+        </div>
+      {% endfor %}
+    </dl>
+    <p class="note">Compared years with at least three active days including activity in January and December. Ties go to the earliest year.
+      {% if bests.partial %}Excluded partial years{% for y in bests.partial %}{% if not forloop.first %},{% endif %} {{ y|unlocalize }}{% endfor %}.{% endif %}
+    </p>
+  </section>
+{% endif %}
+{% if day %}
+  <section class="scene spotlight-story" data-wrapped-slide="Highlights">
+    <div>
+      <p class="eyebrow">{{ day.date }}</p>
+      <h2>Your busiest day</h2>
+      <p class="spotlight-totals"><strong data-count>{{ day.count|intcomma }}</strong> activities
+        {% if day.time %}<span>·</span> <b>{{ day.time }}</b> combined{% endif %}
+      </p>
+    </div>
+    <ul class="spotlight-formats">
+      {% for label,count in day.formats.items %}<li>{{ label }} <b>{{ count|intcomma }}</b></li>{% endfor %}
+    </ul>
+    <ol class="spotlight-line">
+      {% for entry in day.timeline %}
+        <li>
+          <div class="moment-art" aria-hidden="true">
+            {% if entry.category == "Music" %}♫{% else %}{{ entry.title|first }}{% endif %}
+            {% if entry.image %}<img src="{{ entry.image }}" alt="" loading="lazy" @error="$el.hidden=true">{% endif %}
+          </div>
+          <div>
+            <small>{% if entry.clock %}{{ entry.clock }} · {% endif %}{{ entry.category }}</small>
+            <strong title="{{ entry.title }}">{{ entry.title }}</strong>
+            <span>{{ entry.duration }}</span>
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+    <p class="note">{% if day.count > 8 %}Eight highlights from the day. {% endif %}Each music session counts once. Known durations include overlapping activities.</p>
+  </section>
+{% endif %}

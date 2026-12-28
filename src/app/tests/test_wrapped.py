@@ -30,6 +30,7 @@ from app.views_wrapped import _card_favorites, _monthly_chart, _time_breakdown
 from app.wrapped import generate_wrapped, recap_version
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
+from app.wrapped_records import busiest_day, measures, personal_bests
 from app.wrapped_series import Screening, _marathons, _runs
 
 pytestmark = pytest.mark.django_db
@@ -515,6 +516,9 @@ def test_snapshot_counts_dated_activity_and_freezes_at_publication(django_user_m
         assert official.data["milestones"][0]["last"] is None
         assert official.data["active_days"] == 3
         assert official.data["longest_streak"] == 2
+        assert official.data["spotlight"]["formats"] == {"TV": 1, "Games": 1}
+        assert official.data["spotlight"]["time"] == "1 h 05 min"
+        assert official.data["personal_bests"]["partial"] == [2025]
         assert official.data["estimated_minutes"] == 170
         assert official.data["recorded_minutes"] == 30
         months = official.data["months"]
@@ -794,6 +798,37 @@ def test_monthly_chart_independent_peaks_and_missing_times():
     assert set(_monthly_chart({"months": months[:1]})) == {"activities"}
 
 
+def test_personal_bests_exclude_partial_years_and_keep_first_tie():
+    first = CUTOFF.date().replace(year=2026)
+    last = CUTOFF.date() - timedelta(days=1)
+    counts = {first: 4, first + timedelta(days=1): 1, last: 2}
+    current = measures(counts, 2, 4, 90)
+    previous = measures(counts, 2, 3, 110)
+    partial = measures({first: 100}, 1, 50, 900)
+    result = personal_bests(2026, current, [(2024, partial), (2025, previous)])
+    assert result["partial"] == [2024]
+    assert result["new"] == 1
+    assert [row["year"] for row in result["rows"]] == [2025, 2025, 2025, 2026, 2025]
+    assert result["rows"][-1]["value"] == "1 h 50 min"
+    assert personal_bests(2026, current, []) is None
+
+
+def test_spotlight_sampling_keeps_totals_and_hides_batch_times(settings):
+    settings.TRACK_TIME = True
+    stamp = CUTOFF + timedelta(hours=12)
+    entries = [(stamp, "Games", "Game", "", 60000)] * 10
+    entries.append((stamp + timedelta(minutes=5), "Music", "5 plays", "", 300000))
+    result = busiest_day(stamp.date(), entries)
+    assert result["count"] == 11
+    assert result["time"] == "15 min 00 s"
+    assert len(result["timeline"]) == 8
+    assert not result["timeline"][0]["clock"]
+    assert result["timeline"][-1]["title"] == "5 plays"
+    assert result["timeline"][-1]["clock"]
+    settings.TRACK_TIME = False
+    assert not any(e["clock"] for e in busiest_day(stamp.date(), entries)["timeline"])
+
+
 def test_time_breakdown_from_snapshot(client, django_user_model):
     user = django_user_model.objects.create_user(username="time-chart")
     groups = {
@@ -815,6 +850,8 @@ def test_time_breakdown_from_snapshot(client, django_user_model):
     assert breakdown["average"] == "3 h 00 min"
     assert breakdown["total"] == page.context["share_card"]["total"] == "9h 00min"
     assert breakdown["days"] == 0.375
+    assert breakdown["films"] == 4.5
+    assert breakdown["workdays"] == 1.125
     rows = breakdown["rows"]
     assert [r["label"] for r in rows] == ["YouTube", "TV Shows", "Movies", "Games", "Reading", "Music"]
     assert len({r["color"] for r in rows}) == 6

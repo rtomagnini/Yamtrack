@@ -142,6 +142,7 @@
           {% if data.streak_calendar %}
             {% include "app/components/wrapped_streak.html" with calendar=data.streak_calendar data=data only %}
           {% endif %}
+          {% include "app/components/wrapped_personal.html" with bests=data.personal_bests day=data.spotlight only %}
           {% if data.series %}
             {% include "app/components/wrapped_series.html" with series=data.series %}
           {% endif %}

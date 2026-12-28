@@ -45,10 +45,12 @@ Para el estreno del 1 de enero de 2027, priorizar los bloques **1, 2, 3 y 7**. C
 
 ## 3. Récords históricos y día destacado
 
-- [ ] Comparar los años disponibles y destacar récords personales de actividad anual, racha, maratón, mes más activo y sesión de juego más larga.
-- [ ] Identificar periodos incompletos y evitar proclamar récords cuando falten datos comparables.
-- [ ] Dedicar una pantalla al día con más actividades. Incluir recuentos por formato, tiempo acumulado y una cronología con horas y portadas.
-- [ ] Mostrar equivalencias del tiempo acumulado en días, jornadas de ocho horas o películas de dos horas. Explicar que las actividades simultáneas suman tiempo.
+- [x] Comparar los años disponibles y destacar récords personales de actividad anual, racha, maratón, mes más activo y sesión de juego más larga.
+- [x] Identificar periodos incompletos y evitar proclamar récords cuando falten datos comparables.
+- [x] Dedicar una pantalla al día con más actividades. Incluir recuentos por formato, tiempo acumulado y una cronología con horas y portadas.
+- [x] Mostrar equivalencias del tiempo acumulado en días, jornadas de ocho horas o películas de dos horas. Explicar que las actividades simultáneas suman tiempo.
+
+Se comparan registros de al menos dos años con tres o más días activos y actividad tanto en enero como en diciembre. Es una aproximación a la cobertura del historial. Los empates conservan la primera marca. El día destacado muestra hasta ocho momentos y suma todas las actividades.
 
 ## 4. Series, YouTube y juegos
 

@@ -40,6 +40,12 @@
   </dl>
   <div class="time-average">
     <p><strong>{{ breakdown.average }}</strong> per day</p>
+    {% if breakdown.films >= 1 %}
+      <p class="time-equivalent">That’s about
+        {% if breakdown.workdays >= 1 %}<b>{{ breakdown.workdays|floatformat:"1g" }}</b> eight-hour shifts or{% endif %}
+        <b>{{ breakdown.films|floatformat:"1g" }}</b> two-hour films.
+      </p>
+    {% endif %}
     <p class="note">Average across {{ breakdown.period_days }} day{{ breakdown.period_days|pluralize }}. Known runtimes and logged sessions are added together, even when they overlap.</p>
   </div>
 </section>

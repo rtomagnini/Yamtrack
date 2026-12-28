@@ -39,4 +39,7 @@
       <div><dt>{{ record.label }}</dt><dd><strong>{{ record.date }}</strong><span>{{ record.value }}</span></dd></div>
     {% endfor %}
   </dl>
+  {% if data.personal_bests.partial and not data.personal_bests.rows %}
+    <p class="note" style="grid-column:1/-1">Insufficient coverage for historical records. Partial years{% for y in data.personal_bests.partial %}{% if not forloop.first %},{% endif %} {{ y|stringformat:"d" }}{% endfor %}.</p>
+  {% endif %}
 </section>

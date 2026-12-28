@@ -103,7 +103,7 @@ def test_music_pages_and_published_recap(client, django_user_model):
         for heading in (b"Your soundtrack", b"Artist of the year", b"Your top 5",
                         b"Month by month", b"Listening habits"):
             assert b"<h2>" + heading + b"</h2>" in page
-        assert page.count(b"music-story") == 6
+        assert page.count(b' data-wrapped-slide="Music"') == 6
         assert b'Yamtrack-Music-Wrapped-2025.png' in page
         assert b'Yamtrack-Wrapped-2025.png' in page
         assert b'data-track="Song A"' in page
@@ -112,7 +112,7 @@ def test_music_pages_and_published_recap(client, django_user_model):
         recap.save()
         url = reverse("wrapped_music", args=[2025])
         preview = client.get(url)
-        assert preview.content.count(b"music-story") == 6
+        assert preview.content.count(b' data-wrapped-slide="Music"') == 6
         assert b'data-resume="' not in preview.content
         assert b'Yamtrack-Music-Wrapped-2025.png' in preview.content
         assert b'Yamtrack-Wrapped-2025.png' not in preview.content

@@ -9,7 +9,7 @@ from datetime import date, datetime, time, timedelta
 from django.utils import timezone
 
 from app.helpers import minutes_to_hhmm
-from app import music
+from app import music, wrapped_records
 from app.metadata import display_metadata, runtime_expression
 from app.models import (
     AnnualWrapped,
@@ -182,9 +182,11 @@ def _build_summary(user, year, end, listening_sessions=()):
     month_counts = defaultdict(Counter)
     month_minutes = defaultdict(Counter)
     formats = {Episode: "tv", Movie: "movie", GameSession: "game"}
+    categories = {"tv": "TV", "youtube": "YouTube", "movie": "Movies", "game": "Games"}
     comparison_totals = Counter()
     timestamps = Counter()
     daily_formats = defaultdict(set)
+    moments = defaultdict(list)
     screenings = []
     estimated = recorded = 0
 
@@ -245,6 +247,12 @@ def _build_summary(user, year, end, listening_sessions=()):
             minutes if model is GameSession else count
         )
         title = event.item if is_youtube else media.item
+        category = categories.get(kind) or label.split()[0]
+        display = display_metadata(title, user)
+        name = display.title
+        if kind == "tv" and screenings[-1].code:
+            name = f"{name} · {screenings[-1].code}"
+        moments[day].append((stamp, category, name, display.image, (minutes or 0) * 60000))
         key = title.pk
         if is_youtube:
             key = title.youtube_video_id or video_id_from_thumbnail(title.image) or key
@@ -259,6 +267,8 @@ def _build_summary(user, year, end, listening_sessions=()):
         day = session.end.date()
         days[day] += 1
         daily_formats[day].add("Music")
+        tracks = f"{session.plays} play{'s' if session.plays != 1 else ''}"
+        moments[day].append((session.start, "Music", tracks, "", session.ms))
         month_counts[day.month]["music"] += 1
         timestamps[session.start.replace(microsecond=0)] += 1
         comparison_totals["music"] += 1
@@ -296,7 +306,20 @@ def _build_summary(user, year, end, listening_sessions=()):
     timed = {key: title for key, title in shows.items() if title.minutes}
     by_time = _ranked_group(user, "Series", timed, by_time=True)["top"]
     series = series_stories(user, shows, screenings, by_time)
+    bests = None
+    if days:
+        runs = series.get("marathons", [])
+        current = wrapped_records.measures(
+            days, longest_streak, runs[0]["count"] if runs else 0,
+            stories.longest_play[0] if stories.longest_play else 0,
+        )
+        current["covered"] &= end >= music.midnight(publication_date(year))
+        bests = wrapped_records.personal_bests(
+            year, current, wrapped_records.previous_years(user, stories.start),
+        )
     return {
+        "personal_bests": bests,
+        "spotlight": wrapped_records.busiest_day(peak_day, moments[peak_day]) if peak_day else None,
         "series": series,
         "cinema": stories.cinema(activity_titles.get("Movies watched"), ratings),
         "milestones": revisits.milestones(),

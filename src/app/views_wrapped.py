@@ -183,6 +183,8 @@ def _time_breakdown(data, period_days):
         "rows": rows,
         "total": minutes_to_hhmm(total // 60000) if total >= 60000 else music.duration(total),
         "days": total / 86400000,
+        "workdays": total / 28800000,
+        "films": total / 7200000,
         "average": music.duration(average),
         "period_days": period_days,
     }
