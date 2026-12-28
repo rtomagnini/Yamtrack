@@ -1,5 +1,5 @@
 <span class="rail-avatar" aria-hidden="true">
-  {{ user.username|first|upper }}
+  {{ display_name|default:user.username|first|upper }}
   {% if user.avatar_version %}
     <img src="{% url 'profile_photo' user.avatar_version %}" alt="" @error="$el.hidden = true">
   {% endif %}

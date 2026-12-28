@@ -35,6 +35,7 @@ from app.wrapped_records import busiest_day, measures, personal_bests
 from app.wrapped_personality import personality
 from app.wrapped_series import Screening, _marathons, _runs
 from events.models import Event
+from users.models import ProfilePhoto
 
 pytestmark = pytest.mark.django_db
 
@@ -210,6 +211,7 @@ def test_wrapped_habits_and_records_render_from_snapshot(
     page = client.get(reverse("wrapped_year", args=[2026]))
     assert b"Weekend Warrior" in page.content
     assert page.context["share_card"]["profile"] == "The Loyal Fan"
+    assert page.context["opening_title"] == "on repeat"
     assert b"Your media personality" in page.content
     assert b"Busiest week" in page.content
     assert b"12 timed activities" in page.content
@@ -1042,7 +1044,7 @@ def test_time_breakdown_handles_short_listens_and_missing_category_totals():
     assert _time_breakdown({"music": {"ms": 30000}}, 365)["total"] == "30 s"
 
 
-def test_card_combines_four_formats_and_handles_sparse_years():
+def test_card_combines_five_favorites_and_handles_sparse_years():
     artist = {"name": "Artist", "cover": "https://example.com/portrait", "time": "8 h", "uri": "private"}
     music = {"rankings": {"ms": {"Artists": [artist]}}}
     favorites = [
@@ -1050,13 +1052,29 @@ def test_card_combines_four_formats_and_handles_sparse_years():
         for label in ("Most-watched show", "Most-watched channel", "Most-played game", "Highest-rated title")
     ]
     rows = _card_favorites({"music": music, "favorites": favorites})
-    assert [row["kind"] for row in rows] == ["tv", "youtube", "game", "music"]
-    assert len({row["color"] for row in rows}) == 4
-    assert rows[-1]["image"] == artist["cover"]
+    assert [row["kind"] for row in rows] == ["tv", "youtube", "game", "music", "rating"]
+    assert len({row["color"] for row in rows}) == 5
+    assert rows[3]["image"] == artist["cover"]
     assert "private" not in str(rows)
-    assert _card_favorites({"music": music}) == [rows[-1]]
+    assert _card_favorites({"music": music}) == [rows[3]]
+    film = {"title": "Film", "score": "9"}
+    full = _card_favorites({"music": music, "favorites": favorites, "cinema": {"rated": [film]}})
+    assert [row["kind"] for row in full] == ["tv", "youtube", "game", "music", "movie"]
+    assert len(_card_favorites({"favorites": [favorites[0]] * 2})) == 1
     assert _card_favorites({}) == []
     assert _card_favorites({"cinema": {"rated": [{"title": "Film", "score": "9"}]}})[0]["value"] == "9 / 10"
+
+
+def test_favorites_fill_short_year_with_channels_instead_of_individual_videos():
+    channels = [{"title": f"Channel {n}", "count": 10 - n} for n in range(6)]
+    data = {
+        "favorites": [{"label": "Most-watched channel", "title": "Channel 0"}],
+        "channels": {"by_views": channels},
+        "counts": [{"label": "YouTube videos watched", "top": [{"title": "Video"}]}],
+    }
+    assert [row["title"] for row in _card_favorites(data)] == [f"Channel {n}" for n in range(5)]
+    data["channels"] = None
+    assert [row["title"] for row in _card_favorites(data)] == ["Channel 0"]
 
 
 def test_card_uses_snapshot_and_escapes_titles(client, django_user_model):
@@ -1089,11 +1107,33 @@ def test_card_uses_snapshot_and_escapes_titles(client, django_user_model):
     assert b'aria-label="Close preview"' in response.content
     assert card["total"] == "2h 01min"
     assert card["profile"] == "Early Bird"
+    assert response.context["opening_title"] == "in mornings"
+    assert b'class="habit-clock"' not in response.content
+    assert b"Hey, share" in response.content
+    assert b"Include my profile photo" not in response.content
     assert card["episodes"] == 5
     assert "notes" not in card["favorites"][0]
     assert b"<script>unexpected()" not in response.content
     assert b"Yamtrack-Wrapped-2025.png" in response.content
     assert b"What you enjoyed" not in response.content
+
+
+def test_personal_cover_uses_current_account_without_changing_snapshot(client, django_user_model):
+    user = django_user_model.objects.create_user(username="listener", first_name="Sam <Test>")
+    original = {"activity_count": 1, "active_days": 1}
+    recap = AnnualWrapped.objects.create(user=user, year=2025, period_end=CUTOFF.date(), data=original)
+    photo = ProfilePhoto.objects.create(user=user, jpeg=b"private")
+    client.force_login(user)
+    page = client.get(reverse("wrapped_year", args=[2025]))
+    assert page.context["opening_title"] == "in media"
+    assert b"Hey, Sam &lt;Test&gt;" in page.content
+    assert page.content.count(b"Include my profile photo") == 2
+    opening = page.content.split(b'class="wrap-welcome"')[1].split(b"</h1>")[0]
+    assert reverse("profile_photo", args=[photo.version]).encode() in opening
+    for private in (user.first_name, user.username, str(photo.version)):
+        assert private not in str(page.context["share_card"])
+    recap.refresh_from_db()
+    assert recap.data == original
 
 
 def test_chapter_position_is_private_and_bound_to_edition(client, django_user_model):

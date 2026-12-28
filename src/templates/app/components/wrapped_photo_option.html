@@ -1,0 +1,6 @@
+{% if user.avatar_version %}
+  <label class="wrap-photo-option" x-show="isSummary" x-cloak>
+    <input type="checkbox" role="switch" x-model="includePhoto">
+    <span>Include my profile photo</span>
+  </label>
+{% endif %}

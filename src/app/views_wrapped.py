@@ -25,13 +25,41 @@ FORMATS = {
 }
 
 
+def _opening_title(data):
+    """Use the profile stored with this edition, including older habit profiles."""
+    titles = {
+        "Night Owl": "after dark",
+        "Early Bird": "in mornings",
+        "Weekend Warrior": "in weekends",
+        "Daily Ritual": "day by day",
+        "Afternoon Regular": "in afternoons",
+        "Evening Regular": "in evenings",
+        "Binge Watcher": "in episodes",
+        "Binge Master": "in episodes",
+        "Soundtrack": "in music",
+        "Loyal Fan": "on repeat",
+        "Channel Surfer": "on YouTube",
+        "Completionist": "in finales",
+        "Explorer": "in discovery",
+        "All-Rounder": "in the mix",
+    }
+    for key in ("personality", "habits"):
+        profile = ((data.get(key) or {}).get("name") or "").removeprefix("The ")
+        if profile in titles:
+            return titles[profile]
+    return "in media"
+
+
 def _card_favorites(data):
     """Prioritize one highlight per format, keeping the card free of private fields."""
     choices = []
     kinds = {"Most-watched show": "tv", "Most-watched channel": "youtube", "Most-played game": "game"}
 
     def add(kind, label, title, image, value):
-        if title and not any(row["title"] == title and row["image"] == (image or "") for row in choices):
+        if title and not any(
+            row["title"] == title and (row["kind"] == kind or "rating" in (row["kind"], kind))
+            for row in choices
+        ):
             choices.append({
                 "kind": kind, "color": FORMATS.get(kind, ("", "#ffcf70"))[1],
                 "label": label, "title": title, "image": image or "", "value": value,
@@ -51,22 +79,44 @@ def _card_favorites(data):
     if films:
         film = films[0]
         add("movie", "Top movie", film["title"], film.get("image"), f"{film['score']} / 10")
+
+    def add_ranked(kind, label, row):
+        add(kind, label, row["title"], row.get("image"), row.get("time") or f"{row.get('count', 0)} logged")
+
+    groups = []
+    for group in data.get("counts", []):
+        kind, label = {
+            "Movies watched": ("movie", "Movie"),
+            "Episodes watched": ("tv", "TV show"),
+            "Play sessions": ("game", "Game"),
+            "YouTube videos watched": ("youtube", "Channel"),
+            "Comic issues read": ("book", "Comic"),
+            "Manga chapters read": ("book", "Manga"),
+        }.get(group["label"], ("book", "Book"))
+        rows = group.get("top", [])
+        if kind == "youtube":
+            rows = (data.get("channels") or {}).get("by_views", [])
+        groups.append((kind, label, rows))
+        if rows and not any(choice["kind"] == kind for choice in choices):
+            add_ranked(kind, label, rows[0])
     for row in favorites:
         if row["label"] not in kinds:
             add("rating", row["label"], row["title"], row.get("image"), row.get("value", ""))
-    if ranks := rankings.get("Tracks"):
-        track = ranks[0]
-        add("music", "Top track", track["name"], track.get("cover"), track.get("time", ""))
-    for group in data.get("counts", []):
-        if not group.get("top") or len(choices) >= 4:
-            continue
-        row = group["top"][0]
-        kind = {"Movies watched": "movie", "Episodes watched": "tv", "Play sessions": "game",
-                "YouTube videos watched": "youtube"}.get(group["label"], "book")
-        if not any(choice["kind"] == kind for choice in choices):
-            add(kind, group["label"], row["title"], row.get("image"),
-                row.get("time") or f"{row.get('count', 0)} logged")
-    return choices[:4]
+    for key, label in (("Tracks", "Top track"), ("Albums", "Top album")):
+        if ranks := rankings.get(key):
+            entry = ranks[0]
+            add("music", label, entry["name"], entry.get("cover"), entry.get("time", ""))
+    # For single-format years, draw the remaining picks from the saved rankings.
+    for position in range(1, 5):
+        if len(choices) >= 5:
+            break
+        for kind, label, rows in groups:
+            if position < len(rows):
+                add_ranked(kind, f"{label} #{position + 1}", rows[position])
+        if position < len(artists):
+            artist = artists[position]
+            add("music", f"Artist #{position + 1}", artist["name"], artist.get("cover"), artist.get("time", ""))
+    return choices[:5]
 
 
 def _share_card(data, year, breakdown):
@@ -309,6 +359,7 @@ def render_recap(request, recap, year, *, archive=None, review=None):
             "review": review,
             "data": data,
             "share_card": _share_card(data, year, breakdown),
+            "opening_title": _opening_title(data),
             **_chapters(data),
             "total_time": total_time,
             "breakdown": breakdown,

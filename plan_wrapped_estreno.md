@@ -22,10 +22,12 @@ El resumen de 2026 cubre el año natural de Madrid. La generación está previst
 
 ## 2. Portada y personalización · Prioridad alta
 
-- [ ] Incorporar foto de perfil, nombre y año. Usar la inicial cuando falte la foto.
-- [ ] Personalizar la bienvenida según los hábitos del año. Ejemplo en la interfaz inglesa, «Rodrigo, this was your 2026».
-- [ ] Dar protagonismo a cinco favoritos del año en el cierre, adaptando el número al historial disponible.
-- [ ] Permitir incluir u ocultar la foto en la tarjeta final y revisar el resultado antes de compartir.
+- [x] Incorporar foto de perfil, nombre y año. Usar la inicial cuando falte la foto.
+- [x] Personalizar el saludo y el titular según los hábitos guardados del año. Mantener «Your year in media» cuando falte información.
+- [x] Destacar hasta cinco favoritos en el cierre y en el PNG, priorizando formatos distintos y usando canales para YouTube.
+- [x] Permitir incluir u ocultar la foto en la tarjeta final y revisar el resultado antes de compartir. La opción empieza desactivada y el nombre queda fuera del PNG.
+
+La personalización se aplica también a ediciones antiguas sin regenerarlas. Se usa el perfil actual de la cuenta para la foto y el nombre. Las pruebas de interfaz se hicieron con datos de ejemplo en Chromium y WebKit. Queda la validación en una PWA instalada en iPhone del bloque 6.
 
 ## 3. YouTube · Prioridad alta
 

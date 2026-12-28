@@ -23,12 +23,16 @@
     });
   }
 
-  async function makeCard(data, draw) {
+  async function makeCard(data, draw, photoUrl) {
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = 1920;
     const ctx = canvas.getContext('2d');
-    const images = await Promise.all(data.favorites.map(row => cover(row.image)));
+    const [images, photo] = await Promise.all([
+      Promise.all(data.favorites.map(row => cover(row.image))),
+      cover(photoUrl)
+    ]);
+    if (photoUrl && !photo) throw new Error('Photo unavailable');
     function text(value, x, y, size, color = white, width = 930, weight = 800, fit = false) {
       ctx.font = weight + ' ' + size + 'px Inter, Arial, sans-serif';
       ctx.fillStyle = color;
@@ -49,7 +53,7 @@
       ctx.fillStyle = color;
       ctx.fill();
     }
-    draw({ctx, text, panel}, data, images);
+    draw({ctx, text, panel}, data, images, photo);
     return new Promise((resolve, reject) => canvas.toBlob(
       blob => blob ? resolve(blob) : reject(new Error('PNG unavailable')), 'image/png'
     ));
@@ -278,7 +282,7 @@
     text(data.year, 878, 1853, 46, white, 135);
   }
 
-  function drawSummary({ctx, text, panel}, data, images) {
+  function drawSummary({ctx, text, panel}, data, images, photo) {
     const bg = ctx.createLinearGradient(0, 0, 420, 1920);
     bg.addColorStop(0, '#301774');
     bg.addColorStop(.24, '#632bd4');
@@ -310,7 +314,17 @@
       ctx.fillStyle = color;
       ctx.fill();
     }
-    spark(902, 229, 107, lime);
+    if (photo) {
+      ctx.save();
+      panel(778, 105, 240, 240, 120, lime);
+      panel(786, 113, 224, 224, 112, '#301774');
+      panel(794, 121, 208, 208, 104, white);
+      ctx.clip();
+      ctx.drawImage(photo, 794, 121, 208, 208);
+      ctx.restore();
+    } else {
+      spark(902, 229, 107, lime);
+    }
     spark(770, 120, 35, white);
     spark(1002, 336, 46, '#ffb9cf');
     text('Yamtrack', 70, 134, 58);
@@ -363,7 +377,7 @@
       const tx = x + w / 2 + 32;
       const titleWidth = 990 - tx;
       ctx.font = '800 50px Inter, Arial, sans-serif';
-      const wrap = ctx.measureText(row.title).width > titleWidth;
+      const wrap = rows.length < 5 && ctx.measureText(row.title).width > titleWidth;
       const labelY = mid - (wrap ? 39 : 19);
       ctx.textAlign = 'right';
       text(row.value, 991, labelY, 31, pale, 320, 650);
@@ -379,7 +393,7 @@
         text(line, tx, mid + (words.length ? 9 : 26), 40, white, titleWidth);
         if (words.length) text(words.join(' '), tx, mid + 55, 40, white, titleWidth);
       } else {
-        text(row.title, tx, mid + 45, 50, white, titleWidth);
+        text(row.title, tx, mid + 40, rows.length === 5 ? 46 : 50, white, titleWidth);
       }
     });
     if (!rows.length) {
@@ -396,10 +410,20 @@
 
   document.addEventListener('alpine:init', () => Alpine.data('wrappedCard', () => ({
     observer: null, disposed: false, element: null,
+    isSummary: false, generation: 0,
     cardUrl: '', canShare: false, file: null, preparing: false, message: '',
     init() {
       this.element = this.$el;
-      if (this.element.hasAttribute('data-chapter-card')) return this.prepare();
+      const preview = this.element.hasAttribute('data-chapter-card');
+      this.isSummary = (preview ? this.slides[this.index] : this.element).matches('.opening,.finale');
+      if (this.isSummary) {
+        this.$watch('includePhoto', () => {
+          if (!this.generation) return;
+          this.clearCard();
+          this.prepare();
+        });
+      }
+      if (preview) return this.prepare();
       if (!window.IntersectionObserver) return this.prepare();
       this.observer = new IntersectionObserver(entries => {
         if (entries.some(entry => entry.isIntersecting)) {
@@ -412,10 +436,19 @@
     destroy() {
       this.observer?.disconnect();
       this.disposed = true;
+      this.clearCard();
+    },
+    clearCard() {
       if (this.cardUrl) URL.revokeObjectURL(this.cardUrl);
+      this.cardUrl = '';
+      this.file = null;
+      this.canShare = false;
+      this.preparing = false;
     },
     async prepare() {
       if (this.preparing || this.cardUrl) return;
+      const generation = ++this.generation;
+      const withPhoto = this.isSummary && this.includePhoto;
       this.preparing = true;
       this.message = 'Preparing your card…';
       try {
@@ -427,8 +460,9 @@
         const chapter = preview && !music && !scene.matches('.opening,.finale');
         const data = chapter ? chapterData(scene, summary.year, this.index) : summary;
         if (preview) link.download = 'Yamtrack-Wrapped-' + summary.year + '-' + (this.index + 1) + '.png';
-        const blob = await makeCard(data, music ? drawMusic : chapter ? drawChapter : drawSummary);
-        if (this.disposed) return;
+        const photoUrl = withPhoto ? this.story.querySelector('.wrap-welcome img').getAttribute('src') : '';
+        const blob = await makeCard(data, music ? drawMusic : chapter ? drawChapter : drawSummary, photoUrl);
+        if (this.disposed || generation !== this.generation) return;
         this.cardUrl = URL.createObjectURL(blob);
         this.message = 'PNG · 1080 × 1920';
         if (navigator.canShare && navigator.share) {
@@ -436,9 +470,11 @@
           this.canShare = navigator.canShare({files: [this.file]});
         }
       } catch {
-        if (!this.cardUrl) this.message = 'Could not create your card. Try again.';
+        if (!this.cardUrl && generation === this.generation) this.message = withPhoto
+          ? 'Could not create your card. Retry or turn off the profile photo.'
+          : 'Could not create your card. Try again.';
       } finally {
-        this.preparing = false;
+        if (generation === this.generation) this.preparing = false;
       }
     },
     async share() {
@@ -553,6 +589,7 @@
   }
 
   document.addEventListener('alpine:init', () => Alpine.data('wrappedStory', () => ({
+    includePhoto: false,
     story: null, index: 0, slides: [], touch: null, resume: null, storageKey: null, exporting: false,
     init() {
       this.story = this.$el;

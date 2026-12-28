@@ -102,6 +102,7 @@
             <template x-if="exporting">
               <div x-data="wrappedCard" data-chapter-card>
                 <img x-show="cardUrl" :src="cardUrl || null" :alt="chapters[index].title">
+                {% include "app/components/wrapped_photo_option.html" %}
                 {% include "app/components/wrapped_actions.html" with year=year chapter=True only %}
               </div>
             </template>
@@ -131,8 +132,14 @@
           <section class="scene opening" data-wrapped-slide="Highlights">
             {% if hero_image %}<img class="wrap-backdrop" alt="" src="{{ hero_image }}" @error="$el.hidden=true">{% endif %}
             <div class="sleeve">
-              <p class="eyebrow">{{ period_start|date:"j M" }} — {{ recap.period_end|date:"j M" }}</p>
-              <h1>Your year <br>in media</h1>
+              <div class="wrap-welcome">
+                {% include "users/avatar.html" with display_name=user.first_name %}
+                <div>
+                  <p class="eyebrow">{{ period_start|date:"j M" }} — {{ recap.period_end|date:"j M" }}</p>
+                  <p class="wrap-name">Hey, {{ user.first_name|default:user.username }}</p>
+                </div>
+              </div>
+              <h1>Your year <br>{{ opening_title }}</h1>
               <div class="year-print">{{ year|unlocalize }}</div>
             </div>
             <div class="artwork" aria-hidden="true">
@@ -248,7 +255,7 @@
           {% if data.comparison %}
             {% include "app/components/wrapped_comparison.html" with comparison=data.comparison year=year days=data.active_days only %}
           {% endif %}
-          {% if data.habits %}
+          {% if data.habits.hours and data.habits.peak_hour and data.habits.peak_count %}
             {% include "app/components/wrapped_habits.html" with habits=data.habits only %}
           {% endif %}
           {% if data.music %}{% include "app/components/wrapped_music.html" with music=data.music %}{% endif %}
@@ -295,15 +302,29 @@
               {% endfor %}
             </div>
             <div class="final-copy">
-              <p class="eyebrow">Yamtrack Wrapped · {{ year|unlocalize }}</p>
-              <h2>Your year at a glance</h2>
-              {% if share_card.profile %}<p class="final-profile">✦ {{ share_card.profile }}</p>{% endif %}
+              <p class="eyebrow">Wrapped · {{ year|unlocalize }}{% if share_card.profile %} &nbsp; ✦ &nbsp; {{ share_card.profile }}{% endif %}</p>
+              <h2>{% if share_card.favorites %}Your favorites{% else %}Your year at a glance{% endif %}</h2>
+              {% if share_card.favorites %}
+                <ul class="final-picks">
+                  {% for pick in share_card.favorites %}
+                    <li style="--pick:{{ pick.color }}">
+                      <span class="pick-cover {{ pick.kind }}" aria-hidden="true">
+                        {{ pick.title|first|upper }}
+                        {% if pick.image %}<img src="{{ pick.image }}" alt="" loading="lazy" decoding="async" @error="$el.hidden=true">{% endif %}
+                      </span>
+                      <span class="pick-copy"><small>{{ pick.label }}</small><strong title="{{ pick.title }}">{{ pick.title }}</strong></span>
+                      <span class="pick-value">{{ pick.value }}</span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
               <div class="facts">
                 {% if total_time %}<p>Combined time<strong>{{ total_time }}</strong></p>{% endif %}
                 <p>Activities<strong>{{ data.activity_count|intcomma }}</strong></p>
                 <p>Active days<strong>{{ data.active_days|intcomma }}</strong></p>
                 <p>Longest streak<strong>{{ data.longest_streak }} day{{ data.longest_streak|pluralize }}</strong></p>
               </div>
+              {% include "app/components/wrapped_photo_option.html" %}
               {% include "app/components/wrapped_actions.html" with year=year only %}
             </div>
             <div class="final-preview">
