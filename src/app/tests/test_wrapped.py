@@ -29,7 +29,7 @@ from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
 from app.views_wrapped import _card_favorites, _monthly_chart, _time_breakdown
 from app.wrapped import generate_wrapped, recap_version
-from app.wrapped_comparison import annual_comparison
+from app.wrapped_comparison import annual_comparison, time_highlights
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_records import busiest_day, measures, personal_bests
 from app.wrapped_personality import personality
@@ -124,6 +124,10 @@ def test_comparison_uses_same_local_cutoff_and_units(client, django_user_model):
     with timezone.override(MADRID), patch.object(timezone, "now", return_value=end):
         comparison = generate_wrapped(user, 2026, preview=True).data["comparison"]
     assert comparison["previous_days"] == 4
+    assert comparison["time"]["before"] == "1 h 25 min"
+    assert comparison["time"]["now"] == "1 h 30 min"
+    assert comparison["time"]["growth"] == "Games"
+    assert comparison["time"]["gain"] == "30 min 00 s"
     assert comparison["through"] == "Jul 09, 15:30"
     film, gaming, issues = comparison["rows"]
     assert film["change"] == "New"
@@ -160,6 +164,44 @@ def test_comparison_on_leap_day_excludes_march(django_user_model):
         assert annual_comparison(user, end, {}, 2) is None
         comparison = annual_comparison(user, end, {GameSession: 30}, 3)
     assert comparison["rows"][0]["change"] == "0%"
+
+
+def test_comparison_respects_runtime_overrides_and_partial_music_history(django_user_model):
+    from integrations.imports.spotify import import_rows
+
+    user = django_user_model.objects.create_user(username="annual-time")
+    item = Item.objects.create(source="tmdb", media_type="movie", media_id="1", title="Film", runtime=100)
+    ItemMetadataOverride.objects.create(user=user, item=item, runtime=90)
+    Movie.objects.bulk_create([
+        Movie(user=user, item=item, end_date=datetime(year, 1, day, 12, tzinfo=MADRID))
+        for year in (2025, 2026) for day in (2, 3, 4)
+    ])
+    import_rows([{"endTime": "2026-01-02 11:00", "trackName": "Song", "artistName": "Band",
+                  "msPlayed": 60000}], user.pk)
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        data = generate_wrapped(user, 2026).data
+    change = data["comparison"]["time"]
+    assert change["excluded_music"]
+    assert change["before"] == change["now"] == "4 h 30 min"
+    assert "growth" not in change
+    assert data["time_highlights"]["time"] == "1 h 31 min"
+
+
+def test_time_highlights_ignore_incomplete_months_and_use_daily_totals():
+    daily = {
+        datetime(2026, month, day).date(): Counter(tv=tv, music=song)
+        for month, tv, song in [(1, 90000, 10000), (2, 60000, 40000), (3, 0, 100000)]
+        for day in (1, 2, 3)
+    }
+    result = time_highlights(daily, datetime(2026, 3, 15, tzinfo=MADRID))
+    assert result["day"] == "Jan 01"
+    assert result["time"] == "1 min 40 s"
+    assert result["shift"] == {
+        "before": "January", "after": "February", "format": "Music",
+        "from": 10, "to": 40, "points": 30,
+    }
+    assert time_highlights(daily, CUTOFF)["shift"]["points"] == 60
+    assert time_highlights({}, CUTOFF) is None
 
 
 def test_habits_use_local_time_and_ignore_batches_and_midnight(settings):
@@ -206,10 +248,15 @@ def test_wrapped_habits_and_records_render_from_snapshot(
     with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
         data = generate_wrapped(user, 2026).data
     assert data["habits"]["name"] == "Weekend Warrior"
+    weekday, weekend = data["habits"]["split"]
+    assert (weekday["total"], weekend["total"]) == (4, 8)
+    assert weekday["average"] == weekend["average"] == 4
+    assert sum(part["count"] for part in weekend["parts"]) == 8
     assert data["records"][0]["value"] == "8 activities"
     client.force_login(user)
     page = client.get(reverse("wrapped_year", args=[2026]))
     assert b"Weekend Warrior" in page.content
+    assert b"Most time logged" in page.content and b"Weekdays" in page.content
     assert page.context["share_card"]["profile"] == "The Loyal Fan"
     assert page.context["opening_title"] == "on repeat"
     assert b"Your media personality" in page.content
@@ -1060,6 +1107,7 @@ def test_time_breakdown_from_snapshot(client, django_user_model):
     assert breakdown["average"] == "3 h 00 min"
     assert breakdown["total"] == page.context["share_card"]["total"] == "9h 00min"
     assert breakdown["days"] == 0.375
+    assert breakdown["rows"][0]["days"] == 0.125
     assert breakdown["films"] == 4.5
     assert breakdown["workdays"] == 1.125
     rows = breakdown["rows"]

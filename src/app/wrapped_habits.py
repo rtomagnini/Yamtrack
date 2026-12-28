@@ -40,6 +40,7 @@ def build_habits(timestamps, streak, marathons):
     if not settings.TRACK_TIME:
         return None
     hours = [0] * 24
+    periods = [[0] * 4 for _ in range(2)]
     weekdays = [0] * 7
     dates = set()
     for stamp, count in timestamps.items():
@@ -49,6 +50,7 @@ def build_habits(timestamps, streak, marathons):
         if local.time() == time.min:
             continue
         hours[local.hour] += 1
+        periods[int(local.weekday() >= 5)][local.hour // 6] += 1
         weekdays[local.weekday()] += 1
         dates.add(local.date())
     if sum(hours) < MIN_LOGS or len(dates) < MIN_DAYS:
@@ -56,10 +58,21 @@ def build_habits(timestamps, streak, marathons):
     name, reason = _profile(hours, weekdays, streak, marathons)
     peak = max(hours)
     busiest = max(weekdays)
+    split = []
+    for label, counts in zip(("Weekdays", "Weekends"), periods, strict=True):
+        total = sum(counts)
+        active = sum((day.weekday() >= 5) == (label == "Weekends") for day in dates)
+        if active:
+            split.append({
+                "label": label, "total": total, "average": round(total / active, 1),
+                "parts": [{"label": part, "count": n, "share": round(100 * n / total, 1)}
+                          for part, n in zip(("Overnight", "Morning", "Afternoon", "Evening"), counts, strict=True)],
+            })
     return {
         "name": name,
         "reason": reason,
         "sample": sum(hours),
+        "split": split if len(split) == 2 else [],
         "peak_hour": f"{hours.index(peak):02d}:00",
         "peak_count": peak,
         "hours": [

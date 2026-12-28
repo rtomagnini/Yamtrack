@@ -4,6 +4,20 @@
     <p class="eyebrow">Jan 1 to {{ comparison.through }} · Both years</p>
     <h2>Year over year</h2>
   </div>
+  {% with elapsed=comparison.time %}
+    {% if elapsed %}
+      <div class="wrap-deltas">
+        <div><small>Combined time{% if elapsed.excluded_music %} without music{% endif %}</small>
+          <strong class="year-durations"><span>{{ elapsed.before }}</span> <span>→ {{ elapsed.now }}</span></strong>
+          <span class="delta {{ elapsed.direction }}">{{ elapsed.change }}</span>
+        </div>
+        {% if elapsed.growth %}
+          <div><small>Biggest gain in time</small><strong>{{ elapsed.growth }}</strong><span class="delta up">+{{ elapsed.gain }}</span></div>
+        {% endif %}
+      </div>
+      {% if elapsed.excluded_music %}<p class="note">Music is excluded from this comparison because listening history is incomplete.</p>{% endif %}
+    {% endif %}
+  {% endwith %}
   <table>
     <caption class="sr-only">Activity by category for the same period in both years</caption>
     <thead>

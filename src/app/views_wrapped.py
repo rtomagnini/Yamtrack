@@ -227,6 +227,7 @@ def _time_breakdown(data, period_days):
         row["share"] = round(100 * row["ms"] / total, 5)
         row["percent"] = units / 10
         ms = row["ms"]
+        row["days"] = ms / 86400000
         row["time"] = minutes_to_hhmm(ms // 60000) if ms >= 60000 else music.duration(ms)
         elapsed += row["ms"]
     average = max(1, round(total / max(period_days, 1)))

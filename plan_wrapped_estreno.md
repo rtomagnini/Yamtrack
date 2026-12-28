@@ -53,10 +53,12 @@ Para incorporar todas las novedades a una edición guardada, preparar y confirma
 
 ## 5. Comparativas y curiosidades · Prioridad media
 
-- [ ] Comparar el tiempo total con el año anterior y destacar la categoría con mayor crecimiento.
-- [ ] Contrastar días laborables y fines de semana, con distribución por mañana, tarde, noche y madrugada.
-- [ ] Identificar el día con más horas acumuladas y el mes de mayor cambio de hábitos.
-- [ ] Expresar el tiempo de YouTube, series, música y juegos en días equivalentes. Explicar que las actividades simultáneas suman.
+- [x] Comparar el tiempo total entre periodos equivalentes y destacar la categoría con mayor aumento absoluto. Si el historial de Spotify es insuficiente, excluir música solo de la comparación e indicarlo.
+- [x] Contrastar actividades por día activo de lunes a viernes y en fin de semana. Usar horas locales fiables en cuatro franjas de seis horas desde medianoche.
+- [x] Mostrar el día con más tiempo acumulado y el mayor cambio en el reparto porcentual por formato entre meses completos consecutivos con al menos tres días de tiempo registrado cada uno.
+- [x] Mostrar días equivalentes por formato en el desglose de tiempo. Las actividades simultáneas suman.
+
+Los días equivalentes se calculan al mostrar el desglose guardado. Para añadir los nuevos análisis a ediciones antiguas hay que preparar y confirmar una vista previa completa.
 
 ## 6. Navegación, animaciones y tarjetas · Prioridad media
 

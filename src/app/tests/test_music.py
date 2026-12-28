@@ -76,6 +76,7 @@ def test_wrapped_matches_statistics_at_local_new_year(django_user_model):
         totals = statistics.get_user_media(user, start, stop - timedelta(microseconds=1))[2:]
     assert data["music"]["plays"] == 3
     assert data["music"]["sessions"] == 2
+    assert data["time_highlights"]["time"] == "36 min 00 s"
     minutes = data["recorded_minutes"] + data["estimated_minutes"] + data["music"]["ms"] // 60000
     assert (data["activity_count"], minutes) == totals == (3, 39)
 

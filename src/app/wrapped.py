@@ -25,7 +25,7 @@ from app.models import (
 from app.providers.youtube import video_categories, video_id_from_thumbnail
 from app.series_identity import report_scope, series_report
 from app.statistics import get_consumption_querysets
-from app.wrapped_comparison import annual_comparison
+from app.wrapped_comparison import annual_comparison, time_highlights, time_kind
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_personality import personality
 from app.wrapped_origins import origins
@@ -206,7 +206,7 @@ def _build_summary(user, year, end, listening_sessions=()):
     days = Counter()
     month_counts = defaultdict(Counter)
     month_minutes = defaultdict(Counter)
-    formats = {Episode: "tv", Movie: "movie", GameSession: "game"}
+    daily_time = defaultdict(Counter)
     categories = {"tv": "TV", "youtube": "YouTube", "movie": "Movies", "game": "Games"}
     comparison_totals = Counter()
     timestamps = Counter()
@@ -274,7 +274,8 @@ def _build_summary(user, year, end, listening_sessions=()):
             media = getattr(event, relation)
 
         daily_formats[day].add(label)
-        kind = "youtube" if is_youtube else formats.get(model, "book")
+        kind = time_kind(model, is_youtube)
+        daily_time[day][kind] += (minutes or 0) * 60000
         # A reading session is one activity, regardless of the number of issues.
         month_counts[day.month][kind] += 1
         month_minutes[day.month][kind] += minutes or 0
@@ -314,6 +315,7 @@ def _build_summary(user, year, end, listening_sessions=()):
         day = session.end.date()
         days[day] += 1
         daily_formats[day].add("Music")
+        daily_time[day]["music"] += session.ms
         tracks = f"{session.plays} play{'s' if session.plays != 1 else ''}"
         moments[day].append((session.start, "Music", tracks, "", session.ms))
         month_counts[day.month]["music"] += 1
@@ -417,7 +419,8 @@ def _build_summary(user, year, end, listening_sessions=()):
         "gaming": gaming,
         "reading_days": len(reading_dates),
         "reading_records": reading_records,
-        "comparison": annual_comparison(user, end, comparison_totals, len(days)),
+        "comparison": annual_comparison(user, end, comparison_totals, len(days), daily_time),
+        "time_highlights": time_highlights(daily_time, end),
         "habits": build_habits(
             timestamps, longest_streak, len(series.get("marathons", []))
         ),

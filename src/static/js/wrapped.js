@@ -168,6 +168,13 @@
       const artist = scene.querySelector('.sound-portrait + strong');
       add(scene, label(artist), label(artist.nextElementSibling));
     }
+    for (const row of visible('.wrap-deltas > div,.rhythm-grid > div')) {
+      if (row.closest('.wrap-deltas')) {
+        add(row, label(row.querySelector('small')), label(row.querySelector('strong')) + ' · ' + label(row.querySelector('span')));
+      } else {
+        add(row, label(row.querySelector('h3')), 'Timed activities');
+      }
+    }
     for (const row of visible('.wrap-month-grid li,.wrap-month-grid summary,.wrap-credit-grid li')) {
       if (row.matches('summary')) {
         add(row, label(row.querySelector('b')), label(row).replace(/^\S+\s*/, ''));

@@ -255,6 +255,9 @@
           {% if total_time %}
             {% include "app/components/wrapped_time.html" with breakdown=breakdown provisional=data.music.provisional only %}
           {% endif %}
+          {% if data.time_highlights or data.habits.split %}
+            {% include "app/components/wrapped_rhythm.html" with peak=data.time_highlights split=data.habits.split only %}
+          {% endif %}
           {% if data.comparison %}
             {% include "app/components/wrapped_comparison.html" with comparison=data.comparison year=year days=data.active_days only %}
           {% endif %}

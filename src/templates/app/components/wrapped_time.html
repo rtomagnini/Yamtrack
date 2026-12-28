@@ -32,7 +32,8 @@
           </span>
           {{ row.label }}
         </dt>
-        <dd>{% if row.icon == "music" and provisional %}≈ {% endif %}{{ row.time }}
+        <dd><div>{% if row.icon == "music" and provisional %}≈ {% endif %}{{ row.time }}
+          <small>{% if row.days < 0.1 %}&lt;0.1{% else %}{{ row.days|floatformat:"1" }}{% endif %} days</small></div>
           <b>{% if row.percent %}{{ row.percent|floatformat:"-1" }}{% else %}&lt;0.1{% endif %}%</b>
         </dd>
       </div>

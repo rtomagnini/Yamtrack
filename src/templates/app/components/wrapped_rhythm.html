@@ -1,0 +1,42 @@
+{% load l10n %}
+<section class="scene wrap-rhythm" data-wrapped-slide="Insights">
+  <p class="eyebrow">Daily rhythms</p>
+  <h2>How you spent your time</h2>
+  {% if peak %}
+    <div class="wrap-deltas">
+      <div>
+        <small>Most time logged · {{ peak.day }}</small>
+        <strong>{{ peak.time }}</strong>
+        <span>Led by {{ peak.format }}</span>
+      </div>
+      {% with shift=peak.shift %}
+        {% if shift %}
+          <div>
+            <small>Biggest shift · {{ shift.before }} → {{ shift.after }}</small>
+            <strong>{{ shift.format }}</strong>
+            <span>{{ shift.from|floatformat:"-1" }}% → {{ shift.to|floatformat:"-1" }}% of time</span>
+          </div>
+        {% endif %}
+      {% endwith %}
+    </div>
+    <p class="note">Overlapping activities add up.{% if peak.shift %} The largest change in the mix of formats was {{ peak.shift.points|floatformat:"-1" }} percentage points. Only consecutive full months with at least three days of recorded time qualify.{% endif %}</p>
+  {% endif %}
+  {% if split %}
+    <div class="rhythm-grid">
+      {% for period in split %}
+        <div>
+          <h3>{{ period.label }} <small>{{ period.average|floatformat:"1" }} per active day</small></h3>
+          <div class="rhythm-track" aria-hidden="true">
+            {% for part in period.parts %}<i style="flex:{{ part.count|unlocalize }}"></i>{% endfor %}
+          </div>
+          <ol>
+            {% for part in period.parts %}
+              <li><span>{{ part.label }}</span><b>{{ part.share|floatformat:"-1" }}%</b></li>
+            {% endfor %}
+          </ol>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="note">Activities with a reliable local time, in six-hour blocks starting at midnight. Weekends are Saturday and Sunday.</p>
+  {% endif %}
+</section>
