@@ -1,3 +1,13 @@
+## [0.26.14.RT] - 2026-12-29
+
+### Yamtrack Wrapped
+- Las ediciones anteriores se pueden recalcular hasta el 31 de diciembre con vista previa y copia restaurable. La migración 0080 conserva la fecha de corte de las copias.
+- La publicación anual comprueba la sincronización de Spotify y reintenta los fallos durante el estreno.
+- La portada se personaliza con el perfil. El cierre reúne hasta cinco favoritos y permite incluir la foto al compartir.
+- YouTube ordena las categorías por tiempo visto y permite compartir sus canales destacados.
+- Se añaden récords de series, créditos de TMDB, un resumen musical por meses, veinte canciones destacadas y comparativas de tiempo y hábitos.
+- El índice agrupa los capítulos por categoría y ofrece reproducción automática opcional y tarjetas verticales y horizontales.
+
 ## [0.25.43.RT] - 2026-10-30
 
 ### Ajuste de la portada de episodios
