@@ -13,8 +13,8 @@
     </span>
     <span class="wrapped-group-time">{{ group.time|default:"—" }}</span>
   </summary>
-  <div class="wrapped-ranking">
-    <h3>{{ ranking_label }}</h3>
+  <div class="wrapped-ranking{% if group.ranking == 'channel_time' %} channel-ranking{% endif %}">
+    <h3>{% if group.ranking == 'channel_time' %}Top channels by watch time{% else %}{{ ranking_label }}{% endif %}</h3>
     <ol>
       {% for row in group.top %}
         <li>
@@ -22,8 +22,13 @@
           {% if row.image %}<img src="{{ row.image }}" loading="lazy" decoding="async" alt="" @error="$el.hidden = true">{% endif %}
           <strong>{{ row.title }}</strong>
           <small>
-            {% if youtube %}{{ row.count|intcomma }} view{{ row.count|pluralize }}{% elif group.unit %}{{ row.count|intcomma }} {{ group.unit }}{{ row.count|pluralize }}{% else %}×{{ row.count|intcomma }}{% endif %}
-            {% if row.time %}<span>{{ row.time }}</span>{% endif %}
+            {% if group.ranking == 'channel_time' %}
+              <b>{{ row.time|default:"—" }}</b>
+              <span>{{ row.count|intcomma }} view{{ row.count|pluralize }}</span>
+            {% else %}
+              {% if youtube %}{{ row.count|intcomma }} view{{ row.count|pluralize }}{% elif group.unit %}{{ row.count|intcomma }} {{ group.unit }}{{ row.count|pluralize }}{% else %}×{{ row.count|intcomma }}{% endif %}
+              {% if row.time %}<span>{{ row.time }}</span>{% endif %}
+            {% endif %}
           </small>
         </li>
       {% endfor %}

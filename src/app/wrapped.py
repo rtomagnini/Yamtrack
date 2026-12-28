@@ -141,14 +141,22 @@ def _ranked_title(user, activity):
     }
 
 
-def _youtube_breakdown(user, videos):
-    categories = video_categories({key for key in videos if isinstance(key, str)})
+def _youtube_breakdown(user, video_channels):
+    categories = video_categories({key for key, _ in video_channels if isinstance(key, str)})
     grouped = defaultdict(dict)
-    for key, activity in videos.items():
-        grouped[categories.get(key)][key] = activity
-    breakdown = [
-        _ranked_group(user, name, titles) for name, titles in grouped.items() if name
-    ]
+    distinct = defaultdict(set)
+    for (key, channel_id), activity in video_channels.items():
+        name = categories.get(key)
+        distinct[name].add(key)
+        _record(grouped[name], channel_id, activity.item, activity.count, activity.minutes)
+
+    def category(name):
+        result = _ranked_group(user, name or "Uncategorized", grouped[name], by_time=True)
+        result["distinct"] = len(distinct[name])
+        result["ranking"] = "channel_time"
+        return result
+
+    breakdown = [category(name) for name in grouped if name]
     breakdown.sort(
         key=lambda group: (
             -group["count"],
@@ -157,7 +165,7 @@ def _youtube_breakdown(user, videos):
         ),
     )
     if None in grouped:
-        breakdown.append(_ranked_group(user, "Uncategorized", grouped[None]))
+        breakdown.append(category(None))
     views = sum(group["count"] for group in breakdown)
     if views:
         for group in breakdown:
@@ -174,6 +182,7 @@ def _build_summary(user, year, end, listening_sessions=()):
     }
     activity_titles = defaultdict(dict)
     channels = {}
+    video_channels = {}
     channel_dates = defaultdict(list)
     seasons = {}
     game_sessions = []
@@ -280,6 +289,7 @@ def _build_summary(user, year, end, listening_sessions=()):
         key = title.pk
         if is_youtube:
             key = title.youtube_video_id or video_id_from_thumbnail(title.image) or key
+            _record(video_channels, (key, media.item_id), media.item, count, minutes)
         _record(activity_titles[label], key, title, count, minutes)
         revisits.add(event, "youtube" if is_youtube else model, stamp, title, key)
         if media.score is not None:
@@ -326,7 +336,7 @@ def _build_summary(user, year, end, listening_sessions=()):
         if group["label"] in stories.reading_days:
             group["unit"] = reading_units[group["label"]]
             group["reading_days"] = len(stories.reading_days[group["label"]])
-    youtube_categories = _youtube_breakdown(user, videos)
+    youtube_categories = _youtube_breakdown(user, video_channels)
     shows = activity_titles["Episodes watched"]
     timed = {key: title for key, title in shows.items() if title.minutes}
     by_time = _ranked_group(user, "Series", timed, by_time=True)["top"]

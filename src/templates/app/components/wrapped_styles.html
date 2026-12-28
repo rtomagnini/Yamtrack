@@ -214,6 +214,8 @@ body:has(.wrap-story.presenting, .wrap-index[open]) { overflow:hidden; }
 .wrapped-ranking li { display: flex; align-items: center; gap: .75rem; padding-block: .6rem; border-top: 1px solid #ffffff1f; }
 .wrapped-ranking img { width: 2.2rem; aspect-ratio: 2/3; object-fit: cover; border-radius: .35rem; }
 .videos .wrapped-ranking img { width: 4.6rem; aspect-ratio: 16/9; }
+.videos .channel-ranking img { width:2.2rem; aspect-ratio:1; border-radius:50%; }
+.channel-ranking small b { color:var(--accent); font-size:.95rem; }
 .wrapped-ranking strong { flex: 1; font-size: .9rem; overflow-wrap: anywhere; }
 .wrapped-ranking small { text-align: right; white-space: nowrap; }
 .wrapped-ranking small span { display: block; }
@@ -725,7 +727,8 @@ body:has(.wrap-story.presenting, .wrap-index[open]) { overflow:hidden; }
   .wrap-picker span { display:none; }
   .wrap-picker svg { display:block; }
   .wrapped-ranking img { width: 1.7rem; }
-  .videos .wrapped-ranking img { display: none; }
+  .videos .wrapped-ranking:not(.channel-ranking) img { display: none; }
+  .videos .channel-ranking img { width:1.7rem; }
   .facts { grid-template-columns: minmax(0,1fr); }
 }
 /* The chapter, its navigation controls and its tile share one palette. */

@@ -665,7 +665,7 @@ def test_game_comeback_and_session_records(client, django_user_model):
     assert b"After 40 days" in page.content
 
 
-def test_youtube_categories_count_replays_and_keep_only_top_five(
+def test_youtube_categories_count_replays_and_rank_channels(
     django_user_model, client
 ):
     user = django_user_model.objects.create_user(username="videos")
@@ -738,14 +738,10 @@ def test_youtube_categories_count_replays_and_keep_only_top_five(
         7,
         40,
     )
-    assert [row["title"] for row in gaming["top"]] == [
-        "Video 1",
-        "Video 6",
-        "Video 5",
-        "Video 4",
-        "Video 3",
-    ]
-    assert gaming["top"][0]["time"] == "20min"
+    assert [row["title"] for row in gaming["top"]] == ["Channel"]
+    assert gaming["top"][0]["time"] == "40min"
+    assert gaming["top"][0]["count"] == 7
+    assert other["top"][0]["time"] == "7min"
     assert (other["label"], other["count"], other["minutes"]) == ("Uncategorized", 1, 7)
     assert recap.data["youtube_distinct"] == 7
     assert recap.data["revisits"]["count"] == 1
@@ -762,9 +758,43 @@ def test_youtube_categories_count_replays_and_keep_only_top_five(
         "8 views",
     ]
     client.force_login(user)
-    assert (
-        b"Your top channels" in client.get(reverse("wrapped_year", args=[2026])).content
-    )
+    url = reverse("wrapped_year", args=[2026])
+    html = client.get(url).content
+    assert b"Your top channels" in html
+    assert b"Top channels by watch time" in html
+    assert b"Top videos by views" not in html
+    # Older snapshots contain individual videos, without their channel IDs.
+    gaming.pop("ranking")
+    gaming["top"] = [{"title": "Original video", "count": 2, "time": "20min"}]
+    recap.save(update_fields=["data"])
+    html = client.get(url).content
+    assert b"Top videos by views" in html
+    assert b"Original video" in html
+
+
+def test_youtube_channel_minutes_are_scoped_to_category(django_user_model):
+    from app.wrapped import _TitleActivity, _youtube_breakdown
+
+    user = django_user_model.objects.create_user(username="channel-ranking")
+    channels = Item.objects.bulk_create([
+        Item(source="youtube", media_type="youtube", media_id=str(i), title=f"Channel {i}")
+        for i in range(6)
+    ])
+    videos = {
+        (f"game{i}", item.pk): _TitleActivity(item, 1, i + 1)
+        for i, item in enumerate(channels)
+    }
+    videos["short", channels[0].pk] = _TitleActivity(channels[0], 3, 3)
+    videos["sports", channels[0].pk] = _TitleActivity(channels[0], 1, 90)
+    categories = {key: "Sports" if key == "sports" else "Gaming" for key, _ in videos}
+    with patch("app.wrapped.video_categories", return_value=categories):
+        gaming, sports = _youtube_breakdown(user, videos)
+    assert (gaming["distinct"], gaming["count"], gaming["minutes"]) == (7, 9, 24)
+    assert [row["title"] for row in gaming["top"]] == [
+        "Channel 5", "Channel 4", "Channel 0", "Channel 3", "Channel 2",
+    ]
+    assert gaming["top"][2]["time"] == "4min"
+    assert sports["top"][0]["time"] == "1h 30min"
 
 
 def test_channel_growth_uses_returning_channels_and_three_month_regulars(django_user_model):
