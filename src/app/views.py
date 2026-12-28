@@ -341,6 +341,9 @@ def _record_manga_chapter(request, instance_id):
 
 @transaction.atomic
 def _record_game_session(request, instance_id):
+    platform = request.POST.get("platform", "").strip()
+    if len(platform) > 60:
+        return HttpResponseBadRequest("Platform must be 60 characters or fewer.")
     try:
         minutes = int(request.POST.get("play_time", ""))
         percentage = request.POST.get("percentage_progress")
@@ -373,6 +376,7 @@ def _record_game_session(request, instance_id):
         game=game,
         minutes=minutes,
         percentage_progress=game.percentage_progress,
+        platform=platform,
         session_date=game.progressed_at,
     )
     return render(request, "app/components/progress_changer.html", {"media": game})
@@ -2410,6 +2414,7 @@ def _game_session_records(game):
             "kind": "recorded",
             "date": session.session_date,
             "play_time": session.minutes,
+            "platform": session.platform,
             "percentage_progress": session.percentage_progress,
             "history_minutes": 0,
         }

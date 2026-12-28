@@ -874,6 +874,7 @@ class MediaDetailsViewTests(TestCase):
         for minutes, percentage in [(30, 20), (40, 30)]:
             response = self.client.post(progress_url, {
                 "operation": "increase", "play_time": minutes, "percentage_progress": percentage,
+                "platform": " PS5 ",
             })
             self.assertEqual(response.status_code, 200)
 
@@ -882,6 +883,7 @@ class MediaDetailsViewTests(TestCase):
             self.client.get(reverse("game_sessions", args=[game.pk])), destination,
         )
         first = game.sessions.get(minutes=30)
+        self.assertEqual(first.platform, "PS5")
         url = reverse("delete_game_session", args=[game.pk, "recorded", first.pk])
         other_user = get_user_model().objects.create_user(username="another-player")
         self.client.force_login(other_user)

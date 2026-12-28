@@ -448,6 +448,36 @@ body:has(.wrap-story.presenting, .wrap-index[open]) { overflow:hidden; }
 .show-calendar .active { background: var(--accent); color: var(--ink); }
 .show-days .note { overflow-wrap: anywhere; }
 .media-story { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: center; column-gap: 4cqw; }
+.season-story .note, .game-evolution { grid-column:1/-1; }
+.season-stats > div, .channel-label, .channel-lines > div { display:flex; align-items:center; gap:.7rem; }
+.season-stats > div { justify-content:space-between; padding:.65rem 0; border-top:1px solid #ffffff25; }
+.season-stats dd, .channel-label b, .channel-trend p b { color:var(--accent); font-weight:750; }
+.season-stats dd { font-size:1.35rem; }
+.channel-trend h2 { margin:.6rem 0; }
+.channel-lines, .game-evolution { background:#0b0a2166; padding:.3rem 1rem; border-radius:1.25rem; }
+.channel-lines > div { padding:.55rem 0; gap:1.5rem; }
+.channel-lines > div + div { border-top:1px solid #ffffff20; }
+.channel-label { width:40%; overflow-wrap:anywhere; }
+.channel-label strong { flex:1; }
+.channel-label img { width:2.5rem; height:2.5rem; border-radius:50%; object-fit:cover; }
+.trend-bars { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); flex:1; gap:.25rem; }
+.trend-bars li { display:grid; text-align:center; font-size:.72rem; color:#f6e8ff; font-variant-numeric:tabular-nums; }
+.trend-bars i { height:2rem; width:70%; margin:.22rem auto; border-radius:.24rem; background:linear-gradient(to top,var(--accent) var(--level),#ffffff14 var(--level)); }
+.trend-bars b { font-size:.7rem; min-height:1em; }
+.game-evolution { padding-bottom:1rem; }
+.game-evolution h3 { margin:.75rem 0; overflow-wrap:anywhere; font-weight:700; }
+.game-evolution .trend-bars { grid-template-columns:repeat(auto-fit,minmax(2.4rem,1fr)); }
+.game-evolution .trend-bars i { height:4rem; max-width:3rem; }
+.game-evolution li { overflow-wrap:anywhere; }
+.more-genres summary { padding:.85rem; text-align:center; cursor:pointer; color:var(--accent); }
+@container (max-width:48rem) {
+  .channel-lines > div { align-items:stretch; flex-direction:column; gap:.3rem; }
+  .channel-label { width:100%; font-size:.88rem; }
+  .channel-label img { width:1.8rem; height:1.8rem; }
+  .channel-lines { padding-inline:.6rem; }
+  .channel-lines .trend-bars { gap:.08rem; }
+  .channel-lines .trend-bars b { font-size:clamp(.54rem,2.7cqw,.7rem); }
+}
 .channel-story { --glow: #92204b; --accent: #ffba97; }
 .gaming-story { --glow: #164690; --accent: #8dffe9; }
 .reading-story { --glow: #644026; --accent: #ffe09f; }

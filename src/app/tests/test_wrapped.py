@@ -23,6 +23,7 @@ from app.models import (
     MangaSession,
     Movie,
     Season,
+    Status,
 )
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
@@ -252,6 +253,10 @@ def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
         item = Item.objects.create(media_type="tv", **fields)
         show = TV.objects.bulk_create([TV(user=user, item=item)])[0]
         if key == "1":
+            TV.history.model.objects.create(
+                id=show.pk, status=Status.COMPLETED, history_date=start + timedelta(days=4),
+                history_type="~",
+            )
             ItemMetadataOverride.objects.create(
                 user=user,
                 item=item,
@@ -284,6 +289,10 @@ def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
     with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
         data = generate_wrapped(user, 2026).data
     story = data["series"]
+    assert story["seasons"]["started"] == 3
+    assert story["seasons"]["finished"] == 1
+    assert story["seasons"]["top"][0]["title"] == "Show 1 S2"
+    assert story["seasons"]["records"][0]["title"] == "Show 1"
     assert data["counts"][0]["top"][0]["title"] == "Show 1"
     assert [row["title"] for row in story["by_time"]] == ["Show 2", "Show 1"]
     assert story["share"] == 57
@@ -580,6 +589,26 @@ def test_reading_counts_distinct_days_and_format_units(client, django_user_model
     assert b"What you enjoyed" not in page.content
 
 
+def test_game_platform_totals_and_monthly_progress(django_user_model):
+    user = django_user_model.objects.create_user(username="platforms")
+    item = Item.objects.create(source="igdb", media_type="game", media_id="78", title="Game")
+    start = datetime(2026, 1, 5, 14, tzinfo=MADRID)
+    game = Game.objects.bulk_create([Game(
+        user=user, item=item, status=Status.COMPLETED, start_date=start,
+        end_date=start + timedelta(days=40),
+    )])[0]
+    for offset, percent, platform in [(0, 0, "PS5"), (1, 20, "ps5"), (40, 100, "")]:
+        GameSession.objects.create(game=game, session_date=start + timedelta(days=offset),
+                                   minutes=20, percentage_progress=percent, platform=platform)
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        data = generate_wrapped(user, 2026).data["gaming"]
+    assert data["trend"]["platforms"] == [
+        {"name": "PS5", "time": "40min"}, {"name": "Unspecified", "time": "20min"},
+    ]
+    assert [point["value"] for point in data["trend"]["points"]] == [20, 100]
+    assert data["records"][-1]["label"] == "Fastest finish"
+
+
 def test_game_comeback_and_session_records(client, django_user_model):
     user = django_user_model.objects.create_user(username="gamer")
     item = Item.objects.create(
@@ -598,6 +627,7 @@ def test_game_comeback_and_session_records(client, django_user_model):
     with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
         data = generate_wrapped(user, 2026).data
     assert data["gaming"]["average"] == "30min"
+    assert data["gaming"]["trend"]["platforms"] == []
     assert data["gaming"]["days"] == 2
     assert [row["value"] for row in data["gaming"]["records"]] == [
         "1h 00min · Jan 5",
@@ -713,6 +743,29 @@ def test_youtube_categories_count_replays_and_keep_only_top_five(
     )
 
 
+def test_channel_growth_uses_returning_channels_and_three_month_regulars(django_user_model):
+    user = django_user_model.objects.create_user(username="channel-trends")
+    for key, title, months in [
+        ("11", "Returning", [(2025, 1), (2026, 1), (2026, 12)]),
+        ("12", "Regular", [(2025, 2), (2025, 4), (2025, 12)]),
+        ("13", "One-off", [(2025, 5)]),
+    ]:
+        fields = {"source": "youtube", "media_id": key, "title": title}
+        item = Item.objects.create(media_type="youtube", **fields)
+        channel = TV.objects.bulk_create([TV(user=user, item=item)])[0]
+        season_item = Item.objects.create(media_type="season", season_number=1, **fields)
+        season = Season.objects.bulk_create([Season(user=user, item=season_item, related_tv=channel)])[0]
+        video = Item.objects.create(media_type="episode", season_number=1, episode_number=1, **fields)
+        Episode.objects.bulk_create([
+            Episode(related_season=season, item=video, end_date=datetime(y, m, 2, tzinfo=MADRID))
+            for y, m in months
+        ])
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        trend = generate_wrapped(user, 2026).data["channels"]["trend"]
+    assert [row["title"] for row in trend["records"]] == ["Returning", "Regular"]
+    assert trend["records"][0]["value"] == "+1 view vs 2025"
+
+
 def test_channel_discoveries_and_rankings_use_different_metrics(django_user_model):
     user = django_user_model.objects.create_user(username="channels")
     for key, title, minutes, offsets in [
@@ -750,6 +803,9 @@ def test_channel_discoveries_and_rankings_use_different_metrics(django_user_mode
     with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
         story = generate_wrapped(user, 2026).data["channels"]
     assert story["by_views"][0]["title"] == "Short clips"
+    assert story["trend"]["share"] == 100
+    assert story["trend"]["leaders"][0]["months"][0]["count"] == 3
+    assert story["trend"]["records"][0]["value"] == "3 days in a row"
     assert story["by_time"][0]["title"] == "Returning"
     assert story["records"][0]["title"] == "New channel"
     assert story["records"][2]["title"] == "New channel"

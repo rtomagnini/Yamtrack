@@ -26,6 +26,7 @@
             <tr>
               <td>
                 <span class="font-semibold">#{{ session.number }}</span>
+                {% if session.platform %}<span class="text-xs text-gray-400 break-all">{{ session.platform }}</span>{% endif %}
                 <time datetime="{{ session.date|date:'c' }}" class="text-gray-300">{{ session.date|date:"M j, Y · H:i" }}</time>
                 <span class="game-session-mobile-detail text-gray-400">Total {{ session.total_formatted }}</span>
               </td>

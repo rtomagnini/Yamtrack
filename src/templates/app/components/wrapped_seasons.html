@@ -1,0 +1,15 @@
+{% load humanize %}
+<section class="scene media-story season-story" data-wrapped-slide="TV Shows">
+  <div>
+    <p class="eyebrow">TV Shows · Episodes watched</p>
+    <h2>Your top seasons</h2>
+    <dl class="season-stats">
+      <div><dt>Shows started</dt><dd>{{ seasons.started|intcomma }}</dd></div>
+      <div><dt>Started and completed</dt><dd>{{ seasons.finished|intcomma }}</dd></div>
+      <div><dt>Dropped</dt><dd>{{ seasons.dropped|intcomma }}</dd></div>
+    </dl>
+  </div>
+  {% include "app/components/wrapped_show_list.html" with rows=seasons.top only %}
+  {% include "app/components/wrapped_records.html" with records=seasons.records only %}
+  <p class="note">Among shows watched this year. Finishes use recorded status changes and calendar days from first to last watch.</p>
+</section>

@@ -8,4 +8,22 @@
   </div>
   {% include "app/components/wrapped_show_list.html" with rows=games.top order="games" unit="session" only %}
   {% include "app/components/wrapped_records.html" with records=gaming.records only %}
+  {% if gaming.trend.points or gaming.trend.platforms %}
+    <div class="game-evolution">
+      {% if gaming.trend.points %}
+        <h3>{{ gaming.trend.title }} · {% if gaming.trend.monthly %}Last progress logged each month{% else %}Progress by session{% endif %}</h3>
+        <ol class="trend-bars">
+          {% for point in gaming.trend.points %}
+            <li><b>{{ point.value }}%</b><i style="--level:{{ point.value }}%"></i>{{ point.name }}</li>
+          {% endfor %}
+        </ol>
+      {% endif %}
+      {% if gaming.trend.platforms %}
+        <h3>Play time by platform</h3>
+        <ul class="spotlight-formats">
+          {% for row in gaming.trend.platforms %}<li>{{ row.name }} <b>{{ row.time }}</b></li>{% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  {% endif %}
 </section>

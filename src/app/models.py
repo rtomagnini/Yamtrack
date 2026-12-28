@@ -2248,6 +2248,7 @@ class GameSession(models.Model):
         related_name="sessions",
     )
     minutes = models.PositiveIntegerField(help_text="Playtime in minutes for this session")
+    platform = models.CharField(max_length=60, blank=True, default="")
     percentage_progress = models.PositiveSmallIntegerField(
         null=True,
         blank=True,

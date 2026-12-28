@@ -9,7 +9,7 @@ from datetime import date, datetime, time, timedelta
 from django.utils import timezone
 
 from app.helpers import minutes_to_hhmm
-from app import music, wrapped_records
+from app import music, wrapped_records, wrapped_trends
 from app.metadata import display_metadata, runtime_expression
 from app.models import (
     AnnualWrapped,
@@ -171,6 +171,9 @@ def _build_summary(user, year, end, listening_sessions=()):
     }
     activity_titles = defaultdict(dict)
     channels = {}
+    channel_dates = defaultdict(list)
+    seasons = {}
+    game_sessions = []
     stories = MediaStories(
         user, timezone.make_aware(datetime.combine(date(year, 1, 1), time.min))
     )
@@ -209,9 +212,11 @@ def _build_summary(user, year, end, listening_sessions=()):
             rankings[group][media.item_id] += 1
             ranking_items[media.item_id] = media.item
             if is_youtube:
+                channel_dates[media.item_id].append(day)
                 stories.video(day, event.item, minutes)
                 _record(channels, media.item_id, media.item, 1, minutes)
             else:
+                wrapped_trends.add_season(seasons, event.related_season, media, stamp, minutes)
                 screenings.append(
                     Screening(
                         event.end_date,
@@ -230,6 +235,7 @@ def _build_summary(user, year, end, listening_sessions=()):
             label = "Play sessions"
             media = event.game
             stories.play(day, media.item_id, minutes)
+            game_sessions.append((stamp, event.pk, media.item_id, minutes, event.platform, event.percentage_progress))
             rankings["game"][media.item_id] += event.minutes
             ranking_items[media.item_id] = media.item
         else:
@@ -290,6 +296,7 @@ def _build_summary(user, year, end, listening_sessions=()):
     if channels:
         timed_channels = {key: row for key, row in channels.items() if row.minutes}
         channel_story = {
+            "trend": wrapped_trends.channel_year(user, stories.start, end, channels, channel_dates),
             "by_views": _ranked_group(user, "Channels", channels)["top"],
             "by_time": _ranked_group(user, "Channels", timed_channels, by_time=True)[
                 "top"
@@ -306,6 +313,15 @@ def _build_summary(user, year, end, listening_sessions=()):
     timed = {key: title for key, title in shows.items() if title.minutes}
     by_time = _ranked_group(user, "Series", timed, by_time=True)["top"]
     series = series_stories(user, shows, screenings, by_time)
+    if series:
+        series["seasons"] = wrapped_trends.series_year(user, stories.start, end, seasons, shows)
+    games = activity_titles.get("Play sessions")
+    gaming = stories.gaming(games)
+    if gaming:
+        trend = wrapped_trends.game_year(user, stories.start, end, games, game_sessions)
+        if finish := trend.pop("finish"):
+            gaming["records"].append(finish)
+        gaming["trend"] = trend
     bests = None
     if days:
         runs = series.get("marathons", [])
@@ -325,7 +341,7 @@ def _build_summary(user, year, end, listening_sessions=()):
         "milestones": revisits.milestones(),
         "revisits": revisits.summary(),
         "channels": channel_story,
-        "gaming": stories.gaming(activity_titles.get("Play sessions")),
+        "gaming": gaming,
         "reading_days": len(set().union(*stories.reading_days.values())),
         "comparison": annual_comparison(user, end, comparison_totals, len(days)),
         "habits": build_habits(

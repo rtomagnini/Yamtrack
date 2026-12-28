@@ -1,0 +1,27 @@
+{% load humanize l10n %}
+<section class="scene channel-trend" data-wrapped-slide="YouTube">
+  <div>
+    <p class="eyebrow">YouTube · Monthly views</p>
+    <h2>Your regular channels</h2>
+    <p><b>{{ trend.share|floatformat:"-1" }}%</b> of your views came from {% if trend.leaders|length == 1 %}one channel{% else %}your top {{ trend.leaders|length }} channels{% endif %}.</p>
+  </div>
+  <div class="channel-lines">
+    {% for channel in trend.leaders %}
+      <div>
+        <div class="channel-label">
+          {% if channel.image %}<img src="{{ channel.image }}" alt="" loading="lazy" @error="$el.hidden=true">{% endif %}
+          <strong>{{ channel.title }}</strong><b>{{ channel.count|intcomma }}</b>
+        </div>
+        <ol class="trend-bars">
+          {% for month in channel.months %}
+            <li title="{{ month.name }} · {{ month.count }} views">
+              <b>{{ month.count|default:"" }}</b><i style="--level:{{ month.height|unlocalize }}%"></i>
+              <span aria-hidden="true">{{ month.name|first }}</span><span class="sr-only">{{ month.name }}</span>
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
+    {% endfor %}
+  </div>
+  {% include "app/components/wrapped_records.html" with records=trend.records only %}
+</section>

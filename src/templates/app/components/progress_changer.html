@@ -17,6 +17,7 @@
        playBusy: false,
        playError: '',
        percentageProgress: '',
+       gamePlatform: '',
        showBookProgressPrompt: false,
        bookReadingTime: '',
        bookPercentage: '',
@@ -89,6 +90,7 @@
            if (this.percentageProgress) {
              formData.append('percentage_progress', this.percentageProgress);
            }
+           formData.append('platform', this.gamePlatform);
            
            const response = await fetch('{% url 'progress_edit' media.item.media_type media.id %}', {
              method: 'POST',
@@ -254,6 +256,11 @@
       </div>
       
       <div>
+        <label class="text-xs text-gray-400 block mb-1">Platform (optional)
+          <input type="text" x-model="gamePlatform" maxlength="60" placeholder="PC, PS5, Xbox…"
+                 class="block mx-auto w-full px-2 py-1 bg-gray-700 text-white rounded text-xs text-center"
+                 @keydown.enter="submitPlayTime()">
+        </label>
         <label class="text-xs text-gray-400 block mb-1">Progress % (0-100)</label>
         <input type="number" 
                x-model="percentageProgress"
@@ -267,7 +274,7 @@
     
     <p x-show="playError" x-text="playError" role="alert" class="text-xs text-red-300"></p>
     <div class="flex justify-center gap-2 pt-2">
-      <button type="button" :disabled="playBusy" @click="showPlayTimePrompt = false; playTime = ''; percentageProgress = ''; playError = ''"
+      <button type="button" :disabled="playBusy" @click="showPlayTimePrompt = false; playTime = ''; percentageProgress = ''; gamePlatform = ''; playError = ''"
               class="px-2 py-1 bg-gray-600 text-white rounded text-xs hover:bg-gray-700 transition-colors cursor-pointer">
         Cancel
       </button>

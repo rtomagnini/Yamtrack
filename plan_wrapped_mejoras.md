@@ -56,21 +56,23 @@ Se comparan registros de al menos dos años con tres o más días activos y acti
 
 ### Series
 
-- [ ] Mostrar series empezadas y terminadas en el año, abandonadas y seguidas durante más años.
-- [ ] Destacar la serie y la temporada completadas en menos tiempo cuando haya fechas fiables de inicio y finalización.
-- [ ] Añadir un Top 5 de temporadas independiente del ranking de series.
+- [x] Mostrar series empezadas y terminadas en el año, abandonadas y seguidas durante más años.
+- [x] Destacar la serie y la temporada completadas en menos tiempo cuando haya fechas fiables de inicio y finalización.
+- [x] Añadir un Top 5 de temporadas independiente del ranking de series.
 
 ### YouTube
 
-- [ ] Destacar el canal con mayor crecimiento interanual y los canales habituales que dejaron de verse.
-- [ ] Calcular el porcentaje de consumo de los cinco canales favoritos y mostrar su evolución mensual.
-- [ ] Identificar el vídeo más largo y la mayor racha de días viendo un mismo canal.
-- [ ] Resumir las categorías en un Top 5 visual con acceso al listado completo.
+- [x] Destacar el canal con mayor crecimiento interanual y los canales habituales que dejaron de verse.
+- [x] Calcular el porcentaje de consumo de los cinco canales favoritos y mostrar su evolución mensual.
+- [x] Identificar el vídeo más largo y la mayor racha de días viendo un mismo canal.
+- [x] Resumir las categorías en un Top 5 visual con acceso al listado completo.
 
 ### Videojuegos
 
-- [ ] Destacar la sesión más larga, el juego con más días de actividad y el completado en menos tiempo cuando haya datos suficientes.
-- [ ] Mostrar la evolución del progreso del juego favorito y el tiempo por plataforma cuando se conozca la plataforma utilizada.
+- [x] Destacar la sesión más larga, el juego con más días de actividad y el completado en menos tiempo cuando haya datos suficientes.
+- [x] Mostrar la evolución del progreso del juego favorito y el tiempo por plataforma cuando se conozca la plataforma utilizada.
+
+Las series usan visionados y cambios de estado registrados. El crecimiento de YouTube compara vistas de canales presentes en ambos ejercicios con actividad en enero y diciembre. Se destaca el canal ausente con más vistas entre los vistos en tres meses distintos o más. La plataforma de juego es opcional por sesión desde la migración 0078.
 
 ## 5. Música, lectura y personalidad
 
