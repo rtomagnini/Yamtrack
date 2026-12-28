@@ -34,7 +34,7 @@ from app import helpers, history_processor, music
 from integrations.spotify import ranking_covers, recent_snapshot
 from app import statistics as stats
 from app.series_identity import report_scope
-from app.metadata import display_metadata, override_for, save_artwork_overrides
+from app.metadata import default_poster, display_metadata, override_for, save_artwork_overrides
 from app.forms import EpisodeTrackingForm, ItemMetadataForm, ManualItemForm, get_form_class
 from app.models import TV, BasicMedia, Episode, Item, ItemMetadataOverride, MangaSession, MediaTypes, Season, Sources, Status, GameSession, Game
 from app.models import SkippedEpisode
@@ -682,7 +682,9 @@ def season_details(request, source, media_id, title, season_number):  # noqa: AR
             season_metadata["backdrop_url"] = series_art.backdrop_url
     if not season_metadata.get("backdrop"):
         season_metadata["backdrop"] = tv_with_seasons_metadata.get("backdrop")
-    season_metadata = display_metadata(season_metadata, request.user)
+    season_metadata = display_metadata(
+        season_metadata, request.user, series_image=tv_with_seasons_metadata.get("image"),
+    )
 
     user_medias = BasicMedia.objects.filter_media_prefetch(
         request.user,
@@ -990,7 +992,7 @@ def track_modal(
         correction = override_for(media.item if media else metadata, request.user)
         if "poster_url" in form.fields:
             form.initial["poster_url"] = correction.image if correction and correction.image else ""
-            original_poster = media.item.image if media else metadata.get("image")
+            original_poster = default_poster(media.item if media else metadata, request.user)
         if "backdrop_url" in form.fields and correction:
             form.initial["backdrop_url"] = correction.backdrop_url
 

@@ -2,7 +2,11 @@
 
 <div class="theme-dialog tracking-sheet p-6 max-h-[70svh] overflow-y-auto">
   <div class="flex items-center justify-between mb-6">
-    {% firstof media.item.image original_poster as cover %}
+    {% if form.poster_url %}
+      {% firstof form.poster_url.value original_poster as cover %}
+    {% else %}
+      {% firstof media.item.image original_poster as cover %}
+    {% endif %}
     {% if cover and cover != IMG_NONE %}<img class="tracking-cover" src="{{ cover }}" alt="">{% endif %}
     <h2 class="text-2xl font-bold text-white line-clamp-1">{{ title }}</h2>
     <button aria-label="Close" class="text-gray-400 hover:text-white cursor-pointer"

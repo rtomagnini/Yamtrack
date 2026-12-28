@@ -2,10 +2,11 @@
 
 from copy import copy, deepcopy
 
+from django.conf import settings
 from django.db.models import F, OuterRef, Subquery
 from django.db.models.functions import Coalesce
 
-from app.models import ItemMetadataOverride
+from app.models import TV, ItemMetadataOverride, MediaTypes, Sources
 
 
 def runtime_expression(user):
@@ -29,15 +30,16 @@ def user_overrides(user):
     return user._item_metadata_overrides
 
 
-def override_for(item, user):
-    def value(name):
-        return item.get(name) if isinstance(item, dict) else getattr(item, name, None)
+def _field(item, name):
+    return item.get(name) if isinstance(item, dict) else getattr(item, name, None)
 
+
+def override_for(item, user):
     def number(name):
-        raw = value(name)
+        raw = _field(item, name)
         return int(raw) if raw not in (None, "") else None
 
-    key = (value("source"), value("media_type"), str(value("media_id")),
+    key = (_field(item, "source"), _field(item, "media_type"), str(_field(item, "media_id")),
            number("season_number"), number("episode_number"))
     return user_overrides(user).get(key)
 
@@ -61,19 +63,49 @@ def save_artwork_overrides(item, user, form):
         del user._item_metadata_overrides
 
 
-def display_metadata(item, user):
+def default_poster(item, user, series_image=None):
+    """Resolve the poster shown when the item has no personal artwork."""
+    image = _field(item, "image")
+    if image and image != settings.IMG_NONE:
+        return image
+    source = _field(item, "source")
+    if _field(item, "media_type") != MediaTypes.SEASON or source == Sources.YOUTUBE:
+        return image
+    media_id = str(_field(item, "media_id"))
+    series = override_for({"source": source, "media_type": MediaTypes.TV, "media_id": media_id}, user)
+    if series and series.image:
+        return series.image
+    if series_image and series_image != settings.IMG_NONE:
+        return series_image
+    if not user or not user.is_authenticated:
+        return settings.IMG_NONE
+    # Home and library cards have no provider response. Load poster URLs once per request.
+    if not hasattr(user, "_series_posters"):
+        shows = TV.objects.filter(user=user, item__media_type=MediaTypes.TV).order_by()
+        user._series_posters = {
+            (provider, key): poster
+            for provider, key, poster in shows.values_list(
+                "item__source", "item__media_id", "item__image",
+            )
+        }
+    return user._series_posters.get((source, media_id)) or settings.IMG_NONE
+
+
+def display_metadata(item, user, *, series_image=None):
     """Return a copy with corrected fields; never mutate a shared provider result."""
     correction = override_for(item, user)
-    if correction is None:
+    image = _field(item, "image")
+    poster = (correction and correction.image) or default_poster(item, user, series_image)
+    if correction is None and image == poster:
         return item
     result = deepcopy(item) if isinstance(item, dict) else copy(item)
     for field in ("title", "image", "runtime", "backdrop_url"):
-        value = getattr(correction, field)
+        value = poster if field == "image" else getattr(correction, field, None)
         if value is not None:
             if isinstance(result, dict):
                 result[field] = value
             else:
                 setattr(result, field, value)
-    if isinstance(result, dict) and correction.runtime is not None and "details" in result:
+    if isinstance(result, dict) and correction and correction.runtime is not None and "details" in result:
         result["details"]["runtime"] = f"{correction.runtime} min"
     return result

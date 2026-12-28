@@ -155,6 +155,15 @@ class HomeViewTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertFalse(self.season.skipped_episodes.exists())
 
+    def test_home_uses_show_poster_until_season_has_its_own(self):
+        show = self.season.related_tv.item
+        show.image = "https://example.com/show.jpg"
+        show.save(update_fields=["image"])
+        self.assertContains(self.client.get(reverse("home")), show.image)
+        self.season.item.image = "https://example.com/season.jpg"
+        self.season.item.save(update_fields=["image"])
+        self.assertContains(self.client.get(reverse("home")), self.season.item.image)
+
     def test_home_view(self):
         manager = BasicMedia.objects
         with patch.object(

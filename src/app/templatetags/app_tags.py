@@ -35,12 +35,13 @@ def home_poster_srcset(image_url):
     )
 
 
+@register.simple_tag
 @register.filter
-def metadata_for(item, user):
+def metadata_for(item, user, series_image=None):
     """Display the current user's title, image and duration corrections."""
     from app.metadata import display_metadata
 
-    return display_metadata(item, user)
+    return display_metadata(item, user, series_image=series_image)
 
 
 @register.simple_tag

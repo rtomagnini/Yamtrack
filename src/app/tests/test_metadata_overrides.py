@@ -436,6 +436,58 @@ def test_sync_metadata_keeps_season_filters_in_redirect(client, user, provider, 
         assert redirected.context["current_filter"] == "unwatched"
 
 
+def test_missing_season_artwork_inherits_personal_series_poster(
+    client, user, poster_season, provider, settings,
+):
+    item = poster_season.item
+    item.image = settings.IMG_NONE
+    item.save(update_fields=["image"])
+    series = poster_season.related_tv.item
+    personal = "https://example.com/my-series.jpg"
+    ItemMetadataOverride.objects.create(user=user, item=series, image=personal)
+    season = {
+        "source": item.source, "media_type": "season", "media_id": "123", "season_number": 0,
+        "title": "Series", "season_title": "Specials", "image": settings.IMG_NONE, "episodes": [],
+    }
+    provider.return_value = {
+        "source": item.source, "media_type": "tv", "media_id": "123", "title": "Series",
+        "image": "https://example.com/series.jpg", "related": {"seasons": [season]}, "season/0": season,
+    }
+    client.force_login(user)
+    response = client.get(reverse("media_details", args=[item.source, "tv", "123", "series"]))
+    assert f'data-src="{personal}"'.encode() in response.content
+    with patch("app.views.tmdb.process_episodes", return_value=[]):
+        response = client.get(reverse("season_details", args=[item.source, "123", "series", 0]))
+    assert response.context["media"]["image"] == personal
+    assert season["image"] == settings.IMG_NONE
+    for layout in ("grid", "table"):
+        page = client.get(reverse("medialist", args=["season"]), {"layout": layout, "status": "All"})
+        assert personal.encode() in page.content
+    modal = client.get(reverse("track_modal", args=[item.source, "season", "123", 0]), {
+        "return_url": "/", "instance_id": poster_season.pk,
+    })
+    assert modal.context["original_poster"] == personal
+    assert modal.context["form"]["poster_url"].value() == ""
+    item.refresh_from_db()
+    assert item.image == settings.IMG_NONE
+    assert not ItemMetadataOverride.objects.filter(user=user, item=item).exists()
+
+
+def test_season_poster_fallback_order(user, poster_season, django_assert_num_queries):
+    item = poster_season.item
+    series = poster_season.related_tv.item
+    series.image = "https://example.com/catalog.jpg"
+    series.save(update_fields=["image"])
+    assert display_metadata(item, user).image == item.image
+    item.image = ""
+    with django_assert_num_queries(1):
+        assert display_metadata(item, user).image == series.image
+        assert display_metadata(item, user).image == series.image
+    fresh = "https://example.com/current.jpg"
+    assert display_metadata(item, user, series_image=fresh).image == fresh
+    assert item.image == ""
+
+
 def test_tracking_poster_survives_season_sync_and_renders_in_series_and_season(
     client, user, poster_season, provider,
 ):

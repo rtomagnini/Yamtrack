@@ -19,7 +19,7 @@
       <div {% if name == 'recommendations' %}id="recommendations" tabindex="0" role="region" aria-label="Recommendations"
            {% else %}class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4"{% endif %}>
         {% for item in related_items %}
-          {% include "app/components/media_card.html" with item=item title=item.season_title|default:item.title media=None %}
+          {% include "app/components/media_card.html" with item=item title=item.season_title|default:item.title media=None series_image=media.image %}
         {% endfor %}
       </div>
     </section>
