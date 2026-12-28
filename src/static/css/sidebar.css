@@ -58,8 +58,24 @@
 .rail-account { position:relative; flex:none; padding:.65rem .75rem; display:flex; align-items:center; gap:.3rem }
 .rail-profile { display:flex; gap:.65rem; align-items:center; flex:1; min-width:0; padding:.45rem; border-radius:.9rem }
 .rail-avatar {
+  position:relative; overflow:hidden;
   flex:none; display:grid; place-items:center; width:2.35rem; height:2.35rem; border-radius:50%;
   background:linear-gradient(135deg,#a2efff,#ad94ff 65%,#eeb6ff); color:#1e163b; font-weight:750;
+}
+.rail-avatar img, .photo-preview > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:50%; }
+.profile-photo { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin-bottom:1.25rem; }
+.photo-preview { position:relative; flex:none; border-radius:50%; background:#252636; }
+.photo-preview:has(> img) .rail-avatar { visibility:hidden; }
+.photo-preview .rail-avatar { width:5rem; height:5rem; font-size:2rem; }
+.photo-controls { flex:1 1 13rem; min-width:0; }
+.photo-controls p { font-size:.8rem; margin-top:.4rem; }
+.photo-controls .photo-buttons { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.55rem; }
+.photo-buttons button { padding:.6rem .9rem; font-size:.875rem; border-radius:.75rem; cursor:pointer; font-weight:600; }
+.photo-buttons button:hover { filter:brightness(1.13); }
+@media (max-width: 430px) {
+  .profile-photo { flex-direction:column; text-align:center; gap:.65rem; }
+  .photo-controls { flex:auto; }
+  .photo-buttons { justify-content:center; }
 }
 .rail-identity { min-width:0; line-height:1.35 }
 .rail-identity strong { display:block; font-size:.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }

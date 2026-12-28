@@ -1,4 +1,5 @@
 import logging
+import uuid
 
 import apprise
 from django.conf import settings
@@ -7,6 +8,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.core.cache import cache
 from django.db import IntegrityError
 from django.db.models import Count, Max, Min, Q, Sum
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -15,9 +17,19 @@ from django_celery_beat.models import PeriodicTask
 from app.models import AnnualWrapped, Item, MediaTypes
 from app.music import TRACK_TIME, UNKNOWN_LENGTH, listens
 from integrations import spotify
-from users.forms import NotificationSettingsForm, PasswordChangeForm, UserUpdateForm
+from users.forms import NotificationSettingsForm, PasswordChangeForm, ProfilePhotoForm, UserUpdateForm
+from users.models import ProfilePhoto
 
 logger = logging.getLogger(__name__)
+
+
+@require_GET
+def profile_photo(request, version):
+    photo = get_object_or_404(ProfilePhoto, user=request.user, version=version)
+    return HttpResponse(
+        bytes(photo.jpeg), content_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
 
 
 @require_http_methods(["GET", "POST"])
@@ -25,10 +37,26 @@ def account(request):
     """Update the user's account and import/export data."""
     user_form = UserUpdateForm(instance=request.user)
     password_form = PasswordChangeForm(user=request.user)
+    photo_form = ProfilePhotoForm()
 
     if request.method == "POST":
-        # Handle username update
-        if "username" in request.POST:
+        if "photo_action" in request.POST:
+            if request.user.is_demo:
+                messages.error(request, "Profile photos are disabled for demo accounts.")
+                return redirect("account")
+            if request.POST["photo_action"] == "remove":
+                ProfilePhoto.objects.filter(user=request.user).delete()
+                messages.success(request, "Profile photo removed.")
+                return redirect("account")
+            photo_form = ProfilePhotoForm(request.POST, request.FILES)
+            if photo_form.is_valid():
+                ProfilePhoto.objects.update_or_create(
+                    user=request.user,
+                    defaults={"jpeg": photo_form.cleaned_data["photo"], "version": uuid.uuid4()},
+                )
+                messages.success(request, "Profile photo updated.")
+                return redirect("account")
+        elif "username" in request.POST:
             user_form = UserUpdateForm(request.POST, instance=request.user)
 
             if user_form.is_valid():
@@ -72,6 +100,7 @@ def account(request):
 
     context = {
         "user_form": user_form,
+        "photo_form": photo_form,
         "password_form": password_form,
     }
 

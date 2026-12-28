@@ -293,12 +293,12 @@
               {% url 'import_data' as import_url %}
               {% url 'export_data' as export_url %}
               <a class="rail-profile" href="{{ account_url }}" aria-label="Settings">
-                <span class="rail-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+                {% include "users/avatar.html" %}
                 <span class="rail-identity"><strong>{{ user.username }}</strong><small>Settings</small></span>
               </a>
               <button type="button" class="rail-more" x-ref="accountOptions" aria-label="Account options" aria-controls="rail-options"
                       :aria-expanded="open" @click="open=!open; $el.focus({preventScroll:true})">
-                <span class="rail-avatar" aria-hidden="true">{{ user.username|first|upper }}</span>
+                {% include "users/avatar.html" %}
                 {% include "app/components/navigation_more.html" %}
               </button>
             <div class="rail-options theme-raised" id="rail-options" x-show="open" x-cloak>

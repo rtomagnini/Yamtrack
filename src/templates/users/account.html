@@ -27,6 +27,44 @@
         <h2 class="text-xl font-semibold">Profile Information</h2>
       </div>
 
+      {% if not user.is_demo %}
+        <form class="profile-photo" method="post" enctype="multipart/form-data"
+              x-data="{ preview: '', error: '', resetPhoto() {
+                if (this.preview) URL.revokeObjectURL(this.preview);
+                this.preview = ''; this.error = ''; this.$refs.photo.value = '';
+              } }">
+          {% csrf_token %}
+          <div class="photo-preview">
+            {% include "users/avatar.html" %}
+            <template x-if="preview">
+              <img :src="preview" alt="Profile photo preview"
+                   @error="resetPhoto(); error = 'Choose a valid JPG, PNG or WebP photo.'">
+            </template>
+          </div>
+          <div class="photo-controls">
+            <strong class="text-sm">Profile photo</strong>
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp"
+                   aria-label="Profile photo" x-ref="photo" x-show="false" x-cloak
+                   @change="const file = $el.files[0]; if (!file) return;
+                     if (file.size > 10485760) { resetPhoto(); error = 'Choose a photo up to 10 MB.'; return; }
+                     error = ''; preview = URL.createObjectURL(file)">
+            <div class="photo-buttons">
+              <button type="button" class="theme-field" x-show="!preview" @click="$refs.photo.click()">
+                {% if user.avatar_version %}Change photo{% else %}Choose photo{% endif %}
+              </button>
+              <button type="submit" class="bg-indigo-600 text-white" x-show="preview" x-cloak name="photo_action" value="save">Save photo</button>
+              <button type="button" class="theme-field" x-show="preview" x-cloak @click="resetPhoto()">Cancel</button>
+              {% if user.avatar_version %}
+                <button type="submit" class="theme-field text-red-400" name="photo_action" value="remove"
+                        x-show="!preview" @click="if (!confirm('Remove your profile photo?')) $event.preventDefault()">Remove</button>
+              {% endif %}
+            </div>
+            <p class="text-gray-400">JPG, PNG or WebP · Up to 10 MB · 25 MP</p>
+            <p class="text-red-400" role="alert" x-show="error" x-text="error"></p>
+            {% if photo_form.photo.errors %}<p class="text-red-400" role="alert">{{ photo_form.photo.errors.0 }}</p>{% endif %}
+          </div>
+        </form>
+      {% endif %}
       {% if user_form.non_field_errors %}
         <div class="mb-4 p-3 bg-red-900/50 border border-red-700 rounded-md text-red-200">
           {% for error in user_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}

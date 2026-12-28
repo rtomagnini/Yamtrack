@@ -1,4 +1,6 @@
 import secrets
+import uuid
+from functools import cached_property
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
@@ -418,6 +420,11 @@ class User(AbstractUser):
             ),
         ]
 
+    @cached_property
+    def avatar_version(self):
+        """Keep image bytes out of ordinary page queries."""
+        return ProfilePhoto.objects.filter(user=self).values_list("version", flat=True).first()
+
     def update_preference(self, field_name, new_value):
         """
         Update user preference if the new value is valid and different from current.
@@ -570,3 +577,9 @@ class User(AbstractUser):
         """Regenerate the user's token."""
         self.token = generate_token()
         self.save(update_fields=["token"])
+
+
+class ProfilePhoto(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True)
+    version = models.UUIDField(default=uuid.uuid4, editable=False)
+    jpeg = models.BinaryField()

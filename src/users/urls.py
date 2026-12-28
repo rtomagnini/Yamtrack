@@ -4,6 +4,7 @@ from users import views
 
 urlpatterns = [
     path("settings/account", views.account, name="account"),
+    path("settings/account/photo/<uuid:version>", views.profile_photo, name="profile_photo"),
     path("settings/notifications", views.notifications, name="notifications"),
     path("notifications/search/", views.search_items, name="search_notification_items"),
     path(

@@ -1,3 +1,5 @@
+from io import BytesIO
+
 import apprise
 from allauth.account.forms import LoginForm, SignupForm
 from django import forms
@@ -5,8 +7,31 @@ from django.contrib.auth.forms import (
     PasswordChangeForm,
 )
 from django.core.exceptions import ValidationError
+from PIL import Image, ImageOps
 
 from .models import User
+
+
+class ProfilePhotoForm(forms.Form):
+    photo = forms.FileField()
+
+    def clean_photo(self):
+        upload = self.cleaned_data["photo"]
+        if upload.size > 10 * 1024 * 1024:
+            raise ValidationError("Choose a photo up to 10 MB.")
+        try:
+            with Image.open(upload, formats=["JPEG", "PNG", "WEBP"]) as image:
+                if image.width * image.height > 25_000_000:
+                    raise ValidationError("Choose a photo up to 25 megapixels.")
+                image.thumbnail((1024, 1024))
+                square = ImageOps.fit(ImageOps.exif_transpose(image), (256, 256)).convert("RGBA")
+                output = BytesIO()
+                background = Image.new("RGB", square.size, "#252636")
+                background.paste(square, mask=square.getchannel("A"))
+                background.save(output, "JPEG", quality=88)
+                return output.getvalue()
+        except (Image.DecompressionBombError, OSError, SyntaxError, ValueError) as exc:
+            raise ValidationError("Choose a valid JPG, PNG or WebP photo.") from exc
 
 
 class CustomLoginForm(LoginForm):
