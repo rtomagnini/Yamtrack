@@ -3,6 +3,6 @@
   <a class="wrap-action" x-show="cardUrl" :href="cardUrl" download="Yamtrack-{% if musical %}Music-{% endif %}Wrapped-{{ year|unlocalize }}.png">Download PNG <span aria-hidden="true">↓</span></a>
   <button class="wrap-action secondary" type="button" x-show="canShare" @click="share()">Share</button>
   <button class="wrap-action" type="button" x-show="!preparing && !cardUrl" @click="prepare()">Retry</button>
-  {% if not musical %}<button type="button" class="wrap-action secondary" @click="show(0)">Replay <span aria-hidden="true">↻</span></button>{% endif %}
+  {% if not musical and not chapter %}<button type="button" class="wrap-action secondary" @click="show(0)">Replay <span aria-hidden="true">↻</span></button>{% endif %}
 </div>
 <p class="note" role="status" x-cloak x-text="message"></p>

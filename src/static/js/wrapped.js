@@ -130,6 +130,154 @@
     };
   }
 
+  // Use only visible entries from the selected chapter, including its active filters.
+  function chapterData(scene, year, index) {
+    const visible = selector => [...scene.querySelectorAll(selector)].filter(el => el.getClientRects().length);
+    const label = el => {
+      if (!el) return '';
+      const copy = el.cloneNode(true);
+      copy.querySelectorAll('[aria-hidden=true],svg,.sr-only').forEach(child => child.remove());
+      return copy.textContent.replace(/\s+/g, ' ').trim();
+    };
+    const favorites = [];
+    function add(el, title, value) {
+      if (!title || favorites.length >= 5) return;
+      favorites.push({title, value, image: el.querySelector('img[src]')?.getAttribute('src')});
+    }
+    const filters = visible('.music-tabs [aria-pressed=true],.show-switch [aria-pressed=true]').map(label);
+    const month = scene.querySelector('.sound-timeline + select');
+    if (month) filters.unshift(label(month.selectedOptions[0]));
+    const subtitle = filters.join(' · ') || label(visible('.eyebrow')[0]);
+    const title = label(scene.querySelector('h2'));
+    if (scene.matches('.sound-artist')) {
+      const artist = scene.querySelector('.sound-portrait + strong');
+      add(scene, label(artist), label(artist.nextElementSibling));
+    }
+    for (const row of visible('.show-list li,.music-list li,.gallery li,.channel-label,.genre-row,.atlas-lists button,.atlas-lists p,.seasonal-tracks li,.milestone-card,.show-feature,.show-runners li')) {
+      const name = row.querySelector('strong,div > a') || row.querySelector('span');
+      if (row.closest('.music-list')) {
+        const track = row.querySelector('div');
+        const trackName = track.cloneNode(true);
+        trackName.querySelector('small')?.remove();
+        add(row, trackName.textContent.trim(),
+          [label(track.querySelector('small')), label(row.lastElementChild)].filter(Boolean).join(' · '));
+      } else if (row.closest('.show-list')) {
+        add(row, label(name), [...row.lastElementChild.children].map(label).filter(Boolean).join(' · '));
+      } else if (row.matches('.show-feature')) {
+        add(row, label(name), label(row.querySelector('.show-stat, p')));
+      } else if (row.closest('.seasonal-tracks') || row.matches('.milestone-card')) {
+        add(row, label(name), label(row.querySelector('small')));
+      } else if (row.closest('.gallery')) {
+        add(row, label(name), label(row.querySelector('p')) + ' · ' + label(row.lastElementChild));
+      } else {
+        add(row, label(name), label(row.lastElementChild));
+      }
+    }
+    for (const row of visible('.wrapped-group > summary,.rankings > p,.year-compare tbody tr')) {
+      if (row.matches('tr')) {
+        add(row, label(row.cells[0]), label(row.cells[1]) + ' → ' + label(row.cells[2]) + '  ·  ' + label(row.cells[3]));
+      } else {
+        const detail = [label(row.querySelector('small')), label(row.querySelector('.wrapped-group-time'))];
+        add(row, label(row.querySelector('strong') || row), detail.filter(Boolean).join(' · '));
+      }
+    }
+    for (const stat of visible('.streak-number,.music-time,.spotlight-totals,.dial strong,.show-days .show-stat,.monthly-detail > p,.habit-center,.habit-copy > p:not(.eyebrow),.persona-story h2 + p')) {
+      if (stat.matches('.monthly-detail > p')) {
+        add(stat, label(stat.firstElementChild), label(stat.lastElementChild));
+        continue;
+      }
+      if (stat.matches('.spotlight-totals')) {
+        add(stat, ...label(stat).split(' · '));
+        continue;
+      }
+      add(stat, label(stat), stat.matches('.streak-number') ? label(scene.querySelector('.streak-range')) :
+        stat.matches('.dial strong') ? 'Combined time' : '');
+    }
+    for (const row of visible('dl > div,.spotlight-formats li,.sound-single,.facts > p')) {
+      const dt = row.querySelector('dt');
+      const dd = row.querySelector('dd');
+      const name = row.querySelector('strong');
+      if (dt && dd) {
+        add(row, label(dt), name ? [label(name), label(dd.querySelector('span'))].filter(Boolean).join(' · ') : label(dd));
+      } else if (row.closest('.facts')) {
+        add(row, row.firstChild.textContent.trim(), label(name));
+      } else {
+        add(row, label(name || row), label(row.querySelector('.eyebrow')));
+      }
+    }
+    if (!favorites.length) {
+      for (const el of visible('h2 + p,.note,.months li[title]')) {
+        if (el.matches('li') && !el.querySelector('.peak')) continue;
+        add(el, el.title || label(el), '');
+      }
+    }
+    const style = getComputedStyle(scene);
+    return {year, index, title, subtitle, category: scene.dataset.wrappedSlide, favorites,
+      accent: style.getPropertyValue('--accent').trim() || lime,
+      glow: style.getPropertyValue('--glow').trim() || '#5431a7'};
+  }
+
+  function drawChapter({ctx, text, panel}, data, images) {
+    const {accent, glow, favorites} = data;
+    const bg = ctx.createLinearGradient(0, 0, 440, 1900);
+    bg.addColorStop(0, glow);
+    bg.addColorStop(.52, '#19132f');
+    bg.addColorStop(1, '#100c20');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1080, 1920);
+    ctx.save();
+    ctx.translate(980, 80);
+    ctx.rotate(-.63);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 17;
+    for (let i = 0; i < 9; i++) {
+      ctx.globalAlpha = .85 - i * .09;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 170 + 36 * i, 80 + 27 * i, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+    ctx.restore();
+    text('Yamtrack   /   Wrapped ' + data.year, 72, 112, 42);
+    text(data.category.toUpperCase(), 72, 334, 39, accent);
+    text(data.title, 68, 457, data.title.length > 28 ? 60 : 94, white, 940, 900, data.title.length <= 28);
+    text(data.subtitle, 74, 540, 39, pale, 922, 500);
+    const step = Math.min(290, 1090 / Math.max(1, favorites.length));
+    const top = 625 + (1090 - step * favorites.length) / 2;
+    favorites.forEach((row, i) => {
+      const y = top + i * step;
+      const mid = y + (step - 20) / 2;
+      panel(60, y, 960, step - 20, 42, i ? '#ffffff10' : glow);
+      const img = images[i];
+      if (img) {
+        ctx.save();
+        panel(92, mid - 75, 150, 150, 25, '#151025');
+        ctx.clip();
+        const scale = 150 / Math.min(img.width, img.height);
+        ctx.drawImage(img, 167 - img.width * scale / 2, mid - img.height * scale / 2, img.width * scale, img.height * scale);
+        ctx.restore();
+      } else {
+        text(String(i + 1).padStart(2, '0'), 112, mid + 27, 86, accent);
+      }
+      const size = row.title.length > 26 ? 41 : 52;
+      ctx.font = '800 ' + size + 'px Inter, Arial, sans-serif';
+      let first = row.title, second = '';
+      if (ctx.measureText(first).width > 695) {
+        const words = first.split(' ');
+        let split = 1;
+        while (split < words.length && ctx.measureText(words.slice(0, split + 1).join(' ')).width <= 695) split++;
+        first = words.slice(0, split).join(' ');
+        second = words.slice(split).join(' ');
+      }
+      const yText = mid + (row.value ? -6 : 17) - (second ? 22 : 0);
+      text(first, 280, yText, size, white, 695);
+      if (second) text(second, 280, yText + 48, size, white, 695);
+      if (row.value) text(row.value, 280, mid + (second ? 72 : 54), 37, pale, 695, 500);
+    });
+    panel(72, 1780, 936, 3, 1, '#ffffff40');
+    text('CHAPTER  ' + String(data.index + 1).padStart(2, '0'), 72, 1853, 32, accent);
+    text(data.year, 878, 1853, 46, white, 135);
+  }
+
   function drawSummary({ctx, text, panel}, data, images) {
     const bg = ctx.createLinearGradient(0, 0, 420, 1920);
     bg.addColorStop(0, '#301774');
@@ -247,9 +395,11 @@
   }
 
   document.addEventListener('alpine:init', () => Alpine.data('wrappedCard', () => ({
-    observer: null, disposed: false,
+    observer: null, disposed: false, element: null,
     cardUrl: '', canShare: false, file: null, preparing: false, message: '',
     init() {
+      this.element = this.$el;
+      if (this.element.hasAttribute('data-chapter-card')) return this.prepare();
       if (!window.IntersectionObserver) return this.prepare();
       this.observer = new IntersectionObserver(entries => {
         if (entries.some(entry => entry.isIntersecting)) {
@@ -269,14 +419,20 @@
       this.preparing = true;
       this.message = 'Preparing your card…';
       try {
-        const music = this.$el.hasAttribute('data-music-card');
-        const data = music ? musicData(this.$el) : JSON.parse(document.getElementById('wrapped-card-data').textContent);
-        const blob = await makeCard(data, music ? drawMusic : drawSummary);
+        const preview = this.element.hasAttribute('data-chapter-card');
+        const scene = preview ? this.slides[this.index] : this.element;
+        const link = this.element.querySelector('[download]');
+        const music = scene.hasAttribute('data-music-card');
+        const summary = music ? musicData(scene) : JSON.parse(document.getElementById('wrapped-card-data').textContent);
+        const chapter = preview && !music && !scene.matches('.opening,.finale');
+        const data = chapter ? chapterData(scene, summary.year, this.index) : summary;
+        if (preview) link.download = 'Yamtrack-Wrapped-' + summary.year + '-' + (this.index + 1) + '.png';
+        const blob = await makeCard(data, music ? drawMusic : chapter ? drawChapter : drawSummary);
         if (this.disposed) return;
         this.cardUrl = URL.createObjectURL(blob);
         this.message = 'PNG · 1080 × 1920';
         if (navigator.canShare && navigator.share) {
-          this.file = new File([blob], this.$el.querySelector('[download]').download, {type: 'image/png'});
+          this.file = new File([blob], link.download, {type: 'image/png'});
           this.canShare = navigator.canShare({files: [this.file]});
         }
       } catch {
@@ -397,7 +553,7 @@
   }
 
   document.addEventListener('alpine:init', () => Alpine.data('wrappedStory', () => ({
-    story: null, index: 0, slides: [], touch: null, resume: null, storageKey: null,
+    story: null, index: 0, slides: [], touch: null, resume: null, storageKey: null, exporting: false,
     init() {
       this.story = this.$el;
       this.slides = Array.from(this.story.querySelectorAll('[data-wrapped-slide]'));

@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -52,6 +53,31 @@ def test_full_tracks_overlap_game_and_merge_with_history(django_user_model, api_
     trend = statistics.get_watch_time_timeseries(user, None, None)
     assert sum(trend["datasets"][0]["data"]) == 33
     assert sum(trend["activities"]) == 2
+
+
+def test_wrapped_matches_statistics_at_local_new_year(django_user_model):
+    user = django_user_model.objects.create_user(username="year-end")
+    zone = ZoneInfo("Europe/Madrid")
+    start = datetime(2025, 1, 1, tzinfo=zone)
+    stop = datetime(2026, 1, 1, tzinfo=zone)
+    item = Item.objects.create(title="Game", media_id="1", media_type=MediaTypes.GAME, source=Sources.MANUAL)
+    game, = Game.objects.bulk_create([Game(user=user, item=item, status=Status.IN_PROGRESS)])
+    GameSession.objects.bulk_create([
+        GameSession(game=game, minutes=30, session_date=stop - timedelta(minutes=5)),
+        GameSession(game=game, minutes=45, session_date=stop),
+    ])
+    with timezone.override(zone):
+        save_recent([
+            {"id": str(i), "name": "Song", "artists": "Band", "album": "Album",
+             "played": stamp, "duration_ms": 180000}
+            for i, stamp in enumerate([start, stop - timedelta(minutes=5), stop - timedelta(minutes=2), stop])
+        ], user.pk)
+        data = generate_wrapped(user, 2025).data
+        totals = statistics.get_user_media(user, start, stop - timedelta(microseconds=1))[2:]
+    assert data["music"]["plays"] == 3
+    assert data["music"]["sessions"] == 2
+    minutes = data["recorded_minutes"] + data["estimated_minutes"] + data["music"]["ms"] // 60000
+    assert (data["activity_count"], minutes) == totals == (3, 39)
 
 
 def test_annual_music_moments_use_local_dates_and_shared_track_identity(django_user_model):

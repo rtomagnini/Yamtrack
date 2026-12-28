@@ -70,6 +70,13 @@
           </div>
           <span aria-live="polite" x-text="(index + 1) + ' / ' + slides.length"></span>
           <button type="button" aria-label="Next" @click="show(index + 1)" :disabled="index === slides.length - 1">→</button>
+          <button type="button" aria-label="Share chapter" title="Share chapter" aria-haspopup="dialog"
+                  @click="$refs.export.showModal(); exporting = true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2"/>
+            </svg>
+          </button>
           <button type="button" @click="togglePresentation()" :aria-pressed="presenting"
                   :aria-label="presenting ? 'Exit presentation' : 'Start presentation'">
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -77,6 +84,20 @@
             </svg>
           </button>
         </nav>
+        <dialog class="wrap-index wrap-export" x-ref="export" aria-labelledby="export-heading"
+                @click.self="$el.close()" @close="exporting = false">
+          <div>
+            <header><h2 id="export-heading">Share chapter</h2>
+              <button type="button" autofocus aria-label="Close preview" @click="$refs.export.close()">×</button>
+            </header>
+            <template x-if="exporting">
+              <div x-data="wrappedCard" data-chapter-card>
+                <img x-show="cardUrl" :src="cardUrl || null" :alt="chapters[index].title">
+                {% include "app/components/wrapped_actions.html" with year=year chapter=True only %}
+              </div>
+            </template>
+          </div>
+        </dialog>
         <dialog class="wrap-index" x-ref="chapters" aria-labelledby="wrap-index-title" @click.self="$el.close()">
           <div>
             <header><h2 id="wrap-index-title">Chapters</h2>

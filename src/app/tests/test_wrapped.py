@@ -991,6 +991,9 @@ def test_card_uses_snapshot_and_escapes_titles(client, django_user_model):
     client.force_login(user)
     response = client.get(reverse("wrapped_year", args=[2025]))
     card = response.context["share_card"]
+    assert b'aria-label="Share chapter"' in response.content
+    assert b'<template x-if="exporting">' in response.content
+    assert b'aria-label="Close preview"' in response.content
     assert card["total"] == "2h 01min"
     assert card["profile"] == "Early Bird"
     assert card["episodes"] == 5

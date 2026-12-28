@@ -134,8 +134,14 @@ Medición local con SQLite en memoria, 7.358 reproducciones de 2026 y cinco pel�
 
 ## 8. Tarjetas y revisión final
 
-- [ ] Permitir compartir capítulos individuales además de las tarjetas general y musical. Revisar la vista previa, la descarga PNG y el menú nativo de compartir.
-- [ ] Comprobar el recorrido en escritorio y PWA, con teclado y gestos, en temas claro y oscuro y con movimiento reducido.
-- [ ] Revisar años con pocos datos, títulos largos, portadas ausentes y proveedores sin respuesta.
-- [ ] Contrastar los totales con Statistics usando el mismo periodo y zona horaria. Comprobar el corte del 31 de diciembre y los solapamientos.
-- [ ] Mantener legibles los resúmenes antiguos. Para actualizarlos, conservar la vista previa, la confirmación y la restauración de la versión anterior.
+- [x] Permitir compartir capítulos individuales además de las tarjetas general y musical. Revisar la vista previa, la descarga PNG y el menú nativo de compartir.
+- [x] Comprobar el recorrido en escritorio y PWA, con teclado y gestos, en temas claro y oscuro y con movimiento reducido.
+- [x] Revisar años con pocos datos, títulos largos, portadas ausentes y proveedores sin respuesta.
+- [x] Contrastar los totales con Statistics usando el mismo periodo y zona horaria. Comprobar el corte del 31 de diciembre y los solapamientos.
+- [x] Mantener legibles los resúmenes antiguos. Para actualizarlos, conservar la vista previa, la confirmación y la restauración de la versión anterior.
+
+El botón «Share chapter» prepara bajo demanda un PNG vertical de 1080 × 1920 con hasta cinco destacados del capítulo visible. Respeta los controles de orden y categoría. La portada y el cierre usan la tarjeta general. La tarjeta musical conserva su propio diseño. La descarga está disponible aunque el navegador no admita compartir archivos.
+
+Revisión local en Chromium a 1440 px y WebKit móvil a 320 y 390 px, con temas oscuro y claro, teclado, gestos simulados, presentación y movimiento reducido. Se recorrieron 19 capítulos y otra edición de seis capítulos con una sola película y campos antiguos. Se probaron las descargas PNG y la entrega del archivo a una API de compartir simulada. Queda como comprobación en dispositivo abrir el menú nativo de iOS desde la PWA instalada.
+
+Para 2026 en Europe/Madrid coincidieron Statistics y Wrapped con 620 actividades y 345 h 33 min en la muestra local. Una prueba de regresión comprueba el corte a medianoche y la suma de sesiones de juego y música simultáneas. Las pruebas de revisión, confirmación y restauración mantienen las ediciones publicadas bajo control del usuario.
