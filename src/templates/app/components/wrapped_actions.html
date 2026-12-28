@@ -1,4 +1,8 @@
 {% load l10n %}
+<div class="wrap-orientation" role="group" aria-label="Card orientation" x-cloak>
+  <button type="button" :aria-pressed="!wide" @click="orient(false)">Portrait</button>
+  <button type="button" :aria-pressed="wide" @click="orient(true)">Landscape</button>
+</div>
 <div class="wrap-actions" :class="{ 'has-share': canShare }" x-cloak>
   <a class="wrap-action" x-show="cardUrl" :href="cardUrl" download="Yamtrack-{% if musical %}Music-{% endif %}Wrapped-{{ year|unlocalize }}.png">Download PNG <span aria-hidden="true">↓</span></a>
   <button class="wrap-action secondary" type="button" x-show="canShare" @click="share()">Share</button>

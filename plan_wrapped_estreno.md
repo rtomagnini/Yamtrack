@@ -62,11 +62,14 @@ Los días equivalentes se calculan al mostrar el desglose guardado. Para añadir
 
 ## 6. Navegación, animaciones y tarjetas · Prioridad media
 
-- [ ] Ofrecer avance automático opcional con pausa, navegación manual y reproducción de una sola categoría.
-- [ ] Agrupar el índice por categorías e iconos. Simplificar los datos secundarios en móvil.
-- [ ] Diferenciar transiciones por categoría, revelar rankings del quinto al primero y celebrar récords con confeti. Respetar la preferencia de movimiento reducido.
-- [ ] Mejorar fondos panorámicos y ofrecer una tarjeta horizontal para escritorio junto a la vertical.
-- [ ] Revisar teclado, gestos, temas, PWA instalada y menú nativo de compartir en iPhone.
+- [x] Ofrecer avance automático opcional cada 10 segundos, pausa, navegación manual y reproducción de una sola categoría. Pausar al interactuar con el contenido, cambiar de pestaña o compartir.
+- [x] Agrupar el índice por categorías e iconos. Simplificar controles, tarjetas del índice y contador en móvil.
+- [x] Diferenciar transiciones por categoría, revelar rankings del quinto al primero y celebrar nuevos récords personales con confeti. Respetar las preferencias de movimiento del sistema y la aplicación.
+- [x] Mejorar fondos panorámicos y ofrecer tarjetas en vertical (1080 × 1920) y horizontal (1920 × 1080) para capítulos, resumen y música.
+- [x] Revisar teclado, gestos simulados, temas claro y oscuro, movimiento reducido y previsualizaciones en Chromium y WebKit.
+- [ ] En un iPhone físico, verificar la PWA instalada, las áreas seguras en ambas orientaciones y el menú nativo para compartir los dos formatos.
+
+La reproducción comienza en pausa. Las flechas y los gestos cambian de capítulo. La barra espaciadora inicia o pausa la reproducción fuera de controles interactivos. «Play only» limita la reproducción a una categoría y «All chapters» recupera el recorrido completo.
 
 ## Diagnóstico de administración · Complemento del bloque 1
 

@@ -53,32 +53,40 @@
     {% if data.activity_count %}
       {{ share_card|json_script:"wrapped-card-data" }}
       <div class="wrap-story" x-data="wrappedStory" @keydown.window="navigate($event)"
+           @visibilitychange.document="if (document.hidden) pause()" @pagehide.window="pause()"
            @fullscreenchange.document="if (!document.fullscreenElement) presenting = false"
            :class="{'presenting': presenting}"
            {% if revision %}data-resume="{{ recap.pk|unlocalize }}-{{ recap.generated_at|date:'U' }}"
              data-position="{{ recap.reading_position }}" data-revision="{{ revision }}"
              data-endpoint="{% url 'wrapped_position' year %}" data-token="{{ csrf_token }}"{% endif %}>
         <nav class="wrap-controls" hidden :hidden="!slides.length" aria-label="Wrapped chapters">
-          <button type="button" aria-label="Previous" @click="show(index - 1)" :disabled="index === 0">←</button>
+          <button type="button" aria-label="Previous" @click="show(sequence[step - 1])" :disabled="step <= 0">←</button>
           <button type="button" class="wrap-picker" aria-label="Browse chapters" aria-haspopup="dialog"
                   :data-palette="chapters[index]?.category"
-                  @click="$refs.chapters.showModal()">
+                  @click="pause(); $refs.chapters.showModal()">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
               <path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z"/>
             </svg>
             <span x-text="slides[index]?.dataset.wrappedSlide"></span>
+            <span class="chapter-number" x-text="(step + 1) + '/' + sequence.length"></span>
           </button>
           <div class="wrap-progress">
-            <template x-for="(slide, position) in slides" :key="position">
-              <button type="button" :aria-label="heading(slide)" :title="slide.dataset.wrappedSlide + ' · ' + heading(slide)"
-                      :data-palette="slide.dataset.wrappedSlide"
+            <template x-for="position in sequence" :key="position">
+              <button type="button" :aria-label="chapters[position].title" :title="chapters[position].category + ' · ' + chapters[position].title"
+                      :data-palette="chapters[position].category"
                       :aria-current="index === position ? 'step' : null"
-                      :class="{passed: position < index, 'group-start': position > 0 && slides[position - 1].dataset.wrappedSlide !== slide.dataset.wrappedSlide}"
+                      :class="{passed: position < index, 'group-start': !category && position > 0 && chapters[position - 1].category !== chapters[position].category}"
                       @click="show(position)"></button>
             </template>
           </div>
-          <span aria-live="polite" x-text="(index + 1) + ' / ' + slides.length"></span>
-          <button type="button" aria-label="Next" @click="show(index + 1)" :disabled="index === slides.length - 1">→</button>
+          <span aria-live="polite" x-text="(step + 1) + ' / ' + sequence.length"></span>
+          <button type="button" class="wrap-play" @click="play()" :aria-pressed="playing"
+                  :aria-label="playing ? 'Pause' : 'Play automatically'" :title="playing ? 'Pause' : 'Play · 10 seconds per chapter'">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path :d="playing ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M5 2l13 8-13 8z'"/>
+            </svg>
+          </button>
+          <button type="button" aria-label="Next" @click="show(sequence[step + 1])" :disabled="step === sequence.length - 1">→</button>
           <button type="button" aria-label="Share chapter" title="Share chapter" aria-haspopup="dialog"
                   @click="openExport()">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -93,6 +101,9 @@
             </svg>
           </button>
         </nav>
+        <button type="button" x-cloak x-show="category" class="wrap-all" @click="pause(); category = ''">
+          ← All chapters · <span x-text="category"></span>
+        </button>
         <dialog class="wrap-index wrap-export" x-ref="export" aria-labelledby="export-heading"
                 @click.self="$el.close()" @close="exporting = false">
           <div>
@@ -100,7 +111,7 @@
               <button type="button" autofocus aria-label="Close preview" @click="$refs.export.close()">×</button>
             </header>
             <template x-if="exporting">
-              <div x-data="wrappedCard" data-chapter-card>
+              <div x-data="wrappedCard" data-chapter-card :class="{'wide-card':wide}">
                 <img x-show="cardUrl" :src="cardUrl || null" :alt="chapters[index].title">
                 {% include "app/components/wrapped_photo_option.html" %}
                 {% include "app/components/wrapped_actions.html" with year=year chapter=True only %}
@@ -113,21 +124,32 @@
             <header><h2 id="wrap-index-title">Chapters</h2>
               <button type="button" aria-label="Close chapters" @click="$refs.chapters.close()">×</button>
             </header>
-            <div class="wrap-tiles">
-              <template x-for="(chapter, i) in chapters" :key="i">
-                <button type="button" :aria-current="i === index ? 'step' : null"
-                        :data-palette="chapter.category"
-                        @click="$refs.chapters.close(); show(i)">
-                  <span class="tile-art"><b x-text="i+1"></b>
-                    <template x-if="chapter.image"><img :src="chapter.image" alt="" loading="lazy" @error="$el.hidden=true"></template>
-                  </span>
-                  <span><small x-text="chapter.category"></small><strong x-text="chapter.title"></strong></span>
-                </button>
-              </template>
-            </div>
+            <template x-for="group in groups" :key="group.category">
+              <section :data-palette="group.category">
+                <div class="chapter-group">
+                  <h3><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                           stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path :d="group.icon"/></svg>
+                    <span x-text="group.category"></span>
+                  </h3>
+                  <button type="button" x-show="group.entries.length > 1" :aria-label="'Play only ' + group.category"
+                          @click="choose(group.entries[0].i, group.category)">▶ Play only</button>
+                </div>
+                <div class="wrap-tiles">
+                  <template x-for="chapter in group.entries" :key="chapter.i">
+                    <button type="button" :aria-current="chapter.i === index ? 'step' : null"
+                            @click="choose(chapter.i)">
+                      <span class="tile-art"><b x-text="chapter.i+1"></b>
+                        <template x-if="chapter.image"><img :src="chapter.image" alt="" loading="lazy" @error="$el.hidden=true"></template>
+                      </span>
+                      <strong x-text="chapter.title"></strong>
+                    </button>
+                  </template>
+                </div>
+              </section>
+            </template>
           </div>
         </dialog>
-        <div aria-live="polite" @touchstart.passive="startSwipe($event)"
+        <div aria-live="polite" @pointerdown="pause()" @focusin="if ($event.target.matches('input,select,button,a,summary')) pause()" @touchstart.passive="startSwipe($event)"
              @touchend.passive="swipe($event)" @touchcancel="touch = null">
           <section class="scene opening" data-wrapped-slide="Highlights">
             {% if hero_image %}<img class="wrap-backdrop" alt="" src="{{ hero_image }}" @error="$el.hidden=true">{% endif %}
@@ -299,7 +321,7 @@
           {% if data.personality %}
             {% include "app/components/wrapped_personality.html" with profile=data.personality only %}
           {% endif %}
-          <section class="scene finale" data-wrapped-slide="Finale" x-data="wrappedCard">
+          <section class="scene finale" data-wrapped-slide="Finale" x-data="wrappedCard" :class="{'wide-card':wide}">
             <div class="final-spectrum" aria-hidden="true">
               {% for row in breakdown.rows %}
                 <i style="--ray:{{ row.color }}"></i>
