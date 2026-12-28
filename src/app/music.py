@@ -2,7 +2,7 @@
 
 import calendar
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from heapq import nsmallest
@@ -162,15 +162,17 @@ def _track_rankings(rows, result, annual):
                 identities[name, artist.split(", ")[0]].add(row["uri"])
             labels.setdefault(row["uri"], row)
 
+    def identity_for(row):
+        name = row["title"].strip().casefold(), row["artist"].strip().casefold()
+        matches = identities.get(name, ())
+        return row["uri"] or (next(iter(matches)) if len(matches) == 1 else name)
+
     def combine(records):
         totals = {}
         for row in records:
-            name = row["title"].strip().casefold(), row["artist"].strip().casefold()
-            matches = identities.get(name, ())
-            uri = row["uri"] or (next(iter(matches)) if len(matches) == 1 else "")
-            identity = uri or name
+            identity = identity_for(row)
             if identity not in totals:
-                totals[identity] = dict(labels.get(uri, row), ms=0, plays=0)
+                totals[identity] = dict(labels.get(identity, row), ms=0, plays=0)
             totals[identity]["ms"] += row["ms"]
             totals[identity]["plays"] += row["plays"]
         return totals.values()
@@ -195,6 +197,7 @@ def _track_rankings(rows, result, annual):
                 "tracks": top(songs, "ms"),
             }
         result["months"] = []
+        monthly_artists = Counter()
         for month, records in groupby(grouped, key=lambda row: row["month"]):
             records = list(records)
             monthly = combine(records)
@@ -202,11 +205,60 @@ def _track_rankings(rows, result, annual):
             for row in records:
                 if row["artist"]:
                     artists_ms[row["artist"]] += row["ms"]
+            monthly_artists.update(nsmallest(5, artists_ms, key=lambda a: (-artists_ms[a], a)))
             result["months"].append({
                 "name": month.strftime("%B"), "ms": top(monthly, "ms"), "plays": top(monthly, "plays"),
                 "time": duration(sum(row["ms"] for row in records)),
                 "artist": min(artists_ms, key=lambda a: (-artists_ms[a], a), default=""),
             })
+        if tracks:
+            result["moments"] = _music_moments(rows, tracks, identity_for, monthly_artists, result["plays"])
+
+
+def _music_moments(rows, tracks, identity_for, monthly_artists, plays):
+    """Rank plays in local calendar weeks and seasons, within this edition only."""
+    catalog = {identity_for(row): row for row in tracks}
+    weekly = Counter()
+    seasons = [Counter() for _ in range(4)]
+    last = {}
+    gap = 0
+    comeback = None
+    events = rows.exclude(title="").order_by("ended_at", "pk").values("ended_at", "title", "artist", "uri")
+    for row in events.iterator():
+        key = identity_for(row)
+        if key not in catalog:
+            continue  # A sync added the track after the ranking query.
+        day = timezone.localdate(row["ended_at"])
+        weekly[day - timedelta(days=day.weekday()), key] += 1
+        seasons[(day.month % 12) // 3][key] += 1
+        if key in last and (day - last[key]).days > gap:
+            gap = (day - last[key]).days
+            comeback = key
+        last[key] = day
+
+    if not weekly:
+        return None
+
+    def song(key):
+        row = catalog[key]
+        return {"title": row["title"], "artist": row["artist"]}
+
+    winners = []
+    for label, counts in zip(("Winter", "Spring", "Summer", "Autumn"), seasons, strict=True):
+        if counts:
+            key, count = counts.most_common(1)[0]
+            winners.append({**song(key), "art_uri": catalog[key]["uri"], "season": label, "plays": count})
+    (monday, key), repeats = weekly.most_common(1)[0]
+    top_ten = sum(sorted((row["plays"] for row in tracks), reverse=True)[:10])
+    artist, months = monthly_artists.most_common(1)[0] if monthly_artists else ("", 0)
+    return {
+        "seasons": winners,
+        "weekly": {**song(key), "plays": repeats, "week": monday.strftime("%b %d")} if repeats >= 2 else None,
+        "return": {**song(comeback), "days": gap} if gap else None,
+        "artist": artist, "months": months,
+        "share": round(100 * top_ten / plays, 1),
+        "show": len(winners) > 1 or repeats >= 3 or gap >= 7,
+    }
 
 
 def comparable_periods(user, start, end):
@@ -228,6 +280,8 @@ def _annual_details(user, rows, start, end, result):
 
     ranking_covers(user, result["rankings"], recent_snapshot(user))
     entries = list(result.get("favorite_artist", {}).get("tracks", []))
+    if moments := result.get("moments"):
+        entries.extend(moments["seasons"])
     for month in result["months"]:
         entries.extend(month["ms"])
         entries.extend(month["plays"])
@@ -316,6 +370,7 @@ def summary(user, start, end, *, annual=False, listening_sessions=None):
         if listening_sessions:
             longest = max(listening_sessions, key=lambda s: s.ms)
             result["longest_session_date"] = longest.start.date().isoformat()
+            result["longest_session_plays"] = longest.plays
         _annual_details(user, rows, start, end, result)
     return result
 

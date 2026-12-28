@@ -164,7 +164,7 @@
         <div><dt>Plays/session</dt><dd>{{ music.plays_per_session }}</dd></div>
       </dl>
       <p class="note">Average session · {{ music.average_session }}</p>
-      <p class="note">Longest session · {{ music.longest_session }}{% if music.longest_session_date %} · {{ music.longest_session_date }}{% endif %}</p>
+      <p class="note">Longest session · {{ music.longest_session }}{% if music.longest_session_plays %} · {{ music.longest_session_plays }} play{{ music.longest_session_plays|pluralize }}{% endif %}{% if music.longest_session_date %} · {{ music.longest_session_date }}{% endif %}</p>
     {% endif %}
     {% if music.record_day %}<p class="note">Record day · {{ music.record_day.time }} · {{ music.record_day.date }}</p>{% endif %}
   </div>
@@ -185,6 +185,9 @@
 </section>
 
 {% with artist=music.rankings.ms.Artists.0 track=music.rankings.ms.Tracks.0 %}
+{% if music.moments.show %}
+  {% include "app/components/wrapped_music_moments.html" with moments=music.moments tracks=music.tracks only %}
+{% endif %}
 <section class="scene music-story sound-card" data-wrapped-slide="Music" x-data="wrappedCard"
          data-music-card data-year="{{ year|unlocalize }}"
          data-time="{% if music.provisional %}≈ {% endif %}{{ music.time }}"

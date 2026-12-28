@@ -54,6 +54,35 @@ def test_full_tracks_overlap_game_and_merge_with_history(django_user_model, api_
     assert sum(trend["activities"]) == 2
 
 
+def test_annual_music_moments_use_local_dates_and_shared_track_identity(django_user_model):
+    user = django_user_model.objects.create_user(username="seasonal")
+    song = {"master_metadata_track_name": "Repeat", "master_metadata_album_artist_name": "Singer",
+            "ms_played": 60000}
+    rows = [dict(song, ts=stamp) for stamp in (
+        "2025-01-05T22:40:00Z", "2025-01-05T23:10:00Z", "2025-01-06T00:00:00Z",
+        "2025-03-03T08:00:00Z", "2025-06-02T08:00:00Z", "2025-09-01T08:00:00Z",
+    )]
+    rows[2]["spotify_track_uri"] = "spotify:track:abc"
+    rows.extend(dict(song, master_metadata_track_name=f"Other {n}", ts=f"2025-01-08T11:{n:02}:00Z")
+                for n in range(10))
+    import_rows(rows, user.pk)
+    with timezone.override(ZoneInfo("Europe/Madrid")):
+        result = generate_wrapped(user, 2025).data
+    music_data = result["music"]
+    moments = music_data["moments"]
+    assert music_data["plays"] == 16
+    assert music_data["tracks"] == 11
+    assert music_data["longest_session_plays"] == 10
+    assert result["activity_count"] == music_data["sessions"]
+    assert moments["weekly"]["week"] == "Jan 06"
+    assert moments["weekly"]["plays"] == 2
+    assert moments["months"] == 4
+    assert moments["share"] == 93.8
+    assert moments["return"]["days"] == 91
+    assert [row["season"] for row in moments["seasons"]] == ["Winter", "Spring", "Summer", "Autumn"]
+    assert all(row["title"] == "Repeat" for row in moments["seasons"])
+
+
 def test_home_uses_cached_music_only(client, django_user_model):
     user = django_user_model.objects.create_user(username="music-home")
     connection = SpotifyConnection.objects.create(user=user, credentials="unused", last_synced=timezone.now())

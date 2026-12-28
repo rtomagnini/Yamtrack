@@ -87,7 +87,7 @@ Pruebas con Chromium y WebKit móvil simulado. Se descargó el PNG con el histó
 ### Uso tras el despliegue
 
 1. Abrir Settings → Import Data → Spotify → Review Wrapped 2025.
-2. Para actualizar solo la música, revisar los seis capítulos y pulsar «Save music to Wrapped». El resumen general conservará sus recuentos.
+2. Para actualizar solo la música, revisar los capítulos musicales y pulsar «Save music to Wrapped». El resumen general conservará sus recuentos. Para actualizar también la personalidad del año, preparar una vista previa completa.
 3. Para recalcular el año, pulsar «Prepare full preview». Celery prepara una vista temporal con el corte original. Revisar los cambios y pulsar «Replace full Wrapped» en los siguientes 30 minutos. Cancelar conserva la versión publicada.
 4. En «Previous versions», abrir una copia y confirmar «Restore backup». Cada sustitución de un resumen publicado, incluida una restauración, guarda la versión anterior en la misma transacción. Al eliminar el resumen se borran sus copias.
 

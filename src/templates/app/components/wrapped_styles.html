@@ -448,6 +448,38 @@ body:has(.wrap-story.presenting, .wrap-index[open]) { overflow:hidden; }
 .show-calendar .active { background: var(--accent); color: var(--ink); }
 .show-days .note { overflow-wrap: anywhere; }
 .media-story { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: center; column-gap: 4cqw; }
+.persona-story {
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:center;
+  background:radial-gradient(ellipse at 75% 39%,#8d407e,transparent 45%),linear-gradient(135deg,#171032,#44208a);
+}
+.persona-story h2 { font-size:clamp(2rem,7.6cqw,5.6rem); margin:.8rem 0 1.1rem; }
+.persona-story .media-records { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.persona-story .media-records strong { color:var(--accent); font-size:clamp(1.3rem,3.8cqw,3rem); }
+.persona-medal { width:min(100%,22rem); justify-self:center; filter:drop-shadow(0 1.2rem 1rem #17072466); }
+.music-moments h2 { margin:.5rem 0; }
+.seasonal-tracks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
+.seasonal-tracks li {
+  display:flex; align-items:center; gap:1rem; padding:.75rem; background:#0c132c80; border-radius:1rem;
+  overflow-wrap:anywhere; color:#d5d9ec; font-size:.88rem;
+}
+.seasonal-tracks li > span {
+  display:grid; place-items:center; position:relative; flex:none; width:clamp(3rem,8cqw,6rem); aspect-ratio:1;
+  border-radius:.7rem; overflow:hidden; background:linear-gradient(140deg,#88e6ef,#555dc9); font-size:1.75rem; color:#11122f;
+}
+.seasonal-tracks li:nth-child(2) > span { background:linear-gradient(140deg,#dbff88,#32bca2); }
+.seasonal-tracks li:nth-child(3) > span { background:linear-gradient(140deg,#ffe27c,#f68a90); }
+.seasonal-tracks li:nth-child(4) > span { background:linear-gradient(140deg,#ff9b72,#c463b5); }
+.seasonal-tracks img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.seasonal-tracks strong { display:block; line-height:1.2; margin:.2rem 0; font-size:1.05rem; }
+@container (max-width:40rem) {
+  .persona-story, .seasonal-tracks { grid-template-columns:minmax(0,1fr); }
+  .persona-story { text-align:center; }
+  .persona-medal { width:min(56cqw,13rem); }
+  .scene.persona-story .media-records { gap:.45rem; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .persona-story .media-records dt { min-height:2.6em; }
+  .seasonal-tracks { gap:.4rem; }
+  .seasonal-tracks li { padding:.55rem; gap:.7rem; }
+}
 .season-story .note, .game-evolution { grid-column:1/-1; }
 .season-stats > div, .channel-label, .channel-lines > div { display:flex; align-items:center; gap:.7rem; }
 .season-stats > div { justify-content:space-between; padding:.65rem 0; border-top:1px solid #ffffff25; }

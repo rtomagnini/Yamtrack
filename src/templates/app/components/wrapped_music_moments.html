@@ -1,0 +1,28 @@
+{% load humanize %}
+<section class="scene music-story music-moments" data-wrapped-slide="Music">
+  <div>
+    <p class="eyebrow">Music · Most played by season</p>
+    <h2>Seasons on repeat</h2>
+    {% if tracks > 10 %}<p>Your top ten tracks accounted for <strong>{{ moments.share|floatformat:"-1" }}%</strong> of all plays.</p>{% endif %}
+  </div>
+  <ol class="seasonal-tracks">
+    {% for track in moments.seasons %}
+      <li>
+        <span aria-hidden="true">♫{% if track.cover %}<img src="{{ track.cover }}" alt="" loading="lazy" @error="$el.hidden=true">{% endif %}</span>
+        <div><small>{{ track.season }} · {{ track.plays|intcomma }} play{{ track.plays|pluralize }}</small>
+          <strong>{{ track.title }}</strong>{{ track.artist }}</div>
+      </li>
+    {% endfor %}
+  </ol>
+  <dl class="media-records">
+    {% if moments.weekly %}
+      <div><dt>Most plays in a week</dt><dd><strong>{{ moments.weekly.title }}</strong>{{ moments.weekly.artist }}<br><span>{{ moments.weekly.plays }} plays · Week of {{ moments.weekly.week }}</span></dd></div>
+    {% endif %}
+    {% if moments.return %}
+      <div><dt>Longest gap between plays</dt><dd><strong>{{ moments.return.title }}</strong>{{ moments.return.artist }}<br><span>{{ moments.return.days }} day{{ moments.return.days|pluralize }} apart</span></dd></div>
+    {% endif %}
+    {% if moments.months > 1 %}
+      <div><dt>Most months in your top 5</dt><dd><strong>{{ moments.artist }}</strong><span>{{ moments.months }} months by listening time</span></dd></div>
+    {% endif %}
+  </dl>
+</section>

@@ -78,20 +78,20 @@ Las series usan visionados y cambios de estado registrados. El crecimiento de Yo
 
 ### Música
 
-- [ ] Identificar la canción más repetida en una semana, la sesión más larga y el artista con más meses entre los favoritos.
-- [ ] Destacar la canción que volvió tras la pausa más larga y la banda sonora de cada estación.
-- [ ] Calcular qué porcentaje de reproducciones concentran las diez canciones favoritas.
-- [ ] Mantener la distinción entre sesiones para el total de actividades y reproducciones para los rankings musicales. Sumar la duración completa cuando esté disponible.
+- [x] Identificar la canción más repetida en una semana, la sesión más larga y el artista con más meses entre los favoritos.
+- [x] Destacar la canción que volvió tras la pausa más larga y la banda sonora de cada estación.
+- [x] Calcular qué porcentaje de reproducciones concentran las diez canciones favoritas.
+- [x] Mantener la distinción entre sesiones para el total de actividades y reproducciones para los rankings musicales. Sumar la duración completa cuando esté disponible.
 
 ### Lectura
 
-- [ ] Mostrar la sesión más larga, el mejor mes, la mayor racha de días leyendo y el tiempo por formato.
-- [ ] Destacar los mangas y cómics con mayor avance, distinguiendo capítulos y números.
+- [x] Mostrar la sesión más larga, el mejor mes, la mayor racha de días leyendo y el tiempo por formato.
+- [x] Destacar los mangas y cómics con mayor avance, distinguiendo capítulos y números.
 
 ### Personalidad del año
 
-- [ ] Ampliar el perfil de hábitos con variedad, fidelidad, formatos predominantes y porcentaje de títulos terminados. Definir mínimos de datos y reglas de desempate.
-- [ ] Presentar el resultado con una ilustración, una descripción y tres cifras que lo expliquen. Incluirlo en la tarjeta final.
+- [x] Ampliar el perfil de hábitos con variedad, fidelidad, formatos predominantes y porcentaje de títulos terminados. Definir mínimos de datos y reglas de desempate.
+- [x] Presentar el resultado con una ilustración, una descripción y tres cifras que lo expliquen. Incluirlo en la tarjeta final.
 
 | Perfil propuesto | Rasgo destacado |
 |---|---|
@@ -103,6 +103,10 @@ Las series usan visionados y cambios de estado registrados. El crecimiento de Yo
 | The Completionist | Proporción de títulos terminados |
 | The All-Rounder | Equilibrio entre formatos |
 | The Channel Surfer | Predominio de YouTube |
+
+Las semanas musicales empiezan el lunes en hora local. Se usan las estaciones del hemisferio norte dentro del mismo año natural. Los favoritos mensuales se ordenan por tiempo. Los empates en semanas y estaciones favorecen la primera escucha. El mejor mes de lectura se calcula por minutos y, si faltan, por días activos.
+
+La personalidad exige diez actividades en tres días. Se aplica la primera regla que encaja. Primero se evalúa el porcentaje de finalización (80 % de al menos cinco títulos con seguimiento), luego la mayoría nocturna, tres maratones, mayoría de sesiones musicales, mayoría de un solo título o canal y mayoría de YouTube. El perfil equilibrado requiere tres formatos y un máximo del 40 % para el primero. El explorador requiere cuatro formatos y diez títulos o canales. Si ninguna regla encaja, se conserva el perfil de hábitos cuando exista.
 
 ## 6. Géneros, países e idiomas
 

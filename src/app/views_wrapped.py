@@ -79,7 +79,7 @@ def _share_card(data, year, breakdown):
         "activities": data.get("activity_count", 0),
         "streak": data.get("longest_streak", 0),
         "favorites": _card_favorites(data),
-        "profile": (data.get("habits") or {}).get("name"),
+        "profile": (data.get("personality") or data.get("habits") or {}).get("name"),
         "marathon": runs[0]["title"] if runs else "",
         "episodes": runs[0]["count"] if runs else 0,
         "peak": data.get("peak_month", ""),

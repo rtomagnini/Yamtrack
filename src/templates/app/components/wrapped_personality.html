@@ -1,0 +1,48 @@
+{% load humanize %}
+<section class="scene persona-story" data-wrapped-slide="Insights">
+  <div>
+    <p class="eyebrow">Your media personality</p>
+    <h2>{{ profile.name }}</h2>
+    <p>{{ profile.reason }}</p>
+  </div>
+  <svg class="persona-medal" viewBox="0 0 300 300" aria-hidden="true">
+    <defs>
+      <linearGradient id="persona-gold" x2=".85" y2="1">
+        <stop stop-color="#fffad5"/><stop offset=".5" stop-color="#ffce78"/><stop offset="1" stop-color="#fb859b"/>
+      </linearGradient>
+      <path id="persona-star" d="M0-15Q1-1 15 0Q1 1 0 15Q-1 1-15 0Q-1-1 0-15"/>
+    </defs>
+    <g fill="none" stroke="url(#persona-gold)">
+      <circle cx="150" cy="150" r="127" stroke-dasharray="2 8" stroke-width="8"/>
+      <circle cx="150" cy="150" r="112" stroke-width="2"/>
+      <ellipse cx="150" cy="150" rx="149" ry="62" transform="rotate(-32 150 150)"/>
+    </g>
+    <g fill="url(#persona-gold)">
+      <circle cx="150" cy="150" r="100"/>
+      <use href="#persona-star" x="48" y="46"/><use href="#persona-star" x="252" y="250"/>
+    </g>
+    <g fill="none" stroke="#351953" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+      {% if profile.name == "The Night Owl" %}
+        <path d="M156 91a60 60 0 1 0 53 73 49 49 0 0 1-53-73Z"/><path d="M192 101v27m-13-14h26"/>
+      {% elif profile.name == "The Soundtrack" %}
+        <path d="M94 165v-18a56 56 0 0 1 112 0v18M136 136v28m14-43v58m14-43v28"/>
+        <rect x="88" y="157" width="27" height="43" rx="10"/><rect x="185" y="157" width="27" height="43" rx="10"/>
+      {% elif profile.name == "The Completionist" %}
+        <circle cx="150" cy="150" r="57"/><path d="m118 151 22 21 43-46"/>
+      {% elif profile.name == "The Loyal Fan" %}
+        <path d="M150 204 98 151a32 32 0 0 1 52-38 32 32 0 0 1 52 38Z"/>
+      {% elif profile.name == "The Explorer" %}
+        <circle cx="150" cy="150" r="60"/><path d="m183 117-20 46-46 20 20-46Z"/>
+      {% elif profile.name == "The Binge Master" %}
+        <path d="m97 111 53 39-53 39Zm56 0 53 39-53 39Z"/>
+      {% elif profile.name == "The Channel Surfer" %}
+        <rect x="88" y="110" width="124" height="87" rx="16"/><path d="m136 135 30 18-30 18Zm-9-48 23 23 23-23"/>
+      {% else %}
+        <circle cx="150" cy="122" r="37"/><circle cx="126" cy="167" r="37"/><circle cx="174" cy="167" r="37"/>
+      {% endif %}
+    </g>
+  </svg>
+  <dl class="media-records">
+    {% for fact in profile.facts %}<div><dt>{{ fact.label }}</dt><dd><strong>{{ fact.value|intcomma }}</strong></dd></div>{% endfor %}
+  </dl>
+</section>

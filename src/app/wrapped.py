@@ -26,6 +26,7 @@ from app.series_identity import report_scope, series_report
 from app.statistics import get_consumption_querysets
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
+from app.wrapped_personality import personality
 from app.wrapped_media import MediaStories
 from app.wrapped_revisits import Revisits
 from app.wrapped_series import Screening, series_stories
@@ -190,6 +191,10 @@ def _build_summary(user, year, end, listening_sessions=()):
     timestamps = Counter()
     daily_formats = defaultdict(set)
     moments = defaultdict(list)
+    reading_minutes = Counter()
+    longest_read = None
+    tracked = defaultdict(set)
+    title_counts = Counter()
     screenings = []
     estimated = recorded = 0
 
@@ -255,6 +260,14 @@ def _build_summary(user, year, end, listening_sessions=()):
         title = event.item if is_youtube else media.item
         category = categories.get(kind) or label.split()[0]
         display = display_metadata(title, user)
+        title_counts[kind, media.item_id] += 1
+        if kind not in ("youtube", "movie"):
+            tracked[type(media)].add(media.pk)
+        if model in reading_types and minutes:
+            reading_minutes[day.month] += minutes
+            candidate = (minutes, -stamp.timestamp(), -event.pk, display.title)
+            if longest_read is None or candidate > longest_read:
+                longest_read = candidate
         name = display.title
         if kind == "tv" and screenings[-1].code:
             name = f"{name} · {screenings[-1].code}"
@@ -333,7 +346,36 @@ def _build_summary(user, year, end, listening_sessions=()):
         bests = wrapped_records.personal_bests(
             year, current, wrapped_records.previous_years(user, stories.start),
         )
-    return {
+    reading_dates = set().union(*stories.reading_days.values())
+    reading_records = []
+    if longest_read:
+        month = min(reading_minutes, key=lambda m: (-reading_minutes[m], m))
+        reading_records.extend([
+            {"label": "Longest session", "title": longest_read[3], "value": minutes_to_hhmm(longest_read[0])},
+            {"label": "Most reading time", "title": date(year, month, 1).strftime("%B"),
+             "value": minutes_to_hhmm(reading_minutes[month])},
+        ])
+    if reading_dates:
+        if not reading_minutes:
+            active = Counter(day.month for day in reading_dates)
+            month = min(active, key=lambda m: (-active[m], m))
+            reading_records.append({
+                "label": "Most reading days", "title": date(year, month, 1).strftime("%B"),
+                "value": f"{active[month]} day" + ("s" if active[month] != 1 else ""),
+            })
+        streak = streak_calendar(dict.fromkeys(reading_dates, 1), end)
+        if streak["length"] > 1:
+            reading_records.append({"label": "Reading streak", "title": f'{streak["length"]} days',
+                                    "value": f'{streak["start"]} – {streak["end"]}'})
+    for group in counts:
+        if group.get("unit") in ("chapter", "issue") and group["top"]:
+            first = group["top"][0]
+            unit = group["unit"]
+            reading_records.append({
+                "label": "Most manga chapters" if unit == "chapter" else "Most comic issues",
+                "title": first["title"], "value": f'{first["count"]} {unit}' + ("s" if first["count"] != 1 else ""),
+            })
+    summary = {
         "personal_bests": bests,
         "spotlight": wrapped_records.busiest_day(peak_day, moments[peak_day]) if peak_day else None,
         "series": series,
@@ -342,7 +384,8 @@ def _build_summary(user, year, end, listening_sessions=()):
         "revisits": revisits.summary(),
         "channels": channel_story,
         "gaming": gaming,
-        "reading_days": len(set().union(*stories.reading_days.values())),
+        "reading_days": len(reading_dates),
+        "reading_records": reading_records,
         "comparison": annual_comparison(user, end, comparison_totals, len(days)),
         "habits": build_habits(
             timestamps, longest_streak, len(series.get("marathons", []))
@@ -374,6 +417,8 @@ def _build_summary(user, year, end, listening_sessions=()):
             for month in range(1, 13)
         ],
     }
+    summary["personality"] = personality(summary, title_counts, tracked, stories.start, end)
+    return summary
 
 
 def _highlights(user, rankings, items, ratings):

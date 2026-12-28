@@ -32,6 +32,7 @@ from app.wrapped import generate_wrapped, recap_version
 from app.wrapped_comparison import annual_comparison
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_records import busiest_day, measures, personal_bests
+from app.wrapped_personality import personality
 from app.wrapped_series import Screening, _marathons, _runs
 
 pytestmark = pytest.mark.django_db
@@ -207,6 +208,8 @@ def test_wrapped_habits_and_records_render_from_snapshot(
     client.force_login(user)
     page = client.get(reverse("wrapped_year", args=[2026]))
     assert b"Weekend Warrior" in page.content
+    assert page.context["share_card"]["profile"] == "The Loyal Fan"
+    assert b"Your media personality" in page.content
     assert b"Busiest week" in page.content
     assert b"12 timed activities" in page.content
     assert page.content.count(b"Your longest streak") == 1
@@ -573,6 +576,9 @@ def test_reading_counts_distinct_days_and_format_units(client, django_user_model
     with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
         data = generate_wrapped(user, 2026).data
     assert data["reading_days"] == 2
+    assert [row["value"] for row in data["reading_records"]] == [
+        "30min", "50min", "Mar 5 – Mar 6", "5 issues", "2 chapters",
+    ]
     assert data["revisits"] is None
     assert data["milestones"][-1]["last"]["detail"] == "Chapter 2"
     assert [(row["count"], row["reading_days"]) for row in data["counts"]] == [
@@ -587,6 +593,24 @@ def test_reading_counts_distinct_days_and_format_units(client, django_user_model
     assert b"2 chapters" in page.content
     assert b"1 session" in page.content
     assert b"What you enjoyed" not in page.content
+
+
+@pytest.mark.parametrize(("formats", "favorite", "expected"), [
+    ({"music": 6, "tv": 4}, 4, "The Soundtrack"),
+    ({"youtube": 7, "tv": 3}, 6, "The Loyal Fan"),
+    ({"youtube": 7, "tv": 3}, 4, "The Channel Surfer"),
+    ({"youtube": 4, "game": 3, "tv": 3}, 1, "The All-Rounder"),
+    ({"movie": 5, "tv": 3, "book": 1, "game": 1}, 1, "The Explorer"),
+])
+def test_personality_requires_enough_activity_and_breaks_ties(formats, favorite, expected):
+    summary = {"activity_count": 10, "active_days": 3, "series": {}, "months": [{"activities": formats}]}
+    titles = Counter(range(10 - formats.get("music", 0) - favorite + 1))
+    titles[0] = favorite
+    result = personality(summary, titles, {}, None, None)
+    assert result["name"] == expected
+    assert len(result["facts"]) == 3
+    summary["active_days"] = 2
+    assert personality(summary, titles, {}, None, None) is None
 
 
 def test_game_platform_totals_and_monthly_progress(django_user_model):
