@@ -10,7 +10,24 @@ from django.urls import reverse
 from app.models import Item, Movie
 from app.providers.tmdb import wrapped_metadata
 from app.wrapped import generate_wrapped
-from app.wrapped_origins import _lookup, summarize
+from app.wrapped_origins import _lookup, credit_leaders, summarize
+
+
+def test_credits_distinct_titles_and_format_coverage():
+    actor = {"name": "Guest", "id": 13}
+    movie, show = ("movie", "1"), ("tv", "2")
+    data = {
+        movie: wrapped_metadata({"credits": {"cast": [actor, actor], "crew": [
+            dict(actor, job="Director"), dict(actor, job="Producer", id=2),
+        ]}}),
+        show: wrapped_metadata({"credits": {"cast": [actor]}, "networks": [actor]}),
+    }
+    cast, directors, networks = credit_leaders([movie, show, ("movie", "3")], data)
+    assert cast["rows"] == [{"name": "Guest", "count": 2}]
+    assert (cast["covered"], cast["total"]) == (2, 3)
+    assert directors["rows"] == [{"name": "Guest", "count": 1}]
+    assert directors["total"] == 2
+    assert networks["total"] == 1
 
 
 def test_genre_weights_include_unknown_runtime_and_incomplete_history():
@@ -39,7 +56,7 @@ def test_catalog_cache_and_provider_outage(settings):
     settings.TMDB_API = "fixture"
     settings.TMDB_LANG = "test"
     key = "tmdb_tv_1219001"
-    saved = "wrapped:origins:test:" + key
+    saved = "wrapped:origins:v2:test:" + key
     data = wrapped_metadata({"origin_country": ["BR"]})
     cache.set(key, {"wrapped_metadata": data})
     cache.set("tmdb_movie_1219002", {"genres": ["Drama"], "original_language": "en"})
@@ -48,8 +65,16 @@ def test_catalog_cache_and_provider_outage(settings):
         with patch("app.wrapped_origins.services.session.get", side_effect=requests.Timeout) as api:
             assert _lookup(keys) == {keys[0]: data, keys[1]: {"genres": ["Drama"]}}
             assert api.call_count == 1
+        assert not cache.get(saved)
+        with patch("app.wrapped_origins.services.session.get") as api:
+            api.return_value.json.return_value = {"origin_country": ["BR"], "credits": {"cast": [
+                {"name": "Actor", "id": 5},
+            ]}}
+            result = _lookup(keys[:1])
+            assert api.call_args.kwargs["params"]["append_to_response"] == "credits"
+            assert result[keys[0]]["actors"][0]["name"] == "Actor"
         cache.delete(key)
-        assert _lookup(keys[:1]) == {keys[0]: data}
+        assert _lookup(keys[:1]) == result
     finally:
         cache.delete_many([key, saved, "tmdb_movie_1219002"])
 

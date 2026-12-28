@@ -1,3 +1,21 @@
+{% with star=series.winner %}
+  {% if star %}
+    <section class="scene show-run" data-wrapped-slide="TV Shows">
+      {% if star.background %}<img class="show-background" src="{{ star.background }}" alt="" loading="lazy" @error="$el.hidden=true">{% endif %}
+      <p class="eyebrow">TV Shows · The headliner</p>
+      <h2>Show of the year</h2>
+      <div class="show-feature">
+        {% if star.image %}<img src="{{ star.image }}" alt="" loading="lazy" @error="$el.hidden=true">{% endif %}
+        <div>
+          <strong>{{ star.title }}</strong>
+          <p class="show-stat">{{ star.count }} <span>episode{{ star.count|pluralize }}</span></p>
+          <p>{{ star.days }} active day{{ star.days|pluralize }}{% if star.time %} · {{ star.time }}{% endif %}</p>
+        </div>
+      </div>
+      <p class="note">Equally weighted shares of {% if star.timed %}known watch time, {% endif %}episode views and active days per show.</p>
+    </section>
+  {% endif %}
+{% endwith %}
 <section class="scene show-chart" data-wrapped-slide="TV Shows" x-data="{ timed: false }">
   <div>
     <p class="eyebrow">On your screen</p>
@@ -20,7 +38,7 @@
   {% if winner %}
     <section class="scene show-run" data-wrapped-slide="TV Shows">
       {% if winner.background %}<img class="show-background" src="{{ winner.background }}" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$el.hidden = true">{% endif %}
-      <p class="eyebrow">Your longest marathon · {{ winner.date }}</p>
+      <p class="eyebrow">Most consecutive episodes · {{ winner.date }}</p>
       <h2>Just one more episode…</h2>
       <div class="show-feature">
         {% if winner.image %}<img src="{{ winner.image }}" alt="" loading="lazy" @error="$el.hidden = true">{% endif %}
@@ -30,6 +48,9 @@
           <p>{{ winner.time }}{% if winner.first and winner.last %} · {{ winner.first }} → {{ winner.last }}{% endif %}</p>
         </div>
       </div>
+      {% if series.longest %}
+        <p class="wrap-highlight">Longest by time · <b>{{ series.longest.time }}</b> · {{ series.longest.title }} · {{ series.longest.count }} episodes · {{ series.longest.date }}</p>
+      {% endif %}
       {% if series.marathons|length > 1 %}
         <ol class="show-runners" start="2">
           {% for row in series.marathons|slice:"1:" %}

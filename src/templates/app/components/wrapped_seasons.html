@@ -13,3 +13,19 @@
   {% include "app/components/wrapped_records.html" with records=seasons.records only %}
   <p class="note">Among shows watched this year. Finishes use recorded status changes and calendar days from first to last watch.</p>
 </section>
+{% if seasons.calendar %}
+  <section class="scene show-days" data-wrapped-slide="TV Shows">
+    <p class="eyebrow">Your watch calendar</p>
+    <h2>Starts &amp; finishes</h2>
+    <p class="note">First recorded watches and shows marked completed. Expand a month for titles.</p>
+    <div class="wrap-month-grid">
+      {% for row in seasons.calendar %}
+        <details>
+          <summary><b>{{ row.month }}</b> {{ row.starts|length }} started · {{ row.finishes|length }} finished</summary>
+          {% if row.starts %}<p><b>Started</b> · {{ row.starts|join:", " }}</p>{% endif %}
+          {% if row.finishes %}<p><b>Finished</b> · {{ row.finishes|join:", " }}</p>{% endif %}
+        </details>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}

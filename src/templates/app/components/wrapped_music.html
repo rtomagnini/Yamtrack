@@ -149,6 +149,42 @@
 </section>
 {% endif %}
 
+{% if music.months|length > 1 %}
+  <section class="scene music-story" data-wrapped-slide="Music">
+    <p class="eyebrow">Music · Monthly leaders by listening time</p>
+    <h2>The sound of each month</h2>
+    <ol class="wrap-month-grid">
+      {% for period in music.months %}
+        <li>
+          {% if period.ms.0.cover %}<img src="{{ period.ms.0.cover }}" alt="" loading="lazy" @error="$el.hidden=true">{% endif %}
+          <b>{{ period.name }}</b><strong>{{ period.artist }}</strong>
+          <small>{{ period.ms.0.name }}{% if period.ms.0.artist and period.ms.0.artist != period.artist %} · {{ period.ms.0.artist }}{% endif %}</small>
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% endif %}
+{% if music.regulars or music.discoveries or music.moments.daily %}
+  <section class="scene music-story" data-wrapped-slide="Music">
+    <p class="eyebrow">Music · In rotation</p>
+    <h2>{% if music.discoveries %}New faces &amp; familiar voices{% else %}On repeat{% endif %}</h2>
+    {% with song=music.moments.daily %}
+      {% if song %}<p class="wrap-highlight">Most plays in a day · {{ song.day }} · <b>{{ song.title }}</b> · {{ song.artist }} · {{ song.plays }} plays</p>{% endif %}
+    {% endwith %}
+    <div class="wrap-credit-grid">
+      {% if music.regulars %}
+        <div><h3>Most months together</h3><ol>
+          {% for row in music.regulars %}<li><strong>{{ row.name }}</strong><b>{{ row.months }} months</b></li>{% endfor %}
+        </ol></div>
+      {% endif %}
+      {% if music.discoveries %}
+        <div><h3>First in your history</h3><ol>
+          {% for row in music.discoveries %}<li><strong>{{ row.name }}</strong><b>{{ row.time }}</b></li>{% endfor %}
+        </ol></div>
+      {% endif %}
+    </div>
+  </section>
+{% endif %}
 <section class="scene media-story music-story sound-habits" data-wrapped-slide="Music">
   <div>
     <p class="eyebrow">Music · {{ year|unlocalize }}</p>
@@ -165,6 +201,7 @@
       </dl>
       <p class="note">Average session · {{ music.average_session }}</p>
       <p class="note">Longest session · {{ music.longest_session }}{% if music.longest_session_plays %} · {{ music.longest_session_plays }} play{{ music.longest_session_plays|pluralize }}{% endif %}{% if music.longest_session_date %} · {{ music.longest_session_date }}{% endif %}</p>
+      {% if music.longest_session_artist %}<p>Most time in that session · <strong>{{ music.longest_session_artist }}</strong></p>{% endif %}
     {% endif %}
     {% if music.record_day %}<p class="note">Record day · {{ music.record_day.time }} · {{ music.record_day.date }}</p>{% endif %}
   </div>
@@ -185,6 +222,16 @@
 </section>
 
 {% with artist=music.rankings.ms.Artists.0 track=music.rankings.ms.Tracks.0 %}
+{% if music.playlist %}
+  <section class="scene music-story" data-wrapped-slide="Music">
+    <p class="eyebrow">Music · Top {{ music.playlist|length }} by time</p>
+    <h2>Your year in songs</h2>
+    <div class="wrap-playlist">
+      {% include "app/components/music_list.html" with entries=music.playlist key="ms" artwork="Tracks" %}
+    </div>
+    <p class="note">Open a song in Spotify. Tracks without an ID open a search by title and artist.</p>
+  </section>
+{% endif %}
 {% if music.moments.show %}
   {% include "app/components/wrapped_music_moments.html" with moments=music.moments tracks=music.tracks only %}
 {% endif %}

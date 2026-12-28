@@ -1,4 +1,20 @@
 {% load static l10n %}
+{% if atlas.credits %}
+  <section class="scene cinema-story" data-wrapped-slide="Movies">
+    <p class="eyebrow">TV shows &amp; movies · TMDB</p>
+    <h2>Familiar faces &amp; names</h2>
+    <div class="wrap-credit-grid">
+      {% for group in atlas.credits %}
+        <div>
+          <h3>{{ group.label }}</h3>
+          <p class="note">Credits for {{ group.covered }} of {{ group.total }} titles</p>
+          <ol>{% for row in group.rows %}<li><strong>{{ row.name }}</strong><b>{{ row.count }}</b></li>{% endfor %}</ol>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="note">Ranked by distinct titles, using the first ten cast credits per title and original TV networks.</p>
+  </section>
+{% endif %}
 {% if atlas.countries or atlas.languages %}
   {{ atlas.countries|json_script:"wrapped-countries" }}
   <section class="scene atlas-story" data-wrapped-slide="Insights" x-data="wrappedAtlas"

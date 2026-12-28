@@ -40,14 +40,16 @@ Las ediciones anteriores aprovechan los tiempos ya guardados. Para añadir la co
 
 ## 4. Series, cine y música · Prioridad media
 
-- [ ] Elegir la serie del año combinando minutos, episodios y días distintos, con criterios visibles.
-- [ ] Destacar la maratón más larga por duración junto a la de más episodios.
-- [ ] Mostrar desde cuándo se sigue la serie más longeva y un calendario de estrenos y finales.
-- [ ] Aprovechar TMDB para destacar intérpretes, directores y cadenas o plataformas de origen. Preparar metadatos antes de abrir la edición e indicar la cobertura.
-- [ ] Mostrar la evolución mensual de artista y canción, la canción más repetida en un día y los artistas escuchados en más meses distintos.
-- [ ] Distinguir descubrimientos de Spotify cuando haya historial anterior suficiente.
-- [ ] Mostrar la sesión musical más larga con duración, canciones y artista predominante.
-- [ ] Reunir las veinte canciones protagonistas del año con enlaces a Spotify.
+- [x] Elegir la serie del año con el mismo peso para la proporción de minutos conocidos, episodios vistos y días distintos por serie.
+- [x] Destacar la maratón más larga por duración junto a la de más episodios, incluso si queda fuera del top cinco.
+- [x] Mostrar la primera fecha registrada de la serie más longeva y un calendario personal de primeros visionados y cambios a Completed.
+- [x] Preparar los créditos de TMDB al generar la edición. Mostrar intérpretes entre los diez primeros del reparto, directores de cine y cadenas de origen por títulos distintos, con cobertura.
+- [x] Mostrar la evolución mensual de artista y canción, la canción más repetida en un día y los artistas escuchados en más meses distintos.
+- [x] Distinguir artistas nuevos en el historial de Spotify cuando se puedan comparar ambos años.
+- [x] Mostrar la sesión musical más larga con duración, reproducciones y artista predominante por tiempo.
+- [x] Reunir hasta veinte canciones por tiempo con enlaces a Spotify. Usar búsqueda por título y artista cuando falte el ID.
+
+Para incorporar todas las novedades a una edición guardada, preparar y confirmar una vista previa completa. La actualización exclusiva de música solo renueva los capítulos musicales.
 
 ## 5. Comparativas y curiosidades · Prioridad media
 

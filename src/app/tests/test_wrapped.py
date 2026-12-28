@@ -358,6 +358,8 @@ def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
         data = generate_wrapped(user, 2026).data
     story = data["series"]
     assert story["seasons"]["started"] == 3
+    assert sum(len(row["starts"]) for row in story["seasons"]["calendar"]) == 3
+    assert story["winner"]["title"] == "Show 1"
     assert story["seasons"]["finished"] == 1
     assert story["seasons"]["top"][0]["title"] == "Show 1 S2"
     assert story["seasons"]["records"][0]["title"] == "Show 1"
@@ -365,6 +367,7 @@ def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
     assert [row["title"] for row in story["by_time"]] == ["Show 2", "Show 1"]
     assert story["share"] == 57
     (marathon,) = story["marathons"]
+    assert story["longest"] == marathon
     assert (marathon["first"], marathon["last"], marathon["minutes"]) == (
         "S01E01",
         "S02E01",
@@ -379,6 +382,8 @@ def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
     assert page.status_code == 200
     for text in (
         b"Your top shows",
+        b"Show of the year",
+        b"Starts &amp; finishes",
         b"Just one more episode",
         b"3 <span>days together",
         b"S02E01",
@@ -429,6 +434,13 @@ def test_marathon_top_five_breaks_ties_by_duration_then_date():
         rows = _marathons(screenings[::-1], {1: SimpleNamespace(item=show)}, None)
     assert [row["minutes"] for row in rows] == [150, 120, 90, 90, 75]
     assert [row["date"] for row in rows[2:4]] == ["Jan 2", "Jan 3"]
+
+    for day in range(10, 15):
+        screenings.extend(Screening(datetime(2026, 1, day, 9, n * 10, tzinfo=UTC), 1, 10, 1, n)
+                          for n in range(1, 5))
+    ranked, longest = _marathons(screenings, {1: SimpleNamespace(item=show)}, None, include_duration=True)
+    assert all(row["count"] == 4 for row in ranked)
+    assert longest["minutes"] == 150
 
 
 def test_revisits_use_consecutive_watches_and_personal_history(

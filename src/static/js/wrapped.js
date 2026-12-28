@@ -168,6 +168,16 @@
       const artist = scene.querySelector('.sound-portrait + strong');
       add(scene, label(artist), label(artist.nextElementSibling));
     }
+    for (const row of visible('.wrap-month-grid li,.wrap-month-grid summary,.wrap-credit-grid li')) {
+      if (row.matches('summary')) {
+        add(row, label(row.querySelector('b')), label(row).replace(/^\S+\s*/, ''));
+      } else if (row.closest('.wrap-month-grid')) {
+        add(row, label(row.querySelector('strong')), label(row.querySelector('b')) + ' · ' + label(row.querySelector('small')));
+      } else {
+        add(row, label(row.querySelector('strong')), label(row.closest('div').querySelector('h3')) + ' · ' + label(row.querySelector('b')));
+      }
+    }
+    for (const row of visible('.wrap-highlight')) add(row, label(row.querySelector('b')), label(row));
     for (const row of visible('.show-list li,.music-list li,.gallery li,.channel-label,.genre-row,.atlas-lists button,.atlas-lists p,.seasonal-tracks li,.milestone-card,.show-feature,.show-runners li')) {
       const name = row.querySelector('strong,div > a') || row.querySelector('span');
       if (row.closest('.music-list')) {

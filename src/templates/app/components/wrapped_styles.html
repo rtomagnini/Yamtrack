@@ -488,6 +488,36 @@ body:has(.wrap-story.presenting, .wrap-index[open]) { overflow:hidden; }
 .show-list small { display: block; color: #cec6e7; }
 .show-run { --glow: #9e2c47; --accent: #ffba83; }
 .show-days { --glow: #016964; --accent: #86ffe1; }
+.wrap-month-grid, .wrap-credit-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));
+  align-items:start; gap:.75rem;
+}
+.wrap-highlight, .wrap-credit-grid > div, .wrap-month-grid > * {
+  background:linear-gradient(125deg,#ffffff0d,transparent),#100e24aa;
+  padding:1rem; border:1px solid #ffffff20; border-radius:1rem; overflow-wrap:anywhere;
+}
+.wrap-highlight b, .wrap-month-grid b, .wrap-credit-grid b { color:var(--accent); }
+.wrap-month-grid summary { cursor:pointer; font-size:.9rem; }
+.wrap-month-grid summary b { margin-right:.5rem; }
+.wrap-month-grid p { font-size:.9rem; margin-top:.5rem; }
+.wrap-month-grid img { float:right; width:3rem; aspect-ratio:1; object-fit:cover; margin-left:.5rem; border-radius:.6rem; }
+.wrap-month-grid li b { display:block; font-size:.75rem; text-transform:uppercase; letter-spacing:.12em; }
+.wrap-month-grid small { display:block; color:#dfdaee; }
+@container (max-width:40rem) {
+  .music-story .wrap-month-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
+  .music-story .wrap-month-grid li { font-size:.87rem; padding:.7rem; }
+  .music-story .wrap-month-grid li b { font-size:.65rem; letter-spacing:.06em; }
+  .music-story .wrap-month-grid img { width:1.75rem; margin-left:.2rem; }
+  .music-story .wrap-month-grid small { clear:both; }
+}
+.wrap-credit-grid h3 { font-weight:750; font-size:1.15rem; }
+.wrap-credit-grid li { display:flex; justify-content:space-between; align-items:center; gap:.6rem; padding:.7rem 0; border-top:1px solid #ffffff26; }
+.wrap-credit-grid ol { margin-top:.85rem; }
+.wrap-credit-grid li b { flex:none; font-variant-numeric:tabular-nums; }
+.wrap-playlist .music-list { columns:2 20rem; column-gap:2rem; }
+.wrap-playlist .music-list li { margin:0; padding:.65rem 0; break-inside:avoid; border-bottom:1px solid #ffffff20; }
+.wrap-playlist .music-list a { text-decoration:underline; text-decoration-color:#a1ffca80; text-underline-offset:.2rem; }
+.wrap-playlist .music-list i { display:none; }
 .show-background {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
   z-index: -1; opacity: .31; mask-image: linear-gradient(220deg,#000,transparent 72%);

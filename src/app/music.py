@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from heapq import nsmallest
 from itertools import groupby
+from urllib.parse import quote
 
 from dateutil.relativedelta import relativedelta
 from django.core.cache import cache
@@ -177,8 +178,8 @@ def _track_rankings(rows, result, annual):
             totals[identity]["plays"] += row["plays"]
         return totals.values()
 
-    def top(records, metric):
-        winners = nsmallest(5, records, key=lambda r: (-r[metric], *(r[k] for k in fields)))
+    def top(records, metric, limit=5):
+        winners = nsmallest(limit, records, key=lambda r: (-r[metric], *(r[k] for k in fields)))
         return _entries(winners, fields, metric)
 
     tracks = combine(grouped)
@@ -186,6 +187,11 @@ def _track_rankings(rows, result, annual):
     for metric, categories in result["rankings"].items():
         categories["Tracks"] = top(tracks, metric)
     if annual:
+        result["playlist"] = top(tracks, "ms", 20)
+        for track in result["playlist"]:
+            if not track["url"]:
+                query = f"{track['name']} {track['artist']}".strip()
+                track["url"] = "https://open.spotify.com/search/" + quote(query, safe="")
         artists = result["rankings"]["ms"]["Artists"]
         if artists:
             favorite = artists[0]["name"]
@@ -198,6 +204,7 @@ def _track_rankings(rows, result, annual):
             }
         result["months"] = []
         monthly_artists = Counter()
+        active_months = Counter()
         for month, records in groupby(grouped, key=lambda row: row["month"]):
             records = list(records)
             monthly = combine(records)
@@ -206,11 +213,14 @@ def _track_rankings(rows, result, annual):
                 if row["artist"]:
                     artists_ms[row["artist"]] += row["ms"]
             monthly_artists.update(nsmallest(5, artists_ms, key=lambda a: (-artists_ms[a], a)))
+            active_months.update(artists_ms.keys())
             result["months"].append({
                 "name": month.strftime("%B"), "ms": top(monthly, "ms"), "plays": top(monthly, "plays"),
                 "time": duration(sum(row["ms"] for row in records)),
                 "artist": min(artists_ms, key=lambda a: (-artists_ms[a], a), default=""),
             })
+        result["regulars"] = [{"name": name, "months": count}
+                              for name, count in active_months.most_common(3) if count > 1]
         if tracks:
             result["moments"] = _music_moments(rows, tracks, identity_for, monthly_artists, result["plays"])
 
@@ -219,6 +229,7 @@ def _music_moments(rows, tracks, identity_for, monthly_artists, plays):
     """Rank plays in local calendar weeks and seasons, within this edition only."""
     catalog = {identity_for(row): row for row in tracks}
     weekly = Counter()
+    daily = Counter()
     seasons = [Counter() for _ in range(4)]
     last = {}
     gap = 0
@@ -229,6 +240,7 @@ def _music_moments(rows, tracks, identity_for, monthly_artists, plays):
         if key not in catalog:
             continue  # A sync added the track after the ranking query.
         day = timezone.localdate(row["ended_at"])
+        daily[day, key] += 1
         weekly[day - timedelta(days=day.weekday()), key] += 1
         seasons[(day.month % 12) // 3][key] += 1
         if key in last and (day - last[key]).days > gap:
@@ -249,10 +261,12 @@ def _music_moments(rows, tracks, identity_for, monthly_artists, plays):
             key, count = counts.most_common(1)[0]
             winners.append({**song(key), "art_uri": catalog[key]["uri"], "season": label, "plays": count})
     (monday, key), repeats = weekly.most_common(1)[0]
+    (day, track), count = daily.most_common(1)[0]
     top_ten = sum(sorted((row["plays"] for row in tracks), reverse=True)[:10])
     artist, months = monthly_artists.most_common(1)[0] if monthly_artists else ("", 0)
     return {
         "seasons": winners,
+        "daily": {**song(track), "plays": count, "day": day.strftime("%b %d")} if count > 1 else None,
         "weekly": {**song(key), "plays": repeats, "week": monday.strftime("%b %d")} if repeats >= 2 else None,
         "return": {**song(comeback), "days": gap} if gap else None,
         "artist": artist, "months": months,
@@ -280,6 +294,7 @@ def _annual_details(user, rows, start, end, result):
 
     ranking_covers(user, result["rankings"], recent_snapshot(user))
     entries = list(result.get("favorite_artist", {}).get("tracks", []))
+    entries.extend(result["playlist"])
     if moments := result.get("moments"):
         entries.extend(moments["seasons"])
     for month in result["months"]:
@@ -302,6 +317,18 @@ def _annual_details(user, rows, start, end, result):
 
     if not comparable_periods(user, start, end):
         return
+    known = {name.strip().casefold() for name in listens(user, end=start).exclude(artist="")
+             .order_by().values_list("artist", flat=True).distinct().iterator()}
+    if known:
+        artists = rows.exclude(artist="").values("artist").annotate(ms=Sum(TRACK_TIME)).order_by("-ms", "artist")
+        result["discoveries"] = []
+        for artist in artists.iterator():
+            name = artist["artist"].strip()
+            if name and name.casefold() not in known:
+                result["discoveries"].append({"name": name, "time": duration(artist["ms"])})
+                known.add(name.casefold())
+                if len(result["discoveries"]) == 3:
+                    break
     previous = listens(user, start - relativedelta(years=1), end - relativedelta(years=1))
     totals = previous.aggregate(ms=Sum(TRACK_TIME), plays=Count("pk"))
     if totals["plays"]:
@@ -371,6 +398,13 @@ def summary(user, start, end, *, annual=False, listening_sessions=None):
             longest = max(listening_sessions, key=lambda s: s.ms)
             result["longest_session_date"] = longest.start.date().isoformat()
             result["longest_session_plays"] = longest.plays
+            session = rows.filter(ended_at__lte=longest.end).order_by("-ended_at", "-pk")
+            artists = Counter()
+            for name, ms in session.values_list("artist", TRACK_TIME)[:longest.plays]:
+                if name:
+                    artists[name] += ms
+            if artists:
+                result["longest_session_artist"] = artists.most_common(1)[0][0]
         _annual_details(user, rows, start, end, result)
     return result
 

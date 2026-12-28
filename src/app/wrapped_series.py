@@ -72,7 +72,7 @@ def _artwork(item, user):
     }
 
 
-def _marathons(screenings, titles, user):
+def _marathons(screenings, titles, user, *, include_duration=False):
     sessions = []
     for run in _runs(screenings):
         first, last = run[0], run[-1]
@@ -90,9 +90,15 @@ def _marathons(screenings, titles, user):
             },
         )
     sessions.sort(key=lambda row: (-row["count"], -row["minutes"]))
-    return [
+    ranked = [
         {**row, **_artwork(titles[row["series"]].item, user)} for row in sessions[:5]
     ]
+    if not include_duration:
+        return ranked
+    longest = max(sessions, key=lambda row: row["minutes"], default=None)
+    if longest:
+        longest = {**longest, **_artwork(titles[longest["series"]].item, user)}
+    return ranked, longest
 
 
 def _companion(screenings, titles, user):
@@ -147,11 +153,29 @@ def series_stories(user, titles, screenings, by_time):
     if not titles:
         return {}
     total = sum(title.minutes for title in titles.values())
+    days = defaultdict(set)
+    for entry in screenings:
+        if entry.series is not None:
+            days[entry.series].add(timezone.localdate(entry.end))
+    episodes = sum(title.count for title in titles.values())
+    active = sum(map(len, days.values()))
+
+    def score(key):
+        title = titles[key]
+        return (title.minutes / (total or 1) + title.count / episodes + len(days[key]) / active,
+                title.minutes, title.count, -key)
+
+    winner = max(titles, key=score)
+    title = titles[winner]
+    runs, longest = _marathons(screenings, titles, user, include_duration=True)
     return {
+        "winner": {**_artwork(title.item, user), "count": title.count, "days": len(days[winner]),
+                   "time": minutes_to_hhmm(title.minutes) if title.minutes else "", "timed": bool(total)},
         "by_time": by_time,
         "share": round(100 * max(title.minutes for title in titles.values()) / total)
         if total
         else 0,
-        "marathons": _marathons(screenings, titles, user),
+        "marathons": runs,
+        "longest": longest,
         "companion": _companion(screenings, titles, user),
     }

@@ -99,6 +99,13 @@ def test_annual_music_moments_use_local_dates_and_shared_track_identity(django_u
     assert music_data["plays"] == 16
     assert music_data["tracks"] == 11
     assert music_data["longest_session_plays"] == 10
+    assert music_data["longest_session_artist"] == "Singer"
+    assert music_data["regulars"] == [{"name": "Singer", "months": 4}]
+    assert music_data["playlist"][0]["url"] == "https://open.spotify.com/track/abc"
+    assert music_data["playlist"][1]["url"] == "https://open.spotify.com/search/Other%200%20Singer"
+    assert len(music_data["playlist"]) == 11
+    assert moments["daily"]["day"] == "Jan 06"
+    assert moments["daily"]["plays"] == 2
     assert result["activity_count"] == music_data["sessions"]
     assert moments["weekly"]["week"] == "Jan 06"
     assert moments["weekly"]["plays"] == 2
@@ -158,7 +165,9 @@ def test_music_pages_and_published_recap(client, django_user_model):
         for heading in (b"Your soundtrack", b"Artist of the year", b"Your top 5",
                         b"Month by month", b"Listening habits"):
             assert b"<h2>" + heading + b"</h2>" in page
-        assert page.count(b' data-wrapped-slide="Music"') == 6
+        assert page.count(b' data-wrapped-slide="Music"') == 8
+        assert b"On repeat" in page and b"Your year in songs" in page
+        assert b"https://open.spotify.com/track/abc" in page
         assert b'Yamtrack-Music-Wrapped-2025.png' in page
         assert b'Yamtrack-Wrapped-2025.png' in page
         assert b'data-track="Song A"' in page
@@ -167,7 +176,8 @@ def test_music_pages_and_published_recap(client, django_user_model):
         recap.save()
         url = reverse("wrapped_music", args=[2025])
         preview = client.get(url)
-        assert preview.content.count(b' data-wrapped-slide="Music"') == 6
+        assert preview.content.count(b' data-wrapped-slide="Music"') == 8
+        assert b"Your year in songs" in preview.content
         assert b'data-resume="' not in preview.content
         assert b'Yamtrack-Music-Wrapped-2025.png' in preview.content
         assert b'Yamtrack-Wrapped-2025.png' not in preview.content
@@ -320,10 +330,13 @@ def test_music_coverage_and_zero_time(django_user_model):
     ], user.pk)
     summary = music.summary(user, start, end, annual=True)
     assert "previous" not in summary
+    assert "discoveries" not in summary
     assert summary["plays"] == summary["sessions"] == 2
     assert summary["ms"] == 60000
     import_rows([dict(row, endTime="2025-01-04 12:00")], user.pk)
     assert music.summary(user, start, end, annual=True)["previous"]["plays"] == 2
+    import_rows([dict(row, endTime="2026-09-10 12:00", artistName="New")], user.pk)
+    assert music.summary(user, start, end, annual=True)["discoveries"] == [{"name": "New", "time": "30 s"}]
 
 
 def test_music_rankings_resolve_only_unique_matches(django_user_model):

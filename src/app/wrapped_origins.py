@@ -25,7 +25,7 @@ def _key(kind, source, media_id, reference, pk):
 def _lookup(keys):
     """Reuse catalog results, then fill cache misses within a shared time budget."""
     names = {key: f"tmdb_{key[0]}_{key[1]}" for key in keys if key[1].isdigit()}
-    prefix = f"wrapped:origins:{settings.TMDB_LANG}:"
+    prefix = f"wrapped:origins:v2:{settings.TMDB_LANG}:"
     saved = cache.get_many([prefix + name for name in names.values()])
     missing = [name for name in names.values() if prefix + name not in saved]
     catalog = cache.get_many(missing) if missing else {}
@@ -36,21 +36,21 @@ def _lookup(keys):
         data = saved.get(prefix + name)
         if data is None:
             data = (catalog.get(name) or {}).get("wrapped_metadata")
-            if data is None and fetch and monotonic() < deadline:
+            if not (data or {}).get("actors") and fetch and monotonic() < deadline:
                 try:
                     response = services.session.get(
-                        f"{tmdb.base_url}/{key[0]}/{key[1]}", params=tmdb.base_params, timeout=4,
+                        f"{tmdb.base_url}/{key[0]}/{key[1]}",
+                        params={**tmdb.base_params, "append_to_response": "credits"}, timeout=4,
                     )
                     if response.status_code == 404:
-                        data = {}
+                        data = data or {}
                     else:
                         response.raise_for_status()
                         data = tmdb.wrapped_metadata(response.json())
+                    cache.set(prefix + name, data, timeout=86400 * (180 if data else 1))
                 except (requests.RequestException, ValueError, TypeError, AttributeError):
                     # An unavailable provider must not prevent annual publication.
                     fetch = False
-            if data is not None:
-                cache.set(prefix + name, data, timeout=86400 * (180 if data else 1))
         if not data and (catalog.get(name) or {}).get("genres"):
             # Older catalog entries kept only the first country and sometimes
             # defaulted a missing language to English. Only genres are reliable.
@@ -87,7 +87,36 @@ def origins(user, start, watched):
             prior.add(identify(kind, *row))
     ordered = sorted(current, key=lambda key: (-current[key].total(), key))
     metadata = _lookup(ordered + sorted(prior - current.keys()))
-    return summarize(current, metadata, prior)
+    result = summarize(current, metadata, prior)
+    credits = credit_leaders(current, metadata)
+    if credits:
+        result = {**(result or {}), "credits": credits}
+    return result
+
+
+def credit_leaders(current, metadata):
+    """Count each credited person or network once per distinct movie or show."""
+    groups = []
+    for field, label, kind in (("actors", "Cast", None), ("directors", "Film directors", "movie"),
+                               ("networks", "TV networks", "tv")):
+        counts = Counter()
+        names = {}
+        covered = total = 0
+        for key in current:
+            if kind and key[0] != kind:
+                continue
+            total += 1
+            entries = metadata.get(key, {}).get(field, [])
+            if entries:
+                covered += 1
+                ids = {row["id"]: row["name"] for row in entries}
+                names.update(ids)
+                counts.update(ids.keys())
+        if covered:
+            leaders = sorted(counts, key=lambda pk: (-counts[pk], names[pk], pk))[:3]
+            groups.append({"label": label, "covered": covered, "total": total,
+                           "rows": [{"name": names[pk], "count": counts[pk]} for pk in leaders]})
+    return groups
 
 
 def summarize(current, metadata, prior):

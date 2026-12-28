@@ -4,6 +4,7 @@ from calendar import month_abbr
 from collections import Counter, defaultdict
 from datetime import timedelta
 
+from django.db.models import Min
 from django.db.models.functions import ExtractYear
 from django.utils import timezone
 
@@ -95,10 +96,12 @@ def series_year(user, start, end, grouped, shows):
     earlier = report.watches().filter(end_date__lt=start, item__isnull=False).exclude(
         item__source="youtube",
     ).exclude(related_season__item__season_number=0)
-    for item, year in earlier.annotate(
+    since = {}
+    for item, year, first in earlier.annotate(
         series_key=report.title("item_id"), watched_year=ExtractYear("end_date"),
-    ).order_by().values_list("series_key", "watched_year").distinct():
+    ).order_by().values_list("series_key", "watched_year").annotate(first=Min("end_date")):
         prior[item].add(year)
+        since[item] = min(first, since.get(item, first))
 
     by_show = defaultdict(list)
     for (_, number), row in grouped.items():
@@ -161,9 +164,15 @@ def series_year(user, start, end, grouped, shows):
         span = (timezone.localdate(max(watches)) - timezone.localdate(min(watches))).days + 1
         fastest[label] = min((span, title), fastest.get(label, (span, title)))
 
+    calendar = defaultdict(lambda: {"starts": [], "finishes": []})
     for pk, dates in by_show.items():
         item_id = show_ids[pk]
         change = changes.get(pk)
+        title = display_metadata(shows[item_id].item, user).title
+        if not prior[item_id]:
+            calendar[timezone.localdate(min(dates)).month]["starts"].append(title)
+        if change and change[0] == Status.COMPLETED and min(dates) <= change[1]:
+            calendar[timezone.localdate(change[1]).month]["finishes"].append(title)
         if change and change[0] == Status.DROPPED:
             dropped += 1
         if prior[item_id]:
@@ -186,7 +195,13 @@ def series_year(user, start, end, grouped, shows):
         if prior[key]:
             records.append(_record("Most years watched", display_metadata(shows[key].item, user).title,
                                    f"{len(prior[key]) + 1} years"))
-    return {"top": top, "started": started, "finished": finished, "dropped": dropped, "records": records}
+    returning = since.keys() & {show_ids[pk] for pk in by_show}
+    if returning:
+        oldest = min(returning, key=lambda k: (since[k], k))
+        records.append(_record("Longest following", display_metadata(shows[oldest].item, user).title,
+                               timezone.localdate(since[oldest]).strftime("Since %b %d, %Y")))
+    return {"top": top, "started": started, "finished": finished, "dropped": dropped, "records": records,
+            "calendar": [{"month": month_abbr[m], **calendar[m]} for m in sorted(calendar)]}
 
 
 def channel_year(user, start, end, channels, dates):

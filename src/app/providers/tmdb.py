@@ -128,7 +128,18 @@ def wrapped_metadata(response):
     countries = response.get("origin_country") or [
         row.get("iso_3166_1") for row in response.get("production_countries") or [] if isinstance(row, dict)
     ]
+    credits = response.get("credits") or {}
+    cast = credits.get("cast") or []
+    crew = credits.get("crew") or []
+
+    def people(rows):
+        return [{"id": row["id"], "name": row["name"]} for row in rows
+                if isinstance(row, dict) and isinstance(row.get("id"), int) and row.get("name")]
+
     return {
+        "actors": people(cast[:10]),
+        "directors": people(row for row in crew if isinstance(row, dict) and row.get("job") == "Director"),
+        "networks": people(response.get("networks") or []),
         "countries": sorted({code.upper() for code in countries if isinstance(code, str) and len(code) == 2}),
         "language": response.get("original_language") or "",
         "genres": sorted({row["name"] for row in response.get("genres") or [] if isinstance(row, dict) and row.get("name")}),
