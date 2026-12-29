@@ -228,6 +228,14 @@
     if (month) filters.unshift(label(month.selectedOptions[0]));
     const subtitle = filters.join(' · ') || label(visible('.eyebrow')[0]);
     const title = label(scene.querySelector('h2'));
+    if (scene.matches('.discovery-story')) {
+      for (const row of visible('.discovery-grid li')) {
+        add(row, label(row.querySelector('strong')),
+          label(row.querySelector('p')) + ' · ' + label(row.querySelector('b')));
+      }
+      return {...base, title, subtitle: label(scene.querySelector('[data-count]')) + ' new · ' +
+        label(scene.querySelector('.discovery-share'))};
+    }
     if (scene.matches('.sound-artist')) {
       const artist = scene.querySelector('.sound-portrait + strong');
       add(scene, label(artist), label(artist.nextElementSibling));
@@ -814,7 +822,7 @@
     const priorities = [
       '.highlights', '.time', '.show-run', '.channel-story', '.gaming-story',
       '.cinema-story.media-story', '.music-story.media-story', '.reading-story',
-      '.obsessions', '.perfect-day', '.era-story', '.persona-story', '.best-story', '.streak-story', '.show-chart',
+      '.discovery-story', '.obsessions', '.perfect-day', '.era-story', '.persona-story', '.best-story', '.streak-story', '.show-chart',
       '.sound-ranking', '.monthly-story', '.year-compare', '.spotlight-story'
     ];
     for (const selector of priorities) {

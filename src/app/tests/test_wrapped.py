@@ -27,7 +27,7 @@ from app.models import (
 )
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
-from app.views_wrapped import _card_favorites, _chapters, _monthly_chart, _time_breakdown
+from app.views_wrapped import _card_favorites, _chapters, _discovery_chapter, _monthly_chart, _time_breakdown
 from app.wrapped import generate_wrapped, recap_version
 from app.wrapped_comparison import annual_comparison, time_highlights
 from app.wrapped_eras import QuarterlyActivity
@@ -1009,6 +1009,48 @@ def test_channel_growth_uses_returning_channels_and_three_month_regulars(django_
     assert trend["records"][0]["value"] == "+1 view vs 2025"
 
 
+def test_discovery_chapter_handles_archives_and_music_refresh():
+    assert _discovery_chapter({}) is None
+    data = {"discoveries": [{"new": 0, "total": 3}]}
+    assert _discovery_chapter(data) is None
+    artist = {"kind": "music", "new": 2, "total": 5, "title": "Singer"}
+    data["music"] = {"artist_discovery": artist}
+    chapter = _discovery_chapter(data)
+    assert chapter["picks"] == [artist]
+    assert chapter["share"] == 25
+    assert chapter["returning"] == 6
+    data["spotify_incomplete"] = True
+    assert _discovery_chapter(data) is None
+
+
+def test_discoveries_use_local_history_and_linked_shows(client, django_user_model):
+    user = django_user_model.objects.create_user(username="discover")
+    other = django_user_model.objects.create_user(username="other")
+    start = datetime(2026, 1, 1, tzinfo=MADRID)
+    for source, key, day in [("tmdb", "42", -1), ("manual", "88", 1), ("tmdb", "99", 2)]:
+        fields = {"source": source, "media_id": key, "title": f"Show {key}"}
+        item = Item.objects.create(media_type="tv", tmdb_id="42" if source == "manual" else None, **fields)
+        show = TV.objects.bulk_create([TV(user=user, item=item)])[0]
+        season_item = Item.objects.create(media_type="season", season_number=1, **fields)
+        season = Season.objects.bulk_create([Season(user=user, related_tv=show, item=season_item)])[0]
+        episode = Item.objects.create(media_type="episode", season_number=1, episode_number=1, **fields)
+        Episode.objects.bulk_create([Episode(related_season=season, item=episode, end_date=start + timedelta(days=day))])
+    game_item = Item.objects.create(media_type="game", source="igdb", media_id="1", title="Game")
+    mine, theirs = Game.objects.bulk_create([Game(user=u, item=game_item) for u in (user, other)])
+    GameSession.objects.bulk_create([
+        GameSession(game=game, minutes=10, session_date=start + timedelta(minutes=offset))
+        for game, offset in [(theirs, -1), (mine, 0), (mine, 70)]
+    ])
+    with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
+        generate_wrapped(user, 2026)
+        client.force_login(user)
+        page = client.get(reverse("wrapped_year", args=[2026]))
+    story = page.context["discoveries"]
+    assert (story["new"], story["returning"], story["share"]) == (2, 1, 66.7)
+    assert [row["title"] for row in story["picks"]] == ["Show 99", "Game"]
+    assert b"Your discoveries" in page.content
+
+
 def test_channel_discoveries_and_rankings_use_different_metrics(django_user_model):
     user = django_user_model.objects.create_user(username="channels")
     for key, title, minutes, offsets in [
@@ -1044,7 +1086,10 @@ def test_channel_discoveries_and_rankings_use_different_metrics(django_user_mode
             ]
         )
     with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
-        story = generate_wrapped(user, 2026).data["channels"]
+        data = generate_wrapped(user, 2026).data
+        story = data["channels"]
+    group, = data["discoveries"]
+    assert (group["new"], group["total"], group["title"]) == (2, 3, "New channel")
     assert story["by_views"][0]["title"] == "Short clips"
     assert story["trend"]["share"] == 100
     assert story["trend"]["leaders"][0]["months"][0]["count"] == 3

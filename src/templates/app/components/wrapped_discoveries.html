@@ -1,0 +1,24 @@
+{% load humanize l10n %}
+<section class="scene discovery-story" data-wrapped-slide="Highlights">
+  <div class="discovery-copy">
+    <p class="eyebrow">First logged in {{ year|unlocalize }}</p>
+    <h2>Your discoveries</h2>
+    <strong data-count>{{ story.new|intcomma }}</strong>
+    <p class="discovery-share">{{ story.share|floatformat:"-1" }}% new · {{ story.returning|intcomma }} returning</p>
+    <div class="discovery-bar" aria-hidden="true"><i style="width:{{ story.share|unlocalize }}%"></i></div>
+    <p class="note">Each show, channel, game and artist counts once. New means no earlier activity in your history.{% if story.music_excluded %} Music excluded due to limited history.{% endif %}</p>
+  </div>
+  <ul class="discovery-grid">
+    {% for pick in story.picks %}
+      <li class="discovery-{{ pick.kind }}">
+        <div aria-hidden="true">{{ pick.title|first|upper }}
+          {% if pick.image %}<img src="{{ pick.image }}" alt="" loading="lazy" decoding="async" @error="$el.hidden=true">{% endif %}
+        </div>
+        <p>{{ pick.label }}</p>
+        <b>{{ pick.new|intcomma }} new</b>
+        <small>Top discovery</small>
+        <strong>{{ pick.title }}</strong>
+      </li>
+    {% endfor %}
+  </ul>
+</section>

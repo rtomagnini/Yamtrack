@@ -220,6 +220,9 @@
               </ul>
             </section>
           {% endif %}
+          {% if discoveries %}
+            {% include "app/components/wrapped_discoveries.html" with story=discoveries year=year only %}
+          {% endif %}
           {% if data.obsessions %}
             {% include "app/components/wrapped_obsessions.html" with rows=data.obsessions only %}
           {% endif %}

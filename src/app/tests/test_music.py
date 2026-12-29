@@ -342,12 +342,18 @@ def test_music_coverage_and_zero_time(django_user_model):
     summary = music.summary(user, start, end, annual=True)
     assert "previous" not in summary
     assert "discoveries" not in summary
+    assert "artist_discovery" not in summary
     assert summary["plays"] == summary["sessions"] == 2
     assert summary["ms"] == 60000
     import_rows([dict(row, endTime="2025-01-04 12:00")], user.pk)
     assert music.summary(user, start, end, annual=True)["previous"]["plays"] == 2
     import_rows([dict(row, endTime="2026-09-10 12:00", artistName="New")], user.pk)
     assert music.summary(user, start, end, annual=True)["discoveries"] == [{"name": "New", "time": "30 s"}]
+    import_rows([dict(row, endTime="2026-09-11 12:00", artistName=" NEW ")], user.pk)
+    summary = music.summary(user, start, end, annual=True)
+    group = summary["artist_discovery"]
+    assert (group["new"], group["total"], group["title"].casefold()) == (1, 2, "new")
+    assert summary["discoveries"][0]["time"] == "1 min 00 s"
 
 
 def test_music_rankings_resolve_only_unique_matches(django_user_model):

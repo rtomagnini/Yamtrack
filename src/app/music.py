@@ -322,12 +322,18 @@ def _annual_details(user, rows, start, end, result):
     rankings = result["rankings"]
     artists = [artist for group in result["quarter_artists"] for artist in group]
     rankings = {**rankings, "quarters": {"Artists": artists}}
+    comparable = comparable_periods(user, start, end)
+    discovery = _artist_discoveries(user, rows, start, result) if comparable else None
+    if discovery:
+        rankings["discoveries"] = {"Artists": [discovery]}
     peak = (result.get("moments") or {}).get("artist_peak")
     if peak:
         # A peak artist may not be among the annual top five.
         portrait = {"name": peak["title"]}
         rankings = {**rankings, "peak": {"Artists": [portrait]}}
     ranking_covers(user, rankings, recent_snapshot(user))
+    if discovery:
+        result["artist_discovery"].update(title=discovery["name"], image=discovery.get("cover") or "")
     if peak:
         peak["image"] = portrait.get("cover") or ""
     entries = list(result.get("favorite_artist", {}).get("tracks", []))
@@ -352,20 +358,8 @@ def _annual_details(user, rows, start, end, result):
         keys = album_tracks[row["name"], row["artist"]]
         row["cover"] = row.get("cover") or next((covers[key] for key in keys if key in covers), "")
 
-    if not comparable_periods(user, start, end):
+    if not comparable:
         return
-    known = {name.strip().casefold() for name in listens(user, end=start).exclude(artist="")
-             .order_by().values_list("artist", flat=True).distinct().iterator()}
-    if known:
-        artists = rows.exclude(artist="").values("artist").annotate(ms=Sum(TRACK_TIME)).order_by("-ms", "artist")
-        result["discoveries"] = []
-        for artist in artists.iterator():
-            name = artist["artist"].strip()
-            if name and name.casefold() not in known:
-                result["discoveries"].append({"name": name, "time": duration(artist["ms"])})
-                known.add(name.casefold())
-                if len(result["discoveries"]) == 3:
-                    break
     previous = listens(user, start - relativedelta(years=1), end - relativedelta(years=1))
     totals = previous.aggregate(ms=Sum(TRACK_TIME), plays=Count("pk"))
     if totals["plays"]:
@@ -376,6 +370,37 @@ def _annual_details(user, rows, start, end, result):
             "time_change": f"{(result['ms'] / totals['ms'] - 1) * 100:+.1f}%" if totals["ms"] else "",
             "play_change": f"{result['plays'] - totals['plays']:+,}",
         }
+
+
+def _artist_discoveries(user, rows, start, result):
+    """Combine case and whitespace variants before counting and ranking artist credits."""
+    known = {name.strip().casefold() for name in listens(user, end=start).exclude(artist="")
+             .order_by().values_list("artist", flat=True).distinct().iterator() if name.strip()}
+    if not known:
+        return None
+    totals = Counter()
+    names = {}
+    uris = {}
+    artists = rows.exclude(artist="").values("artist").annotate(ms=Sum(TRACK_TIME), art=Max("uri"))
+    for row in artists.order_by("artist").iterator():
+        name = row["artist"].strip()
+        if name:
+            key = name.casefold()
+            totals[key] += row["ms"]
+            names.setdefault(key, name)
+            if row["art"]:
+                uris.setdefault(key, row["art"])
+    fresh = totals.keys() - known
+    leaders = nsmallest(3, fresh, key=lambda key: (-totals[key], key))
+    result["discoveries"] = [{"name": names[key], "time": duration(totals[key])} for key in leaders]
+    if totals:
+        result["artist_discovery"] = {
+            "kind": "music", "label": "Artists", "total": len(totals), "new": len(fresh),
+        }
+    if leaders:
+        winner = leaders[0]
+        return {"name": names[winner], "art_uri": uris.get(winner)}
+    return None
 
 
 def _buckets(rows, expression):

@@ -421,6 +421,7 @@ def _build_summary(user, year, end, listening_sessions, quarters):
             obsessions.append({**row, "title": item.title, "image": item.image})
     summary = {
         "obsessions": obsessions,
+        "discoveries": _discoveries(user, stories.start, rankings, ranking_items, channels),
         "origins": origins(user, stories.start, watched),
         "personal_bests": bests,
         "spotlight": wrapped_records.busiest_day(peak_day, moments[peak_day]) if peak_day else None,
@@ -467,6 +468,40 @@ def _build_summary(user, year, end, listening_sessions, quarters):
     }
     summary["personality"] = personality(summary, title_counts, tracked, stories.start, end)
     return summary
+
+
+def _discoveries(user, start, rankings, items, channels):
+    """Compare distinct annual picks against all earlier activity, not library additions."""
+    known = set()
+    if rankings["series"] or channels:
+        earlier = Episode.objects.filter(
+            related_season__user=user, item__isnull=False, end_date__lt=start,
+        ).order_by().annotate(show_key=series_report(user).title("item_id"))
+        for show, season in earlier.values_list("show_key", "related_season__item_id").distinct().iterator():
+            known.add(show or season)
+    if rankings["game"]:
+        known.update(GameSession.objects.filter(
+            game__user=user, session_date__lt=start,
+        ).order_by().values_list("game__item_id", flat=True).distinct().iterator())
+
+    groups = []
+    for kind, label, ranking in (
+        ("tv", "TV shows", rankings["series"]),
+        ("youtube", "YouTube channels", rankings["channel"]),
+        ("game", "Games", rankings["game"]),
+    ):
+        if not ranking:
+            continue
+        fresh = ranking.keys() - known
+        group = {"kind": kind, "label": label, "total": len(ranking), "new": len(fresh)}
+        if fresh:
+            winner = max(fresh, key=lambda k: (
+                channels[k].minutes if kind == "youtube" else 0, ranking[k], -k,
+            ))
+            pick = display_metadata(items[winner], user)
+            group.update(title=pick.title, image=pick.image)
+        groups.append(group)
+    return groups
 
 
 def _highlights(user, rankings, items, ratings):

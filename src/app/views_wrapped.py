@@ -137,6 +137,24 @@ def _share_card(data, year, breakdown):
     }
 
 
+def _discovery_chapter(data):
+    """Combine saved counts so a music-only refresh also updates the chapter."""
+    groups = list(data.get("discoveries", []))
+    listening = data.get("music") or {}
+    artists = listening.get("artist_discovery")
+    if artists and not data.get("spotify_incomplete"):
+        groups.append(artists)
+    new = sum(group["new"] for group in groups)
+    if not new:
+        return None
+    total = sum(group["total"] for group in groups)
+    return {
+        "new": new, "returning": total - new, "share": round(100 * new / total, 1),
+        "picks": [group for group in groups if group["new"]],
+        "music_excluded": bool(listening and (not artists or data.get("spotify_incomplete"))),
+    }
+
+
 def _monthly_chart(data):
     """Prepare both scales from the snapshot; keep the original chart for older years."""
     months = data.get("months", [])
@@ -367,6 +385,7 @@ def render_recap(request, recap, year, *, archive=None, review=None):
             "review": review,
             "data": data,
             "share_card": _share_card(data, year, breakdown),
+            "discoveries": _discovery_chapter(data),
             "opening_title": _opening_title(data),
             "youtube_categories": youtube_categories_by_time(data.get("youtube_categories") or []),
             **_chapters(data),
