@@ -1,0 +1,27 @@
+{% load humanize %}
+<section class="scene perfect-day" data-wrapped-slide="Memories">
+  <div class="day-intro">
+    <p class="eyebrow">{{ day.date }}</p>
+    <h2>Your perfect day</h2>
+    <p class="day-total"><b data-count>{{ day.timeline|length }}</b> categories · {{ day.count|intcomma }} activities</p>
+    {% if day.time %}<p>{{ day.time }} combined</p>{% endif %}
+    <div class="day-sun" aria-hidden="true"></div>
+  </div>
+  <ol class="day-path">
+    {% for entry in day.timeline %}
+      <li data-format="{{ entry.category }}" style="--slot:{{ forloop.counter0 }}">
+        {% if entry.clock %}<time datetime="{{ entry.clock }}">{{ entry.clock }}</time>{% else %}<span class="day-step" aria-hidden="true">—</span>{% endif %}
+        <div class="day-cover" aria-hidden="true">
+          {% if entry.category == "Music" %}♫{% else %}{{ entry.title|first|upper }}{% endif %}
+          {% if entry.image %}<img src="{{ entry.image }}" alt="" loading="lazy" decoding="async" @error="$el.hidden=true">{% endif %}
+        </div>
+        <div class="day-title">
+          <small>{{ entry.category }}{% if entry.plays %} · {{ entry.plays }}{% endif %}</small>
+          <strong title="{{ entry.title }}">{{ entry.title }}</strong>
+        </div>
+        {% if entry.duration %}<b>{{ entry.duration }}</b>{% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+  <p class="note">The longest activity in each category on your most varied day. Totals include overlapping activities.</p>
+</section>

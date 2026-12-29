@@ -97,17 +97,13 @@ def personal_bests(year, current, previous):
     }
 
 
-def busiest_day(day, events):
-    """Sample eight moments across the day, retaining all totals."""
-    if len(events) < 2:
-        return None
-    events.sort(key=lambda e: (e[0].timestamp(), e[1], e[2]))
+def _day_summary(day, events, highlights):
+    """Keep totals for all events, including moments omitted from the timeline."""
     formats = Counter(e[1] for e in events)
     total = sum(e[4] for e in events)
     stamps = Counter(int(e[0].timestamp()) for e in events)
     timeline = []
-    for i in sorted({round(n * (len(events) - 1) / 7) for n in range(8)}):
-        stamp, label, title, image, ms = events[i]
+    for stamp, label, title, image, ms in highlights:
         local = timezone.localtime(stamp)
         timed = settings.TRACK_TIME and local.time() != time.min and stamps[int(stamp.timestamp())] == 1
         timeline.append({
@@ -120,3 +116,61 @@ def busiest_day(day, events):
         "formats": dict(formats.most_common()), "timeline": timeline,
         "time": music.duration(total) if total else "",
     }
+
+
+def _chronology(event):
+    stamp, label, title, image, _ = event
+    return stamp.timestamp(), label, title, image or ""
+
+
+def busiest_day(day, events):
+    """Sample eight moments across the day, retaining all totals."""
+    if len(events) < 2:
+        return None
+    ordered = sorted(events, key=_chronology)
+    indices = sorted({round(n * (len(events) - 1) / 7) for n in range(8)})
+    return _day_summary(day, events, [ordered[i] for i in indices])
+
+
+def _music_highlight(user, session, entry):
+    """Identify a track from the selected session without copying its entire history."""
+    from integrations.spotify import track_covers  # noqa: PLC0415
+
+    last = music.listens(user).filter(ended_at=session.end).order_by("-pk").first()
+    if not last:
+        return
+    entry["plays"] = entry["title"]
+    song = " · ".join(filter(None, (last.title, last.artist)))
+    entry["title"] = f"Ended with {song}" if song else "Listening session"
+    if last.uri:
+        entry["image"] = track_covers(user, {last.uri}).get(last.uri, "")
+
+
+def perfect_day(user, moments, peak_day, listening_sessions):
+    """Pick a varied local day and one representative moment per format."""
+    def priority(day):
+        events = moments[day]
+        variety = len({event[1] for event in events})
+        return -variety, day == peak_day, -sum(event[4] for event in events), day
+
+    day = min(moments, key=priority, default=None)
+    if day is None:
+        return None
+    winners = {}
+    for event in sorted(moments[day], key=_chronology):
+        label = event[1]
+        if label not in winners or event[4] > winners[label][4]:
+            winners[label] = event
+    if len(winners) < 3:
+        return None
+    highlights = sorted(winners.values(), key=_chronology)
+    result = _day_summary(day, moments[day], highlights)
+    if "Music" in winners:
+        session = max(
+            (s for s in listening_sessions if s.end.date() == day),
+            key=lambda s: s.ms, default=None,
+        )
+        if session:
+            entry = next(row for row in result["timeline"] if row["category"] == "Music")
+            _music_highlight(user, session, entry)
+    return result

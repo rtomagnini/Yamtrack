@@ -32,11 +32,12 @@ from app.wrapped import generate_wrapped, recap_version
 from app.wrapped_comparison import annual_comparison, time_highlights
 from app.wrapped_eras import QuarterlyActivity
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
-from app.wrapped_records import busiest_day, measures, personal_bests
+from app.wrapped_records import busiest_day, measures, perfect_day, personal_bests
 from app.wrapped_personality import personality
 from app.wrapped_obsessions import Peaks
 from app.wrapped_series import Screening, _marathons, _runs
 from events.models import Event
+from integrations.models import SpotifyListen
 from users.models import ProfilePhoto
 
 pytestmark = pytest.mark.django_db
@@ -1109,6 +1110,57 @@ def test_personal_bests_exclude_partial_years_and_keep_first_tie():
     assert [row["year"] for row in result["rows"]] == [2025, 2025, 2025, 2026, 2025]
     assert result["rows"][-1]["value"] == "1 h 50 min"
     assert personal_bests(2026, current, []) is None
+
+
+def test_perfect_day_prefers_variety_and_avoids_repeating_spotlight(settings):
+    settings.TRACK_TIME = True
+    stamp = datetime(2026, 8, 8, 12, tzinfo=MADRID)
+    day = stamp.date()
+    later = stamp + timedelta(days=1)
+    games = [(stamp, "Games", "Game", "", 60000)] * 10
+    assert perfect_day(None, {day: games}, day, []) is None
+    assert perfect_day(None, {}, None, []) is None
+    mixed = [(later, kind, kind, "", 60000) for kind in ("TV", "Games", "Movies")]
+    moments = {day: games + [(stamp, "TV", "A", "", 0), (stamp, "Movies", "B", "", 0)],
+               later.date(): mixed}
+    result = perfect_day(None, moments, day, [])
+    assert result["date"] == "Sunday, August 9"
+    assert result["count"] == 3
+    assert all(not row["clock"] for row in result["timeline"])
+    moments[day].append((stamp, "YouTube", "Channel", "", 0))
+    assert perfect_day(None, moments, day, [])["count"] == 13
+
+
+def test_perfect_day_saved_with_local_session_and_full_totals(client, django_user_model, settings):
+    settings.TRACK_TIME = True
+    user = django_user_model.objects.create_user(username="variety")
+    start = datetime(2025, 6, 3, 1, tzinfo=MADRID)
+    film = Item.objects.create(media_id="1", source="tmdb", title="Film", runtime=90)
+    Movie.objects.bulk_create([Movie(user=user, item=film, end_date=start + timedelta(hours=20))])
+    item = Item.objects.create(media_id="1", source="igdb", media_type="game", title="Game")
+    game = Game.objects.bulk_create([Game(user=user, item=item)])[0]
+    GameSession.objects.bulk_create([
+        GameSession(game=game, session_date=start + timedelta(hours=h), minutes=m)
+        for h, m in [(8, 10), (12, 45)]
+    ])
+    for i in range(2):
+        SpotifyListen.objects.create(
+            user=user, ended_at=start + timedelta(minutes=3 * i), title=f"Track {i}",
+            artist="Singer", fingerprint=str(i), ms_played=180000,
+        )
+    with timezone.override(MADRID):
+        recap = generate_wrapped(user, 2025)
+    story = recap.data["perfect_day"]
+    assert story["date"] == "Tuesday, June 3"
+    assert story["count"] == 4
+    assert story["time"] == "2 h 31 min"
+    assert [row["clock"] for row in story["timeline"]] == ["00:57", "13:00", "21:00"]
+    assert story["timeline"][0]["plays"] == "2 plays"
+    assert "Track 1" in story["timeline"][0]["title"]
+    client.force_login(user)
+    page = client.get(reverse("wrapped_year", args=[2025]))
+    assert b"Your perfect day" in page.content
+    assert b"Your busiest day" in page.content
 
 
 def test_spotlight_sampling_keeps_totals_and_hides_batch_times(settings):

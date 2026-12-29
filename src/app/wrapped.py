@@ -424,6 +424,7 @@ def _build_summary(user, year, end, listening_sessions, quarters):
         "origins": origins(user, stories.start, watched),
         "personal_bests": bests,
         "spotlight": wrapped_records.busiest_day(peak_day, moments[peak_day]) if peak_day else None,
+        "perfect_day": wrapped_records.perfect_day(user, moments, peak_day, listening_sessions),
         "series": series,
         "cinema": stories.cinema(activity_titles.get("Movies watched"), ratings),
         "milestones": revisits.milestones(),
