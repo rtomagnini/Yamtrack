@@ -33,6 +33,7 @@ from app.wrapped_comparison import annual_comparison, time_highlights
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_records import busiest_day, measures, personal_bests
 from app.wrapped_personality import personality
+from app.wrapped_obsessions import Peaks
 from app.wrapped_series import Screening, _marathons, _runs
 from events.models import Event
 from users.models import ProfilePhoto
@@ -356,6 +357,20 @@ def test_tmdb_speed_record_requires_calendar_evidence(django_user_model, calenda
     assert {row["label"] for row in records} == expected
 
 
+def test_peak_windows_cross_weeks_and_stop_before_day_eight():
+    peaks = Peaks()
+    start = datetime(2026, 1, 30, tzinfo=MADRID).date()
+    for offset in (7, 0, 0, 2, 6):
+        peaks.add("channel", start + timedelta(days=offset))
+    assert peaks.best("youtube") == (
+        "channel", {"kind": "youtube", "value": "4 views", "dates": "Jan 30 – Feb 5"},
+    )
+    assert peaks.best("tv")[1]["value"] == "2 days in a row"
+    single = Peaks()
+    single.add("game", start, 30)
+    assert single.best("game") is None
+
+
 def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
     user = django_user_model.objects.create_user(username="shows")
     start = datetime(2026, 1, 31, 23, 30, tzinfo=MADRID)
@@ -405,6 +420,8 @@ def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
         data = generate_wrapped(user, 2026).data
     story = data["series"]
     assert story["seasons"]["started"] == 3
+    assert data["obsessions"][0]["value"] == "3 days in a row"
+    assert data["obsessions"][0]["dates"] == "Jan 31 – Feb 2"
     assert sum(len(row["starts"]) for row in story["seasons"]["calendar"]) == 3
     assert story["winner"]["title"] == "Show 1"
     assert story["seasons"]["finished"] == 1
@@ -429,6 +446,7 @@ def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
     assert page.status_code == 200
     for text in (
         b"Your top shows",
+        b"Your obsessions",
         b"Show of the year",
         b"Starts &amp; finishes",
         b"Just one more episode",
@@ -775,6 +793,7 @@ def test_game_comeback_and_session_records(client, django_user_model):
     with timezone.override(MADRID), patch.object(timezone, "now", return_value=CUTOFF):
         data = generate_wrapped(user, 2026).data
     assert data["gaming"]["average"] == "30min"
+    assert data["obsessions"][0]["value"] == "1h 30min"
     assert data["gaming"]["trend"]["platforms"] == []
     assert data["gaming"]["days"] == 2
     assert [row["value"] for row in data["gaming"]["records"]] == [
@@ -851,6 +870,7 @@ def test_youtube_categories_count_replays_and_rank_channels(
         {f"video00000{number}" for number in range(1, 7)}
     )
     gaming, other = recap.data["youtube_categories"]
+    assert recap.data["obsessions"][0]["value"] == "8 views"
     assert (
         gaming["label"],
         gaming["distinct"],

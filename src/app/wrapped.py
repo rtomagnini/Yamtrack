@@ -30,6 +30,7 @@ from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_personality import personality
 from app.wrapped_origins import origins
 from app.wrapped_media import MediaStories
+from app.wrapped_obsessions import Peaks
 from app.wrapped_revisits import Revisits
 from app.wrapped_series import Screening, series_stories
 
@@ -202,6 +203,7 @@ def _build_summary(user, year, end, listening_sessions=()):
     revisits = Revisits(user, stories.start)
     rankings = {"series": Counter(), "channel": Counter(), "game": Counter()}
     ranking_items = {}
+    peaks = {kind: Peaks() for kind in ("tv", "game", "youtube")}
     ratings = {}
     days = Counter()
     month_counts = defaultdict(Counter)
@@ -275,6 +277,8 @@ def _build_summary(user, year, end, listening_sessions=()):
 
         daily_formats[day].add(label)
         kind = time_kind(model, is_youtube)
+        if kind in peaks:
+            peaks[kind].add(media.item_id, day, minutes if kind == "game" else 1)
         daily_time[day][kind] += (minutes or 0) * 60000
         # A reading session is one activity, regardless of the number of issues.
         month_counts[day.month][kind] += 1
@@ -407,7 +411,14 @@ def _build_summary(user, year, end, listening_sessions=()):
                 "label": "Most manga chapters" if unit == "chapter" else "Most comic issues",
                 "title": first["title"], "value": f'{first["count"]} {unit}' + ("s" if first["count"] != 1 else ""),
             })
+    obsessions = []
+    for kind, periods in peaks.items():
+        if peak := periods.best(kind):
+            key, row = peak
+            item = display_metadata(ranking_items[key], user)
+            obsessions.append({**row, "title": item.title, "image": item.image})
     summary = {
+        "obsessions": obsessions,
         "origins": origins(user, stories.start, watched),
         "personal_bests": bests,
         "spotlight": wrapped_records.busiest_day(peak_day, moments[peak_day]) if peak_day else None,
@@ -487,6 +498,8 @@ def build_recap(user, year, stop):
     summary = _build_summary(user, year, stop, listening_sessions)
     listening = music.summary(user, start, stop, annual=True, listening_sessions=listening_sessions)
     if listening:
+        if peak := (listening.get("moments") or {}).pop("artist_peak", None):
+            summary["obsessions"].append(peak)
         summary["music"] = listening
     return summary
 

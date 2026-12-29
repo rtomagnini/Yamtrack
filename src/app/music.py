@@ -15,6 +15,7 @@ from django.db.models import Count, Max, Min, Q, Sum
 from django.db.models.functions import Coalesce, ExtractHour, NullIf, TruncDate, TruncMonth
 from django.utils import timezone
 
+from app.wrapped_obsessions import Peaks
 from integrations.models import SpotifyListen
 
 TRACK_TIME = Coalesce(NullIf("duration_ms", 0), "ms_played")
@@ -229,6 +230,8 @@ def _music_moments(rows, tracks, identity_for, monthly_artists, plays):
     """Rank plays in local calendar weeks and seasons, within this edition only."""
     catalog = {identity_for(row): row for row in tracks}
     weekly = Counter()
+    peaks = Peaks()
+    artists = {}
     daily = Counter()
     seasons = [Counter() for _ in range(4)]
     last = {}
@@ -240,6 +243,10 @@ def _music_moments(rows, tracks, identity_for, monthly_artists, plays):
         if key not in catalog:
             continue  # A sync added the track after the ranking query.
         day = timezone.localdate(row["ended_at"])
+        if artist_name := row["artist"].strip():
+            artist_key = artist_name.casefold()
+            artists.setdefault(artist_key, artist_name)
+            peaks.add(artist_key, day)
         daily[day, key] += 1
         weekly[day - timedelta(days=day.weekday()), key] += 1
         seasons[(day.month % 12) // 3][key] += 1
@@ -264,7 +271,9 @@ def _music_moments(rows, tracks, identity_for, monthly_artists, plays):
     (day, track), count = daily.most_common(1)[0]
     top_ten = sum(sorted((row["plays"] for row in tracks), reverse=True)[:10])
     artist, months = monthly_artists.most_common(1)[0] if monthly_artists else ("", 0)
+    peak = peaks.best("music")
     return {
+        "artist_peak": {**peak[1], "title": artists[peak[0]]} if peak else None,
         "seasons": winners,
         "daily": {**song(track), "plays": count, "day": day.strftime("%b %d")} if count > 1 else None,
         "weekly": {**song(key), "plays": repeats, "week": monday.strftime("%b %d")} if repeats >= 2 else None,
@@ -292,7 +301,15 @@ def comparable_periods(user, start, end):
 def _annual_details(user, rows, start, end, result):
     from integrations.spotify import ranking_covers, recent_snapshot, track_covers
 
-    ranking_covers(user, result["rankings"], recent_snapshot(user))
+    rankings = result["rankings"]
+    peak = (result.get("moments") or {}).get("artist_peak")
+    if peak:
+        # A peak artist may not be among the annual top five.
+        portrait = {"name": peak["title"]}
+        rankings = {**rankings, "peak": {"Artists": [portrait]}}
+    ranking_covers(user, rankings, recent_snapshot(user))
+    if peak:
+        peak["image"] = portrait.get("cover") or ""
     entries = list(result.get("favorite_artist", {}).get("tracks", []))
     entries.extend(result["playlist"])
     if moments := result.get("moments"):

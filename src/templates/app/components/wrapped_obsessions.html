@@ -1,0 +1,21 @@
+<section class="scene obsessions" data-wrapped-slide="Highlights">
+  <p class="eyebrow">On repeat</p>
+  <h2>Your obsessions</h2>
+  <ul class="peak-grid">
+    {% for row in rows %}
+      <li class="peak-{{ row.kind }}" style="--slot:{{ forloop.counter0 }}">
+        <div class="peak-cover" aria-hidden="true">
+          {{ row.title|first|upper }}
+          {% if row.image %}<img src="{{ row.image }}" alt="" loading="lazy" decoding="async" @error="$el.hidden=true">{% endif %}
+        </div>
+        <div>
+          <p class="eyebrow">{% if row.kind == "tv" %}TV Shows{% elif row.kind == "youtube" %}YouTube{% elif row.kind == "game" %}Games{% else %}Music{% endif %}</p>
+          <strong>{{ row.title }}</strong>
+          <b>{{ row.value }}</b>
+          <small>{{ row.dates }}</small>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+  <p class="note">Longest consecutive TV streak and peak activity within any seven days. Dates show the first and last activity.</p>
+</section>
