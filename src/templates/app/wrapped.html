@@ -57,7 +57,7 @@
            @visibilitychange.document="if (document.hidden) pause(); flushPosition()"
            @pagehide.window="pause(); flushPosition()" @online.window="flushPosition()"
            @fullscreenchange.document="if (!document.fullscreenElement) presenting = false"
-           :class="{'presenting': presenting}"
+           :class="{'presenting': presenting, 'short-tour': category || express}"
            {% if revision %}data-resume="{{ recap.pk|unlocalize }}-{{ recap.generated_at|date:'U' }}"
              data-position="{{ recap.reading_position }}" data-revision="{{ revision }}"
              data-endpoint="{% url 'wrapped_position' year %}" data-token="{{ csrf_token }}"{% endif %}>
@@ -83,7 +83,8 @@
           </div>
           <span aria-live="polite" x-text="(step + 1) + ' / ' + sequence.length"></span>
           <button type="button" class="wrap-play" @click="play()" :aria-pressed="playing"
-                  :aria-label="playing ? 'Pause' : 'Play automatically'" :title="playing ? 'Pause' : 'Play · 10 seconds per chapter'">
+                  :aria-label="playing ? 'Pause' : 'Play automatically'"
+                  :title="playing ? 'Pause' : step === sequence.length - 1 ? 'Replay' : 'Play · ' + chapters[index]?.seconds + 's for this chapter'">
             <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path :d="playing ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M5 2l13 8-13 8z'"/>
             </svg>
@@ -102,6 +103,9 @@
               <path :d="presenting ? 'M2 7h5V2m6 0v5h5M2 13h5v5m6 0v-5h5' : 'M2 7V2h5m6 0h5v5M2 13v5h5m6 0h5v-5'"/>
             </svg>
           </button>
+          <div class="wrap-clock" aria-hidden="true" x-show="playing || elapsed" :data-palette="chapters[index]?.category">
+            <i x-ref="clock"></i>
+          </div>
         </nav>
         <button type="button" x-cloak x-show="category || express" class="wrap-all" @click="choose(index)">
           ← All chapters · <span x-text="express ? 'Wrapped Express' : category"></span>
@@ -127,7 +131,7 @@
               <button type="button" aria-label="Close chapters" @click="$refs.chapters.close()">×</button>
             </header>
             <button type="button" class="wrap-all" x-show="expressChapters.length && !express" @click="startExpress()">
-              Wrapped Express · <span x-text="expressChapters.length"></span> chapters →
+              Wrapped Express · <span x-text="expressLength"></span> →
             </button>
             <template x-for="group in groups" :key="group.category">
               <section :data-palette="group.category">
@@ -182,12 +186,12 @@
                 </button>
                 <button class="wrap-action" type="button" :class="{restart: resume !== null}" @click="choose(1)">
                   <span x-text="resume !== null ? 'Start over' : expressChapters.length ? 'Full experience' : 'Explore your year →'">Explore your year →</span>
-                  <small x-show="expressChapters.length" x-text="slides.length + ' chapters'"></small>
+                  <small x-show="fullLength" x-text="fullLength"></small>
                 </button>
                 <button class="wrap-action wrap-express" type="button" x-show="expressChapters.length" @click="startExpress()">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 5v14l10-7zm10 0v14l10-7z"/></svg>
                   <span>Wrapped Express</span>
-                  <small x-text="expressChapters.length + ' chapters'"></small>
+                  <small x-text="expressLength"></small>
                 </button>
               </div>
             </div>

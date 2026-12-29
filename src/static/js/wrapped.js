@@ -789,6 +789,23 @@
     Library: 'M3 4h4v16H3zM9 4h4v16H9zM15 5l4-1 3 15-4 1z'
   };
 
+  function chapterSeconds(slide) {
+    if (slide.matches('.opening,.finale')) return 6;
+    if (slide.matches('.year-compare,.monthly-story,.sound-months,.era-story,.perfect-day') ||
+        slide.querySelector('table,.wrap-playlist,.atlas-lists,li:nth-child(8)')) return 15;
+    if (slide.querySelector('li:nth-child(4),.show-switch,.music-tabs,details,dl > div:nth-child(4)')) return 12;
+    return slide.matches('.persona-story,.streak-story,.sound-artist,.sound-card') ? 8 : 10;
+  }
+
+  function tourLength(chapters, sequence) {
+    // Both entry buttons skip the opening. Playback stops on arrival at the finale.
+    const seconds = sequence.slice(1, -1).reduce((sum, i) => sum + chapters[i].seconds, 0);
+    if (!seconds) return '';
+    const duration = seconds < 60 ? seconds + 's' : Math.floor(seconds / 60) + 'm' +
+      (seconds % 60 ? ' ' + seconds % 60 + 's' : '');
+    return sequence.length + ' chapters · ≈ ' + duration;
+  }
+
   function expressChapters(slides) {
     if (slides.length <= 10) return [];
     const limit = Math.min(12, Math.max(10, Math.ceil(slides.length / 2)));
@@ -857,9 +874,12 @@
       this.expressChapters = expressChapters(this.slides);
       this.chapters = this.slides.map(slide => ({
         category: slide.dataset.wrappedSlide,
+        seconds: chapterSeconds(slide),
         title: this.heading(slide),
         image: slide.querySelector('img[src]')?.getAttribute('src')
       }));
+      this.fullLength = tourLength(this.chapters, this.chapters.map((_, i) => i));
+      this.expressLength = tourLength(this.chapters, this.expressChapters);
       this.groups = [...new Set(this.chapters.map(c => c.category))].map(category => ({
         category, icon: chapterIcons[category] || chapterIcons.Library,
         entries: this.chapters.map((chapter, i) => ({...chapter, i})).filter(c => c.category === category)
@@ -885,14 +905,17 @@
     },
     chapters: [], presenting: false, express: false, expressChapters: [],
     playing: false, timer: null, groups: [], category: '',
+    fullLength: '', expressLength: '', elapsed: 0, started: 0,
     get sequence() {
       if (this.express) return this.expressChapters;
       return this.chapters.flatMap((c, i) => !this.category || c.category === this.category ? [i] : []);
     },
     get step() { return this.sequence.indexOf(this.index); },
     pause() {
+      if (this.playing) this.elapsed += performance.now() - this.started;
       clearTimeout(this.timer);
       this.playing = false;
+      this.$refs.clock?.getAnimations().forEach(animation => animation.pause());
     },
     destroy() { this.pause(); this.flushPosition(); },
     play() {
@@ -903,11 +926,38 @@
     },
     schedule() {
       clearTimeout(this.timer);
-      if (this.step === this.sequence.length - 1) return this.pause();
+      if (this.step === this.sequence.length - 1) {
+        this.playing = false;
+        this.elapsed = 0;
+        return;
+      }
+      const duration = this.chapters[this.index].seconds * 1000;
+      const remaining = Math.max(0, duration - this.elapsed);
+      this.started = performance.now();
+      const clock = this.$refs.clock;
+      clock.getAnimations().forEach(animation => animation.cancel());
+      if (motionEnabled()) {
+        clock.animate([{transform: 'scaleX(' + this.elapsed / duration + ')'}, {transform: 'scaleX(1)'}],
+          {duration: remaining, fill: 'forwards'});
+      }
       this.timer = setTimeout(() => {
         if (document.hidden || document.querySelector('dialog[open]')) return this.pause();
         this.show(this.sequence[this.step + 1], true);
-      }, 10000);
+      }, remaining);
+    },
+    preloadNext() {
+      if (navigator.connection?.saveData) return;
+      const next = this.sequence.slice(this.step + 1, this.step + 3);
+      for (const i of next) {
+        if (this.slides[i].dataset.preloaded) continue;
+        this.slides[i].dataset.preloaded = 'true';
+        // Promote existing images only, keeping large galleries and playlists lazy.
+        const images = this.slides[i].querySelectorAll('img[src][loading="lazy"]:not([hidden])');
+        for (const image of Array.from(images).slice(0, 3)) {
+          image.fetchPriority = 'low';
+          image.loading = 'eager';
+        }
+      }
     },
     startExpress() {
       this.$refs.chapters.close();
@@ -978,9 +1028,14 @@
       this.story.style.setProperty('--arrival', position < this.index ? '-1rem' : '1rem');
       this.index = position;
       if (this.step < 0) this.category = '';
+      if (changed) {
+        this.elapsed = 0;
+        this.$refs.clock.getAnimations().forEach(animation => animation.cancel());
+      }
       if (automatic) this.schedule();
       if (this.presenting) this.story.scrollTop = 0;
       this.slides.forEach((slide, i) => { slide.hidden = i !== position; });
+      this.preloadNext();
       lightScene(current);
       countUp(this.slides[position]);
       celebrate(current);

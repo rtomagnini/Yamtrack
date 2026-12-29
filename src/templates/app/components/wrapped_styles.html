@@ -81,6 +81,17 @@ body:has(.wrap-story.presenting, .wrap-index[open]) { overflow:hidden; }
 .wrap-progress button.passed::before { background:var(--glow); background:color-mix(in srgb,var(--accent) 45%,var(--glow)); }
 [data-theme=light] .wrap-story:not(.presenting) .wrap-progress button.passed::before { background:var(--glow); }
 .wrap-progress button[aria-current]::before, .wrap-progress button:hover::before { background: var(--accent); height:8px; }
+.wrap-clock {
+  position:absolute; inset:auto .8rem -.2rem; height:3px; border-radius:1rem;
+  background:#948baa40; overflow:hidden; pointer-events:none;
+}
+.wrap-clock i {
+  display:block; height:100%; transform:scaleX(0); transform-origin:left;
+  background:linear-gradient(90deg,var(--accent,var(--lime)),var(--lime));
+}
+[data-theme=light] .wrap-story:not(.presenting) .wrap-clock i { background:var(--glow,#5630b2); }
+html[data-motion=off] .wrap-clock { display:none !important; }
+@media (prefers-reduced-motion: reduce) { .wrap-clock { display:none !important; } }
 .wrapped :focus-visible { outline: 3px solid #ac94ff; outline-offset: 3px; }
 .scene {
   --accent: var(--lime);
@@ -1123,11 +1134,12 @@ body:has(.wrap-story.presenting, .wrap-index[open]) { overflow:hidden; }
   @keyframes reveal-scene { from { opacity: 0; transform: translateY(10px); } }
   @keyframes reveal-cover { from { opacity: 0; translate: 0 1.2rem; } }
   @keyframes grow-bar { from { transform: scaleY(0); } }
-  .wrap-story[data-transition=category] :is(.music-story,.show-days) { animation-name:wrap-rise; }
-  .wrap-story[data-transition=category] :is(.cinema-story,.show-run,.videos) { animation-name:wrap-focus; }
-  .wrap-story[data-transition=category] .gaming-story { animation-name:game-arrival; }
-  .wrap-story[data-transition=category] .channel-story { animation-name:wrap-focus; }
-  .wrap-story[data-transition=category] .reading-story { animation-name:wrap-page; }
+  .wrap-story[data-transition=category] :is([data-wrapped-slide="Music"],[data-wrapped-slide="Insights"]) { animation-name:wrap-rise; }
+  .wrap-story[data-transition=category] :is([data-wrapped-slide="Movies"],[data-wrapped-slide="TV Shows"],[data-wrapped-slide="Finale"]) { animation-name:wrap-focus; }
+  .wrap-story[data-transition=category] [data-wrapped-slide="Games"] { animation-name:game-arrival; }
+  .wrap-story[data-transition=category] [data-wrapped-slide="YouTube"] { animation-name:channel-arrival; }
+  .wrap-story[data-transition=category] :is([data-wrapped-slide="Reading"],[data-wrapped-slide="Memories"]) { animation-name:wrap-page; }
+  @keyframes channel-arrival { from { opacity:0; transform:translateX(calc(2 * var(--arrival))) scaleX(.97); } }
   @keyframes game-arrival { from { opacity:0; transform:scale(1.025); } }
   @keyframes wrap-page { from { opacity:0; transform:perspective(65rem) rotateY(-5deg) translateX(var(--arrival)); } }
   @keyframes wrap-rise { from { opacity:0; transform:translateY(1.5rem); } }
@@ -1181,4 +1193,21 @@ html[data-motion=off] .wrapped .scene *::after { animation:none !important; tran
   .wrap-controls > button { width:2.5rem; }
   .wrap-controls > button.wrap-picker { min-width:2.5rem; }
   .wrap-controls > button.wrap-picker { gap:.28rem; }
+}
+@container (max-width:40rem) {
+  .intro-actions .wrap-action { gap:.25rem .55rem; padding:.6rem .75rem; }
+  .intro-actions small { white-space:nowrap; }
+  .wrap-story.presenting .wrap-controls { margin-bottom:.55rem; }
+  .presenting .scene { min-height:calc(100dvh - 6rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .presenting.short-tour .scene { min-height:calc(100dvh - 9rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}
+@media (display-mode:standalone) and (max-width:40rem) {
+  .wrap-story:not(.presenting) .wrap-controls { margin-bottom:.55rem; }
+  .wrap-story:not(.presenting) .scene {
+    min-height:max(20rem,calc(100dvh - var(--header-inset,0px) - var(--nav-space,0px) - 9.5rem));
+    padding:1rem; row-gap:.85rem;
+  }
+  .wrap-story:not(.presenting) .opening .artwork { width:min(62%,23dvh); }
+  .wrap-story:not(.presenting) .opening h1 { margin-top:.4rem; }
+  .wrap-story:not(.presenting) .intro-footer { padding-top:.7rem; gap:.6rem; }
 }
