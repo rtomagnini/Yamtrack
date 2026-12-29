@@ -27,7 +27,7 @@ from app.models import (
 )
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
-from app.views_wrapped import _card_favorites, _chapters, _discovery_chapter, _monthly_chart, _time_breakdown
+from app.views_wrapped import _card_favorites, _chapters, _closing_line, _discovery_chapter, _monthly_chart, _time_breakdown
 from app.wrapped import generate_wrapped, recap_version
 from app.wrapped_comparison import annual_comparison, time_highlights
 from app.wrapped_eras import QuarterlyActivity
@@ -1415,6 +1415,35 @@ def test_favorites_fill_short_year_with_channels_instead_of_individual_videos():
     assert [row["title"] for row in _card_favorites(data)] == ["Channel 0"]
 
 
+def test_closing_uses_edition_profile_and_falls_back_to_available_facts():
+    assert "23:00" in _closing_line({"habits": {"name": "Night Owl", "peak_hour": "23:00"}})
+    assert "Show" in _closing_line({
+        "personality": {"name": "The Binge Master"},
+        "series": {"marathons": [{"count": 7, "title": "Show"}]},
+    })
+    assert "Singer" in _closing_line({
+        "personality": {"name": "The Soundtrack"},
+        "music": {"rankings": {"ms": {"Artists": [{"name": "Singer"}]}}},
+    })
+    assert "12 days" in _closing_line({"longest_streak": 12, "personality": None})
+    assert _closing_line({})
+
+
+def test_closing_links_only_to_users_earlier_edition(client, django_user_model):
+    user = django_user_model.objects.create_user(username="endcredits")
+    other = django_user_model.objects.create_user(username="othercredits")
+    for owner, year in [(user, 2023), (other, 2024), (user, 2025)]:
+        AnnualWrapped.objects.create(user=owner, year=year, period_end=CUTOFF.date(),
+                                     data={"activity_count": 1, "active_days": 1})
+    client.force_login(user)
+    page = client.get(reverse("wrapped_year", args=[2025]))
+    closing = page.content.split(b'class="scene closing"', 1)[1].split(b'class="scene finale"', 1)[0]
+    assert b"2026" in closing
+    assert b"2023 Wrapped" in closing and b"2024 Wrapped" not in closing
+    assert b"closing-star" in closing
+    assert b"2023 Wrapped" not in client.get(reverse("wrapped_year", args=[2023])).content
+
+
 def test_card_uses_snapshot_and_escapes_titles(client, django_user_model):
     user = django_user_model.objects.create_user(username="share")
     favorite = {
@@ -1452,6 +1481,8 @@ def test_card_uses_snapshot_and_escapes_titles(client, django_user_model):
     assert response.context["opening_title"] == "in mornings"
     assert b'class="habit-clock"' not in response.content
     assert b"Hey, share" in response.content
+    assert b"Share my year" in response.content
+    assert b"closing-tile tv" in response.content
     assert b"Include my profile photo" not in response.content
     assert card["episodes"] == 5
     assert "notes" not in card["favorites"][0]

@@ -1,0 +1,42 @@
+{% load l10n %}
+<section class="scene closing" data-wrapped-slide="Finale">
+  <div class="closing-copy">
+    <p class="eyebrow">{{ year|unlocalize }} · End credits</p>
+    <h2>The story doesn’t <em>end here.</em></h2>
+    <p class="closing-line">{{ closing_line }}</p>
+  </div>
+  <div class="closing-art" aria-hidden="true">
+    <div class="closing-orbit"></div>
+    <div class="closing-mosaic">
+      {% for pick in share_card.favorites %}
+        <div class="closing-tile {{ pick.kind }}" style="--tile:{{ pick.color }};--slot:{{ forloop.counter0 }}">
+          {{ pick.title|first|upper }}
+          {% if pick.image %}<img src="{{ pick.image }}" alt="" loading="lazy" decoding="async" @error="$el.hidden=true">{% endif %}
+        </div>
+      {% empty %}
+        <span class="closing-star">✦</span>
+      {% endfor %}
+    </div>
+    <div class="closing-year">
+      <span>{{ year|unlocalize }}</span><strong><small>Up next</small>{{ year|add:"1"|unlocalize }}</strong>
+    </div>
+  </div>
+  <span class="sr-only">Up next, {{ year|add:"1"|unlocalize }}.</span>
+  <div class="closing-actions">
+    <button class="wrap-action" type="button" aria-haspopup="dialog" @click="openExport()">
+      Share my year
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2"/>
+      </svg>
+    </button>
+    <button type="button" class="closing-card" @click="show(slides.length - 1)">View my card →</button>
+    <div class="closing-links">
+      <button type="button" @click="choose(0)">↻ Replay</button>
+      <button type="button" x-show="highlightIndex > 0" @click="choose(highlightIndex)">Highlights</button>
+      {% if previous_wrapped %}
+        <a href="{% url 'wrapped_year' previous_wrapped %}">{{ previous_wrapped|unlocalize }} Wrapped</a>
+      {% endif %}
+    </div>
+  </div>
+</section>

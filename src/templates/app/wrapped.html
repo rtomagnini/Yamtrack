@@ -359,6 +359,7 @@
           {% if data.personality %}
             {% include "app/components/wrapped_personality.html" with profile=data.personality only %}
           {% endif %}
+          {% include "app/components/wrapped_closing.html" %}
           <section class="scene finale" data-wrapped-slide="Finale" x-data="wrappedCard" :class="{'wide-card':wide}">
             <div class="final-spectrum" aria-hidden="true">
               {% for row in breakdown.rows %}

@@ -50,6 +50,37 @@ def _opening_title(data):
     return "in media"
 
 
+def _closing_line(data):
+    """Use only the edition's saved facts, including older habit profiles."""
+    habits = data.get("habits") or {}
+    profile = ((data.get("personality") or habits).get("name") or "").removeprefix("The ")
+    if profile in {"Night Owl", "Early Bird", "Evening Regular", "Afternoon Regular"} and habits.get("peak_hour"):
+        return f"Your year had a rhythm of its own. Your busiest hour started at {habits['peak_hour']}."
+    runs = (data.get("series") or {}).get("marathons") or []
+    if profile in {"Binge Master", "Binge Watcher"} and runs:
+        return f"One more episode turned into {runs[0]['count']} in a row with {runs[0]['title']}."
+    artists = (data.get("music") or {}).get("rankings", {}).get("ms", {}).get("Artists", [])
+    if profile == "Soundtrack" and artists:
+        return f"If your year had a soundtrack, {artists[0]['name']} would open it."
+    if profile == "Channel Surfer":
+        channel = next((f for f in data.get("favorites", []) if f.get("label") == "Most-watched channel"), None)
+        if channel:
+            return f"You kept coming back to {channel['title']}. Which channel will be next?"
+    if profile == "Completionist":
+        return "You saw most of your stories through to the end. Time to pick a new beginning."
+    if profile == "Explorer":
+        return "You made a habit of trying something new. What will you discover next?"
+    streak = data.get("longest_streak", 0)
+    if streak >= 3:
+        return f"For {streak:,} days in a row, you made time for your favorites."
+    if data.get("peak_month"):
+        return f"{data['peak_month']} was your busiest month. What will top it next year?"
+    days = data.get("active_days", 0)
+    if days > 1:
+        return f"You made room for your favorites on {days:,} different days."
+    return "Every favorite starts with a first time. What will yours be?"
+
+
 def _card_favorites(data):
     """Prioritize one highlight per format, keeping the card free of private fields."""
     choices = []
@@ -399,6 +430,7 @@ def render_recap(request, recap, year, *, archive=None, review=None):
             "discoveries": _discovery_chapter(data),
             "evolution": _evolution_chapter(data),
             "opening_title": _opening_title(data),
+            "closing_line": _closing_line(data),
             "youtube_categories": youtube_categories_by_time(data.get("youtube_categories") or []),
             **_chapters(data),
             "total_time": total_time,

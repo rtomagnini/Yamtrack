@@ -607,7 +607,7 @@
     init() {
       this.element = this.$el;
       const preview = this.element.hasAttribute('data-chapter-card');
-      this.isSummary = (preview ? this.slides[this.index] : this.element).matches('.opening,.finale');
+      this.isSummary = (preview ? this.slides[this.index] : this.element).matches('.opening,.closing,.finale');
       if (this.isSummary) {
         this.$watch('includePhoto', () => {
           if (!this.generation) return;
@@ -649,7 +649,7 @@
         const link = this.element.querySelector('[download]');
         const music = scene.hasAttribute('data-music-card');
         const summary = music ? musicData(scene) : JSON.parse(document.getElementById('wrapped-card-data').textContent);
-        const chapter = preview && !music && !scene.matches('.opening,.finale');
+        const chapter = preview && !music && !this.isSummary;
         const data = chapter ? chapterData(scene, summary.year, this.index, this.exportGroup) : summary;
         if (preview) link.download = 'Yamtrack-Wrapped-' + summary.year + '-' + (this.index + 1) + '.png';
         const photoUrl = withPhoto ? this.story.querySelector('.wrap-welcome img').getAttribute('src') : '';
@@ -758,7 +758,7 @@
 
   function lightScene(slide) {
     // Reuse loaded artwork. No pixel readback, extra downloads or CORS dependency.
-    if (slide.matches('.opening,.finale') || slide.querySelector('.wrap-light')) return;
+    if (slide.matches('.opening,.closing,.finale') || slide.querySelector('.wrap-light')) return;
     const source = slide.querySelector('img[src]:not([hidden])');
     if (!source) return;
     function paint() {
@@ -839,6 +839,8 @@
     if (slides.length <= 10) return [];
     const limit = Math.min(12, Math.max(10, Math.ceil(slides.length / 2)));
     const picks = new Set([0, slides.length - 1]);
+    const closing = slides.findIndex(slide => slide.matches('.closing'));
+    if (closing > 0) picks.add(closing);
     // Reserve room for different formats before adding more detail from any one.
     const priorities = [
       '.highlights', '.time', '.show-run', '.channel-story', '.gaming-story',
@@ -894,12 +896,15 @@
     story: null, index: 0, slides: [], touch: null, resume: null, storageKey: null, exporting: false,
     init() {
       this.story = this.$el;
-      for (const image of this.story.querySelectorAll('.artwork img')) {
-        const fit = () => image.classList.toggle('square-art', image.naturalWidth >= image.naturalHeight);
+      for (const image of this.story.querySelectorAll('.artwork img,.closing-tile img')) {
+        const fit = () => (image.closest('.closing-tile') || image).classList.toggle(
+          'square-art', image.naturalWidth > 0 && image.naturalWidth >= image.naturalHeight
+        );
         if (image.complete) fit();
         else image.addEventListener('load', fit, {once: true});
       }
       this.slides = Array.from(this.story.querySelectorAll('[data-wrapped-slide]'));
+      this.highlightIndex = this.slides.findIndex((slide, i) => i > 0 && slide.dataset.wrappedSlide === 'Highlights');
       this.expressChapters = expressChapters(this.slides);
       this.chapters = this.slides.map(slide => ({
         category: slide.dataset.wrappedSlide,
@@ -932,7 +937,7 @@
       }
       this.show(0);
     },
-    chapters: [], presenting: false, express: false, expressChapters: [],
+    chapters: [], highlightIndex: -1, presenting: false, express: false, expressChapters: [],
     playing: false, timer: null, groups: [], category: '',
     fullLength: '', expressLength: '', elapsed: 0, started: 0,
     get sequence() {
