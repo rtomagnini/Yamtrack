@@ -1,9 +1,11 @@
-"""Request a scan of the configured Plex YouTube library after TA deletion."""
+"""Access Plex library metadata, file scans and playback state."""
 
 # These exceptions contain redacted messages intended for the status page.
 # ruff: noqa: EM101, EM102, TRY003
 
 import re
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from http import HTTPStatus
 from urllib.parse import urlsplit
 
@@ -11,6 +13,8 @@ import requests
 from django.conf import settings
 
 PLEX_PAGE_SIZE = 500
+MAX_SEASON = 9999
+MAX_EPISODE = 2_147_483_647
 
 
 class PlexError(Exception):
@@ -22,8 +26,93 @@ class PlexError(Exception):
         self.permanent = permanent
 
 
+@dataclass(frozen=True, slots=True)
+class PlexEpisode:
+    """Catalog data only. Reading an episode never creates a watch."""
+
+    rating_key: str
+    series_key: str | None
+    season_key: str | None
+    library_key: str | None
+    series_tmdb_id: str | None
+    series_title: str
+    title: str
+    season_number: int
+    episode_number: int
+    duration_ms: int | None
+    air_date: date | None
+    added_at: datetime | None
+    thumbnail: str | None
+    summary: str
+    resolution: str
+    files: tuple[str, ...] = field(repr=False)
+
+    @property
+    def runtime(self):
+        """Round to the nearest minute for Yamtrack, keeping short episodes."""
+        return max(1, (self.duration_ms + 30000) // 60000) if self.duration_ms else None
+
+
+def _number(value, *, zero=False):
+    """Accept only bounded, non-negative Plex integers or decimal strings."""
+    if not re.fullmatch(r"[0-9]{1,18}", str(value)):
+        return None
+    number = int(value)
+    return number if zero or number else None
+
+
+def _key(value):
+    return str(number) if (number := _number(value)) else None
+
+
+def _text(value):
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _objects(value):
+    return (
+        [row for row in value if isinstance(row, dict)]
+        if isinstance(value, list)
+        else []
+    )
+
+
+def _unique_tmdb(ids):
+    values = {value for value in ids if value}
+    if len(values) > 1:
+        raise PlexError("Plex: conflicting TMDB series IDs.", permanent=True)
+    return next(iter(values), None)
+
+
+def _show_tmdb(show):
+    guids = [show.get("guid"), *(row.get("id") for row in _objects(show.get("Guid")))]
+    return _unique_tmdb(
+        _key(match[1])
+        for guid in guids
+        if (match := re.fullmatch(r"tmdb://([0-9]+)", _text(guid)))
+    )
+
+
+def _air_date(value):
+    try:
+        return date.fromisoformat(_text(value))
+    except ValueError:
+        return None
+
+
+def _added_at(value):
+    try:
+        return (
+            datetime.fromtimestamp(seconds, UTC)
+            if (seconds := _number(value))
+            else None
+        )
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
 class PlexLibraryClient:
-    """Resolve exactly one named library and request its file scan."""
+    """Use only the configured Plex server for all library operations."""
 
     def __init__(self):
         """Validate the server URL and owner token without connecting."""
@@ -133,6 +222,102 @@ class PlexLibraryClient:
                     return True
         return False
 
+    def _item(self, key, kind):
+        container, items = self._metadata(
+            self.request(
+                "GET",
+                f"/library/metadata/{key}",
+                params={"includeGuids": 1, "includeMedia": 1},
+            ),
+        )
+        if len(items) != 1 or str(items[0].get("ratingKey")) != key:
+            raise PlexError("Plex: missing or mismatched metadata.")
+        if items[0].get("type") != kind:
+            raise PlexError("Plex: unexpected library item type.", permanent=True)
+        return {"librarySectionID": container.get("librarySectionID"), **items[0]}
+
+    def episode(self, rating_key: str | int) -> PlexEpisode:
+        """Resolve an episode and its series without using the episode's TMDB ID."""
+        key = _key(rating_key)
+        if not key:
+            raise PlexError("Plex: invalid episode rating key.", permanent=True)
+        item = self._item(key, "episode")
+        season = _number(item.get("parentIndex"), zero=True)
+        number = _number(item.get("index"), zero=True)
+        if (
+            season is None
+            or season > MAX_SEASON
+            or number is None
+            or number > MAX_EPISODE
+        ):
+            raise PlexError("Plex: missing or invalid episode numbering.")
+
+        versions = _objects(item.get("Media"))
+        parts = [_objects(version.get("Part")) for version in versions]
+        files = tuple(
+            path
+            for group in parts
+            for part in group
+            if (path := _text(part.get("file")))
+        )
+        # A series folder tag is authoritative for manually numbered libraries.
+        tmdb = _unique_tmdb(
+            _key(ref)
+            for path in files
+            for ref in re.findall(
+                r"\{tmdb-([0-9]+)\}",
+                path.replace("\\", "/").rpartition("/")[0],
+                re.IGNORECASE,
+            )
+        )
+        series_key = _key(item.get("grandparentRatingKey"))
+        series_title = _text(item.get("grandparentTitle"))
+        series = item.get("Grandparent")
+        if not tmdb:
+            tmdb = _unique_tmdb(
+                (
+                    _show_tmdb(series) if isinstance(series, dict) else None,
+                    _show_tmdb({"guid": item.get("grandparentGuid")}),
+                ),
+            )
+        if not tmdb and series_key:
+            show = self._item(series_key, "show")
+            tmdb = _show_tmdb(show)
+            series_title = series_title or _text(show.get("title"))
+
+        # Versions are alternatives. Only sum parts within the same version.
+        duration = _number(item.get("duration"))
+        for version, group in zip(versions, parts, strict=True):
+            if duration:
+                break
+            duration = _number(version.get("duration"))
+            if not duration and group:
+                lengths = [_number(part.get("duration")) for part in group]
+                if all(lengths):
+                    duration = sum(lengths)
+
+        thumb = _text(item.get("thumb")).partition("?")[0]
+        if not re.fullmatch(rf"/library/metadata/{key}/thumb(?:/[0-9]+)?", thumb):
+            thumb = None
+        return PlexEpisode(
+            rating_key=key,
+            series_key=series_key,
+            season_key=_key(item.get("parentRatingKey")),
+            library_key=_key(item.get("librarySectionID")),
+            series_tmdb_id=tmdb,
+            series_title=series_title,
+            title=_text(item.get("title")),
+            season_number=season,
+            episode_number=number,
+            duration_ms=duration,
+            air_date=_air_date(item.get("originallyAvailableAt")),
+            added_at=_added_at(item.get("addedAt")),
+            thumbnail=thumb,
+            summary=_text(item.get("summary")),
+            resolution=_text(versions[0].get("videoResolution")) if versions else "",
+            files=files,
+        )
+
     def _matching_keys(self, items, video_id):
         found = set()
         for item in items:
@@ -197,7 +382,8 @@ class PlexLibraryClient:
         )
         if len(items) != 1 or not self.matches_video(items[0], video_id):
             raise PlexError(
-                "Plex: saved video no longer matches its YouTube ID.", permanent=True,
+                "Plex: saved video no longer matches its YouTube ID.",
+                permanent=True,
             )
         return items[0]
 
