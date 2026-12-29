@@ -1,8 +1,10 @@
 from django.urls import path
 
 from integrations import spotify, tubearchivist_views, views, youtube_watched_views
+from integrations.plex_thumbnails import thumbnail_view
 
 urlpatterns = [
+    path("plex/thumbnail/<uuid:version>.jpg", thumbnail_view, name="plex_thumbnail"),
     path("spotify/interval/", spotify.interval, name="spotify_interval"),
     path("spotify/import/", spotify.upload, name="spotify_import"),
     path("spotify/import/<uuid:job>/", spotify.progress, name="spotify_progress"),

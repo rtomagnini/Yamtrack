@@ -1,6 +1,26 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+
+
+class PlexEpisodeThumbnail(models.Model):
+    """Keep the current still separate from episode and watch queries."""
+
+    item = models.OneToOneField(
+        "app.Item",
+        related_name="plex_thumbnail",
+        on_delete=models.CASCADE,
+        primary_key=True,
+    )
+    version = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    source_hash = models.CharField(max_length=64)
+    jpeg = models.BinaryField()
+
+    def __str__(self):
+        """Identify the episode without loading its metadata."""
+        return f"Plex thumbnail for item {self.item_id}"
 
 
 class SpotifyListen(models.Model):

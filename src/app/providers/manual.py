@@ -1,3 +1,7 @@
+from django.conf import settings
+from django.db.models import F
+from django.urls import reverse
+
 from app import models
 from app.models import MediaTypes, Sources
 
@@ -117,7 +121,7 @@ def get_season_episodes(season):
         source=Sources.MANUAL.value,
         media_type=MediaTypes.EPISODE.value,
         season_number=season.season_number,
-    ).order_by("episode_number")
+    ).annotate(plex_version=F("plex_thumbnail__version")).order_by("episode_number")
 
 
 def episode(media_id, season_number, episode_number):
@@ -161,7 +165,7 @@ def process_episodes(season_metadata, episodes_in_db):
             "season_number": season_metadata["season_number"],
             "episode_number": episode_number,
             "air_date": episode["air_date"],
-            "runtime": episode["runtime"],
+            "runtime": episode.get("runtime"),
             "image": episode["image"],
             "title": episode["title"],
             "overview": "No synopsis available.",
@@ -172,6 +176,14 @@ def process_episodes(season_metadata, episodes_in_db):
     return episodes_metadata
 
 
+def _episode_image(episode):
+    """Prefer a custom image and never fetch thumbnail bytes for the list."""
+    version = getattr(episode, "plex_version", None)
+    if version and episode.image in ("", None, settings.IMG_NONE):
+        return reverse("plex_thumbnail", args=[version])
+    return episode.image
+
+
 def build_episodes_response(season_episodes):
     """Build the episodes response list."""
     return [
@@ -179,7 +191,7 @@ def build_episodes_response(season_episodes):
             "media_id": episode.media_id,
             "source": Sources.MANUAL.value,
             "title": episode.title,
-            "image": episode.image,
+            "image": _episode_image(episode),
             "episode_number": episode.episode_number,
             "air_date": episode.air_date,
             "runtime": episode.runtime,

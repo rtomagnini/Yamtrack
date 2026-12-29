@@ -1894,6 +1894,10 @@ class Season(Media):
             {},
         )
         fields = Item.episode_metadata_fields(metadata)
+        # A local Plex still is resolved dynamically by the manual provider.
+        # Copying its versioned URL would freeze it as a custom poster.
+        if self.item.source == Sources.MANUAL and (fields["image"] or "").startswith("/"):
+            fields["image"] = settings.IMG_NONE
 
         item, _ = Item.objects.get_or_create(
             media_id=self.item.media_id,

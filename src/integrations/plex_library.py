@@ -138,14 +138,18 @@ class PlexLibraryClient:
                 permanent=True,
             )
 
-    def request(self, method, path, *, params=None):
+    def request(self, method, path, *, params=None, image=False):
         """Keep credentials in headers and redact server and network errors."""
         try:
             options = {"params": params} if params is not None else {}
+            accept = "application/json"
+            if image:
+                options["stream"] = True
+                accept = "image/jpeg, image/png, image/webp"
             response = requests.request(
                 method,
                 f"{self.url}{path}",
-                headers={"X-Plex-Token": self.token, "Accept": "application/json"},
+                headers={"X-Plex-Token": self.token, "Accept": accept},
                 timeout=(5, 15),
                 allow_redirects=False,
                 **options,
@@ -153,6 +157,8 @@ class PlexLibraryClient:
         except requests.RequestException:
             raise PlexError("Plex: cannot connect to the server.") from None
         if response.status_code not in {200, 201, 202, 204}:
+            if image:
+                response.close()
             raise PlexError(
                 f"Plex returned HTTP {response.status_code}.",
                 permanent=response.status_code in {400, 401, 403, 404, 405}
