@@ -27,6 +27,23 @@ logger = logging.getLogger(__name__)
 ERROR_TITLE = "\n\n\n Couldn't import the following media: \n\n"
 
 
+@shared_task(bind=True, name="Import Plex library episode", max_retries=3)
+def import_plex_episode(self, user_id, rating_key, server_id=None):
+    """Allow Plex time to finish indexing and generating episode artwork."""
+    from integrations.plex_import import import_episode  # noqa: PLC0415
+    from integrations.plex_library import PlexError  # noqa: PLC0415
+
+    user = get_user_model().objects.filter(pk=user_id, is_active=True).first()
+    if not user:
+        return
+    try:
+        import_episode(user, rating_key, server_id)
+    except PlexError as exc:
+        logger.warning("Plex library episode %s: %s", rating_key, exc)
+        if not exc.permanent and self.request.retries < self.max_retries:
+            raise self.retry(exc=exc, countdown=30 * 2**self.request.retries) from exc
+
+
 @shared_task(name="Sync TubeArchivist deletion")
 def sync_tubearchivist_deletion(job_id):
     """Resume one durable TubeArchivist deletion."""

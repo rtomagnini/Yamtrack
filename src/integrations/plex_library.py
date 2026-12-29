@@ -168,6 +168,14 @@ class PlexLibraryClient:
             )
         return response
 
+    def matches_server(self, server_id):
+        """Plex rating keys are only unique within one server."""
+        try:
+            identity = self.request("GET", "/").json()["MediaContainer"]
+            return identity["machineIdentifier"] == server_id
+        except (ValueError, KeyError, TypeError):
+            raise PlexError("Plex: missing server identity.") from None
+
     def section(self, library_name):
         """Resolve exactly one library; never silently select another section."""
         response = self.request("GET", "/library/sections")

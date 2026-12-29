@@ -19,6 +19,9 @@ class PlexWebhookProcessor(BaseWebhookProcessor):
 
     def process_payload(self, payload, user):
         """Process the incoming Plex webhook payload."""
+        if payload.get("event") == "library.new":
+            self._library_added(payload, user)
+            return
         logger.debug("Received Plex webhook payload: %s", json.dumps(payload, indent=2))
         
         # Log essential info only
@@ -69,6 +72,33 @@ class PlexWebhookProcessor(BaseWebhookProcessor):
             return
 
         self._process_media(payload, user, ids)
+
+    def _library_added(self, payload, user):
+        """Queue catalog work separately from playback, including server events."""
+        from integrations.tasks import import_plex_episode  # noqa: PLC0415
+
+        metadata = payload.get("Metadata")
+        if not isinstance(metadata, dict) or metadata.get("type") != "episode":
+            return
+        key = str(metadata.get("ratingKey", ""))
+        if not (key.isascii() and key.isdigit() and len(key) <= 18 and int(key)):
+            return
+        account = payload.get("Account") or {}
+        server = payload.get("Server") or {}
+        if not isinstance(account, dict) or not isinstance(server, dict):
+            return
+        username = str(account.get("title") or "").strip().lower()
+        if username and not self._is_valid_user(username, user):
+            return
+        server_id = server.get("uuid")
+        if server_id is not None and not isinstance(server_id, str):
+            return
+        if not username and not server_id:
+            return
+        if not settings.PLEX_SERVER_URL or not settings.PLEX_TOKEN:
+            logger.warning("Skipping library.new: Plex API is not configured")
+            return
+        import_plex_episode.delay(user.pk, key, server_id)
 
     def _extract_youtube_id_from_guids(self, guids):
         """Try to extract a YouTube video id from Plex GUID entries.
