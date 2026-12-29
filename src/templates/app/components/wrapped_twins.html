@@ -1,0 +1,38 @@
+{% load l10n %}
+<section class="scene twins-story" data-wrapped-slide="Music">
+  <div class="twins-summary">
+    <p class="eyebrow">When your worlds overlap</p>
+    <h2>Your media twins</h2>
+    <div class="twins-meter">
+      <div class="twins-record" style="--share:{{ twins.share|unlocalize }}%">
+        <strong>{{ twins.share|floatformat:"-1" }}%</strong>
+      </div>
+      <div>
+        <b>{{ twins.time }}</b>
+        <p>with music out of {{ twins.eligible }} of logged gaming and reading time</p>
+      </div>
+    </div>
+    <div class="twins-split">
+      {% if twins.gaming %}<span>Gaming <b>{{ twins.gaming }}</b></span>{% endif %}
+      {% if twins.reading %}<span>Reading <b>{{ twins.reading }}</b></span>{% endif %}
+    </div>
+  </div>
+  {% if twins.picks %}
+    <ol class="twins-list">
+      {% for pick in twins.picks %}
+        <li class="twins-{{ pick.kind }}">
+          <div class="twins-art" aria-hidden="true">{{ pick.title|first|upper }}
+            {% if pick.image %}<img src="{{ pick.image }}" alt="" loading="lazy" decoding="async" @error="$el.hidden=true">{% endif %}
+          </div>
+          <div>
+            <small>{{ pick.label }}</small>
+            <strong>{{ pick.title }}</strong>
+            {% if pick.artist %}<span>{{ pick.artist }}</span>{% endif %}
+          </div>
+          <b>{{ pick.time }}</b>
+        </li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+  <p class="note">Estimated from timed manual sessions ending when logged and Spotify play times. Overlapping sessions count once in the total.</p>
+</section>

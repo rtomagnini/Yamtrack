@@ -228,6 +228,17 @@
     if (month) filters.unshift(label(month.selectedOptions[0]));
     const subtitle = filters.join(' · ') || label(visible('.eyebrow')[0]);
     const title = label(scene.querySelector('h2'));
+    if (scene.matches('.twins-story')) {
+      for (const row of visible('.twins-list li')) {
+        add(row, label(row.querySelector('strong')),
+          ['small', 'span', 'b'].map(tag => label(row.querySelector(tag))).filter(Boolean).join(' · '));
+      }
+      if (!favorites.length) {
+        for (const row of visible('.twins-split span')) add(row, label(row), 'With music');
+      }
+      return {...base, title, subtitle: 'Estimated overlap · ' +
+        label(scene.querySelector('.twins-meter b')) + ' · ' + label(scene.querySelector('.twins-record'))};
+    }
     if (scene.matches('.evolution-story')) {
       for (const row of visible('.evolution-grid li')) {
         const [before, now] = row.querySelectorAll('.evolution-pick');

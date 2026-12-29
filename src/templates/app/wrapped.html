@@ -316,6 +316,9 @@
             {% include "app/components/wrapped_habits.html" with habits=data.habits only %}
           {% endif %}
           {% if data.music %}{% include "app/components/wrapped_music.html" with music=data.music %}{% endif %}
+          {% if data.music.twins and not data.spotify_incomplete %}
+            {% include "app/components/wrapped_twins.html" with twins=data.music.twins only %}
+          {% endif %}
           {% if data.perfect_day %}
             {% include "app/components/wrapped_perfect_day.html" with day=data.perfect_day only %}
           {% endif %}

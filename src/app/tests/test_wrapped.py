@@ -1236,6 +1236,80 @@ def test_perfect_day_saved_with_local_session_and_full_totals(client, django_use
     page = client.get(reverse("wrapped_year", args=[2025]))
     assert b"Your perfect day" in page.content
     assert b"Your busiest day" in page.content
+    assert b"Your media twins" not in page.content
+
+
+def test_media_twins_intersect_plays_without_counting_gaps_or_duplicates(client, django_user_model, settings):
+    settings.TRACK_TIME = True
+    user = django_user_model.objects.create_user(username="twins")
+    other = django_user_model.objects.create_user(username="elsewhere")
+    start = datetime(2025, 6, 3, 12, tzinfo=MADRID)
+
+    def at(minutes):
+        return start + timedelta(minutes=minutes)
+
+    item = Item.objects.create(media_id="1", source="igdb", media_type="game", title="Game")
+    game = Game.objects.bulk_create([Game(user=user, item=item)])[0]
+    GameSession.objects.bulk_create([
+        GameSession(game=game, session_date=at(10), minutes=10),
+        GameSession(game=game, session_date=at(9), minutes=4),
+        GameSession(game=game, session_date=at(50), minutes=20, source="history"),
+    ])
+    book = Item.objects.create(media_id="2", source="manual", media_type="book", title="Book")
+    reading = Book.objects.bulk_create([Book(user=user, item=book)])[0]
+    BookSession.objects.create(book=reading, session_date=at(15), minutes=10)
+    for i, (owner, minute, played, length, api, artist) in enumerate([
+        (user, 0, 60, 60, False, "Before"),
+        (user, 3, 0, 240, True, "API"),
+        (user, 8, 120, 300, False, "Actual"),
+        (user, 8, 0, 120, True, "Duplicate"),
+        (user, 16, 180, 180, False, "Reader"),
+        (other, 6, 180, 180, False, "Unrelated"),
+        (user, 12, 0, 120, False, "Skipped"),
+    ]):
+        SpotifyListen.objects.create(
+            user=owner, ended_at=at(minute), title=f"Track {i}", artist=artist, fingerprint=str(i),
+            ms_played=played * 1000, duration_ms=length * 1000, from_api=api,
+        )
+    with timezone.override(MADRID):
+        recap = generate_wrapped(user, 2025)
+    listening = recap.data["music"]
+    assert listening["ms"] == 1020000  # Full lengths are unchanged, including simultaneous plays.
+    twins = listening["twins"]
+    assert (twins["time"], twins["eligible"], twins["share"]) == ("7 min 00 s", "15 min 00 s", 46.7)
+    assert (twins["gaming"], twins["reading"]) == ("5 min 00 s", "4 min 00 s")
+    assert [row["title"] for row in twins["picks"]] == ["Game", "API", "Track 2", "Track 4"]
+    assert [row["time"] for row in twins["picks"]] == ["5 min 00 s", "3 min 00 s", "2 min 00 s", "2 min 00 s"]
+    client.force_login(user)
+    assert b"Your media twins" in client.get(reverse("wrapped_year", args=[2025])).content
+
+
+@pytest.mark.parametrize("model", [Manga, Comic])
+def test_media_twins_clip_reading_at_year_boundary(model, django_user_model, settings):
+    from app.wrapped_twins import media_twins
+
+    settings.TRACK_TIME = True
+    user = django_user_model.objects.create_user(username="newyear")
+    item = Item.objects.create(media_id="1", source="manual", media_type=model.__name__.lower(), title="Reading")
+    media = model.objects.bulk_create([model(user=user, item=item)])[0]
+    stamp = CUTOFF + timedelta(minutes=2)
+    if model is Manga:
+        MangaSession.objects.create(manga=media, session_date=stamp, minutes=10, chapter_number=1)
+    else:
+        ComicSession.objects.create(comic=media, session_date=stamp, minutes=10)
+    SpotifyListen.objects.create(user=user, ended_at=stamp, title="Song", artist="Singer",
+                                 ms_played=240000, fingerprint="play")
+    rows = SpotifyListen.objects.filter(user=user)
+    with timezone.override(MADRID):
+        twins = media_twins(user, rows, CUTOFF, stamp + timedelta(seconds=1))
+        assert twins["share"] == 100
+        assert twins["reading"] == twins["eligible"] == "2 min 00 s"
+        assert not twins["gaming"]
+        rows.update(ms_played=59000)
+        assert media_twins(user, rows, CUTOFF, stamp + timedelta(seconds=1)) is None
+        rows.update(ms_played=240000)
+        settings.TRACK_TIME = False
+        assert media_twins(user, rows, CUTOFF, stamp + timedelta(seconds=1)) is None
 
 
 def test_spotlight_sampling_keeps_totals_and_hides_batch_times(settings):

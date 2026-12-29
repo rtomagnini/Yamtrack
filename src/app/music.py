@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from app.wrapped_evolution import compare_leaders
 from app.wrapped_obsessions import Peaks
+from app.wrapped_twins import media_twins
 from integrations.models import SpotifyListen
 
 TRACK_TIME = Coalesce(NullIf("duration_ms", 0), "ms_played")
@@ -491,6 +492,8 @@ def summary(user, start, end, *, annual=False, listening_sessions=None):
             if artists:
                 result["longest_session_artist"] = artists.most_common(1)[0][0]
         _annual_details(user, rows, start, end, result)
+        if twins := media_twins(user, rows, start, end):
+            result["twins"] = twins
     return result
 
 
