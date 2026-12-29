@@ -304,6 +304,9 @@
             {% include "app/components/wrapped_habits.html" with habits=data.habits only %}
           {% endif %}
           {% if data.music %}{% include "app/components/wrapped_music.html" with music=data.music %}{% endif %}
+          {% if data.eras %}
+            {% include "app/components/wrapped_eras.html" with eras=data.eras only %}
+          {% endif %}
           {% if monthly_chart %}
             {% include "app/components/wrapped_monthly.html" with chart=monthly_chart only %}
           {% else %}

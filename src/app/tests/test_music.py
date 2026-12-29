@@ -100,6 +100,10 @@ def test_annual_music_moments_use_local_dates_and_shared_track_identity(django_u
     assert result["obsessions"][0]["title"] == "Singer"
     assert result["obsessions"][0]["value"] == "13 plays"
     assert result["obsessions"][0]["dates"] == "Jan 5 – Jan 8"
+    assert [era["quarter"] for era in result["eras"]] == [1, 2, 3]
+    assert result["eras"][0]["leaders"][0]["title"] == "Singer"
+    assert result["eras"][0]["value"] == "14 min 00 s"
+    assert "quarter_artists" not in music_data
     assert music_data["plays"] == 16
     assert music_data["tracks"] == 11
     assert music_data["longest_session_plays"] == 10

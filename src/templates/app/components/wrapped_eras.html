@@ -1,0 +1,31 @@
+<section class="scene era-story" data-wrapped-slide="Memories">
+  <div>
+    <p class="eyebrow">Quarter by quarter</p>
+    <h2>Your eras</h2>
+  </div>
+  <ol class="era-grid">
+    {% for era in eras %}
+      <li class="era-panel era-q{{ era.quarter }}" data-kind="{{ era.kind }}">
+        <div class="era-fan" aria-hidden="true">
+          {% for leader in era.leaders %}
+            <div class="era-cover">
+              {{ leader.title|first|upper }}
+              {% if leader.image %}<img src="{{ leader.image }}" alt="" decoding="async" loading="lazy" @error="$el.hidden=true">{% endif %}
+            </div>
+          {% empty %}
+            <span>♫</span>
+          {% endfor %}
+        </div>
+        <div class="era-copy">
+          <small>{{ era.period }}</small>
+          <h3>{{ era.label }} era</h3>
+          {% if era.leaders %}
+            <strong title="{{ era.leaders.0.title }}">{{ era.leaders.0.title }}</strong>
+          {% endif %}
+          <p><b>{{ era.value }}</b> · {{ era.share }}% of {% if era.timed %}time{% else %}activities{% endif %}</p>
+        </div>
+      </li>
+    {% endfor %}
+  </ol>
+  <p class="note">Each quarter’s top category by time, or by activity count when no durations are available.</p>
+</section>

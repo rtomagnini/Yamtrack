@@ -205,6 +205,9 @@ def _track_rankings(rows, result, annual):
             }
         result["months"] = []
         monthly_artists = Counter()
+        quarter_times = defaultdict(Counter)
+        artist_names = {}
+        artist_uris = {}
         active_months = Counter()
         for month, records in groupby(grouped, key=lambda row: row["month"]):
             records = list(records)
@@ -213,6 +216,14 @@ def _track_rankings(rows, result, annual):
             for row in records:
                 if row["artist"]:
                     artists_ms[row["artist"]] += row["ms"]
+                    name = row["artist"].strip()
+                    if name:
+                        key = name.casefold()
+                        quarter = (month.month - 1) // 3
+                        quarter_times[quarter][key] += row["ms"]
+                        artist_names.setdefault(key, name)
+                        if row["uri"]:
+                            artist_uris.setdefault((quarter, key), row["uri"])
             monthly_artists.update(nsmallest(5, artists_ms, key=lambda a: (-artists_ms[a], a)))
             active_months.update(artists_ms.keys())
             result["months"].append({
@@ -220,6 +231,13 @@ def _track_rankings(rows, result, annual):
                 "time": duration(sum(row["ms"] for row in records)),
                 "artist": min(artists_ms, key=lambda a: (-artists_ms[a], a), default=""),
             })
+        result["quarter_artists"] = []
+        for quarter in range(4):
+            totals = quarter_times[quarter]
+            result["quarter_artists"].append([
+                {"name": artist_names[key], "art_uri": artist_uris.get((quarter, key))}
+                for key in nsmallest(3, totals, key=lambda k: (-totals[k], k))
+            ])
         result["regulars"] = [{"name": name, "months": count}
                               for name, count in active_months.most_common(3) if count > 1]
         if tracks:
@@ -302,6 +320,8 @@ def _annual_details(user, rows, start, end, result):
     from integrations.spotify import ranking_covers, recent_snapshot, track_covers
 
     rankings = result["rankings"]
+    artists = [artist for group in result["quarter_artists"] for artist in group]
+    rankings = {**rankings, "quarters": {"Artists": artists}}
     peak = (result.get("moments") or {}).get("artist_peak")
     if peak:
         # A peak artist may not be among the annual top five.

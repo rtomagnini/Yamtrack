@@ -244,6 +244,11 @@
       }
     }
     for (const row of visible('.wrap-highlight')) add(row, label(row.querySelector('b')), label(row));
+    for (const row of visible('.era-panel')) {
+      const leader = label(row.querySelector('strong'));
+      add(row, [label(row.querySelector('h3')), leader].filter(Boolean).join(' · '),
+        label(row.querySelector('small')) + ' · ' + label(row.querySelector('b')));
+    }
     for (const row of visible('.peak-grid li')) {
       add(row, label(row.querySelector('strong')),
         label(row.querySelector('b')) + ' · ' + label(row.querySelector('small')));
@@ -728,7 +733,7 @@
     const priorities = [
       '.highlights', '.time', '.show-run', '.channel-story', '.gaming-story',
       '.cinema-story.media-story', '.music-story.media-story', '.reading-story',
-      '.obsessions', '.persona-story', '.best-story', '.streak-story', '.show-chart',
+      '.obsessions', '.era-story', '.persona-story', '.best-story', '.streak-story', '.show-chart',
       '.sound-ranking', '.monthly-story', '.year-compare', '.spotlight-story'
     ];
     for (const selector of priorities) {

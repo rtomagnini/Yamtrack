@@ -30,6 +30,7 @@ from app.tasks import queue_annual_wrapped
 from app.views_wrapped import _card_favorites, _chapters, _monthly_chart, _time_breakdown
 from app.wrapped import generate_wrapped, recap_version
 from app.wrapped_comparison import annual_comparison, time_highlights
+from app.wrapped_eras import QuarterlyActivity
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_records import busiest_day, measures, personal_bests
 from app.wrapped_personality import personality
@@ -357,6 +358,20 @@ def test_tmdb_speed_record_requires_calendar_evidence(django_user_model, calenda
     assert {row["label"] for row in records} == expected
 
 
+def test_eras_compare_time_then_activity_and_skip_empty_quarters():
+    months = [{"minutes": {}, "activities": {}} for _ in range(12)]
+    months[2] = {"minutes": {"tv": 10}, "activities": {"tv": 3, "music": 1}}
+    months[3] = {"minutes": {"tv": 0}, "activities": {"tv": 2, "youtube": 3}}
+    months[9] = {"minutes": {"game": 30, "movie": 90}, "activities": {"game": 3, "movie": 1}}
+    music = {"monthly_ms": [0, 0, 600001] + [0] * 9}
+    eras = QuarterlyActivity().summary(None, months, music)
+    assert [(row["quarter"], row["kind"], row["share"]) for row in eras] == [
+        (1, "music", 50), (2, "youtube", 60), (4, "movie", 75),
+    ]
+    assert not eras[1]["timed"]
+    assert eras[1]["value"] == "3 activities"
+
+
 def test_peak_windows_cross_weeks_and_stop_before_day_eight():
     peaks = Peaks()
     start = datetime(2026, 1, 30, tzinfo=MADRID).date()
@@ -422,6 +437,8 @@ def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
     assert story["seasons"]["started"] == 3
     assert data["obsessions"][0]["value"] == "3 days in a row"
     assert data["obsessions"][0]["dates"] == "Jan 31 – Feb 2"
+    assert data["eras"][0]["kind"] == "tv"
+    assert data["eras"][0]["leaders"][0]["title"] == "Show 2"
     assert sum(len(row["starts"]) for row in story["seasons"]["calendar"]) == 3
     assert story["winner"]["title"] == "Show 1"
     assert story["seasons"]["finished"] == 1
@@ -447,6 +464,7 @@ def test_series_stories_cross_midnight_and_seasons(client, django_user_model):
     for text in (
         b"Your top shows",
         b"Your obsessions",
+        b"Your eras",
         b"Show of the year",
         b"Starts &amp; finishes",
         b"Just one more episode",
@@ -794,6 +812,7 @@ def test_game_comeback_and_session_records(client, django_user_model):
         data = generate_wrapped(user, 2026).data
     assert data["gaming"]["average"] == "30min"
     assert data["obsessions"][0]["value"] == "1h 30min"
+    assert data["eras"][0]["value"] == "1 h 30 min"
     assert data["gaming"]["trend"]["platforms"] == []
     assert data["gaming"]["days"] == 2
     assert [row["value"] for row in data["gaming"]["records"]] == [
@@ -871,6 +890,8 @@ def test_youtube_categories_count_replays_and_rank_channels(
     )
     gaming, other = recap.data["youtube_categories"]
     assert recap.data["obsessions"][0]["value"] == "8 views"
+    assert recap.data["eras"][0]["quarter"] == 4
+    assert recap.data["eras"][0]["leaders"][0]["title"] == "Channel"
     assert (
         gaming["label"],
         gaming["distinct"],

@@ -26,6 +26,7 @@ from app.providers.youtube import video_categories, video_id_from_thumbnail
 from app.series_identity import report_scope, series_report
 from app.statistics import get_consumption_querysets
 from app.wrapped_comparison import annual_comparison, time_highlights, time_kind
+from app.wrapped_eras import QuarterlyActivity
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_personality import personality
 from app.wrapped_origins import origins
@@ -184,7 +185,7 @@ def _youtube_breakdown(user, video_channels):
 
 
 @report_scope()
-def _build_summary(user, year, end, listening_sessions=()):
+def _build_summary(user, year, end, listening_sessions, quarters):
     reading_types = {
         ComicSession: ("comic", "Comic issues read", "issue"),
         MangaSession: ("manga", "Manga chapters read", "chapter"),
@@ -277,6 +278,7 @@ def _build_summary(user, year, end, listening_sessions=()):
 
         daily_formats[day].add(label)
         kind = time_kind(model, is_youtube)
+        quarters.add(day, kind, media.item, minutes)
         if kind in peaks:
             peaks[kind].add(media.item_id, day, minutes if kind == "game" else 1)
         daily_time[day][kind] += (minutes or 0) * 60000
@@ -495,9 +497,12 @@ def build_recap(user, year, stop):
     """Calculate all chapters without publishing or changing a saved recap."""
     start = music.midnight(date(year, 1, 1))
     listening_sessions = list(music.sessions(music.listens(user, start, stop)))
-    summary = _build_summary(user, year, stop, listening_sessions)
+    quarters = QuarterlyActivity()
+    summary = _build_summary(user, year, stop, listening_sessions, quarters)
     listening = music.summary(user, start, stop, annual=True, listening_sessions=listening_sessions)
+    summary["eras"] = quarters.summary(user, summary["months"], listening)
     if listening:
+        listening.pop("quarter_artists", None)
         if peak := (listening.get("moments") or {}).pop("artist_peak", None):
             summary["obsessions"].append(peak)
         summary["music"] = listening
