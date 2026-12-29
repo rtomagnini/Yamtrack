@@ -1,0 +1,9 @@
+{% load l10n %}
+<div class="evolution-pick">
+  <div aria-hidden="true">{{ pick.title|first|upper }}
+    {% if pick.image %}<img src="{{ pick.image }}" alt="" loading="lazy" decoding="async" @error="$el.hidden=true">{% endif %}
+  </div>
+  <small>{{ year|unlocalize }}{% if pick.tied %} · tied{% endif %}</small>
+  <strong>{{ pick.title }}</strong>
+  <b>{{ pick.value }}</b>
+</div>

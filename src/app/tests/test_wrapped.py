@@ -31,6 +31,7 @@ from app.views_wrapped import _card_favorites, _chapters, _discovery_chapter, _m
 from app.wrapped import generate_wrapped, recap_version
 from app.wrapped_comparison import annual_comparison, time_highlights
 from app.wrapped_eras import QuarterlyActivity
+from app.wrapped_evolution import compare_leaders
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
 from app.wrapped_records import busiest_day, measures, perfect_day, personal_bests
 from app.wrapped_personality import personality
@@ -132,6 +133,11 @@ def test_comparison_uses_same_local_cutoff_and_units(client, django_user_model):
     assert comparison["time"]["growth"] == "Games"
     assert comparison["time"]["gain"] == "30 min 00 s"
     assert comparison["through"] == "Jul 09, 15:30"
+    game_row, = comparison["evolution"]
+    assert game_row["retained"]
+    assert game_row["before"]["value"] == "1h 00min"
+    assert game_row["now"]["value"] == "1h 30min"
+    assert game_row["growth"] == {"title": "Game", "gain": "30min"}
     film, gaming, issues = comparison["rows"]
     assert film["change"] == "New"
     assert (gaming["before"], gaming["now"], gaming["change"]) == (
@@ -143,7 +149,24 @@ def test_comparison_uses_same_local_cutoff_and_units(client, django_user_model):
     client.force_login(user)
     response = client.get(reverse("wrapped_year", args=[2026]))
     assert b"Year over year" in response.content
+    assert b"Your evolution" in response.content
+    assert b"Still #1" in response.content
     assert b"+50%" in response.content
+
+
+def test_evolution_marks_ties_and_compares_only_returning_picks():
+    def describe(key):
+        return {"title": key}
+
+    before = {"a": 12, "b": 10, "c": 2}
+    now = {"a": 12, "b": 16, "c": 13, "d": 16}
+    row = compare_leaders("tv", "TV shows", before, now, describe, str)
+    assert row["before"] == {"title": "a", "value": "12", "tied": False}
+    assert row["now"] == {"title": "b", "value": "16", "tied": True}
+    assert not row["retained"]
+    assert row["growth"] == {"title": "c", "gain": "11"}
+    assert compare_leaders("tv", "TV shows", {}, now, describe, str) is None
+    assert "growth" not in compare_leaders("tv", "TV shows", before, {"d": 9}, describe, str)
 
 
 def test_comparison_on_leap_day_excludes_march(django_user_model):
@@ -1034,7 +1057,11 @@ def test_discoveries_use_local_history_and_linked_shows(client, django_user_mode
         season_item = Item.objects.create(media_type="season", season_number=1, **fields)
         season = Season.objects.bulk_create([Season(user=user, related_tv=show, item=season_item)])[0]
         episode = Item.objects.create(media_type="episode", season_number=1, episode_number=1, **fields)
-        Episode.objects.bulk_create([Episode(related_season=season, item=episode, end_date=start + timedelta(days=day))])
+        offsets = {"42": [-3, -2, -1], "88": [1, 3, 4, 5]}.get(key, [day])
+        Episode.objects.bulk_create([
+            Episode(related_season=season, item=episode, end_date=start + timedelta(days=offset))
+            for offset in offsets
+        ])
     game_item = Item.objects.create(media_type="game", source="igdb", media_id="1", title="Game")
     mine, theirs = Game.objects.bulk_create([Game(user=u, item=game_item) for u in (user, other)])
     GameSession.objects.bulk_create([
@@ -1049,6 +1076,9 @@ def test_discoveries_use_local_history_and_linked_shows(client, django_user_mode
     assert (story["new"], story["returning"], story["share"]) == (2, 1, 66.7)
     assert [row["title"] for row in story["picks"]] == ["Show 99", "Game"]
     assert b"Your discoveries" in page.content
+    show_row, = page.context["evolution"]
+    assert show_row["retained"]
+    assert show_row["growth"]["gain"] == "1 episode"
 
 
 def test_channel_discoveries_and_rankings_use_different_metrics(django_user_model):

@@ -9,16 +9,19 @@ from django.db.models.functions import TruncDate
 
 from app.helpers import minutes_to_hhmm
 from app import music
-from app.metadata import runtime_expression
+from app.metadata import display_metadata, runtime_expression
 from app.models import (
     BookSession,
     ComicSession,
     Episode,
     GameSession,
+    Item,
     MangaSession,
     Movie,
 )
+from app.series_identity import series_report
 from app.statistics import get_consumption_querysets
+from app.wrapped_evolution import compare_leaders
 
 MIN_ACTIVE_DAYS = 3
 FORMATS = {"tv": "TV shows", "movie": "Movies", "youtube": "YouTube",
@@ -97,7 +100,7 @@ METRICS = {
 }
 
 
-def _previous_period(user, end):
+def _previous_period(user, end, rankings=None):
     through = end - timedelta(microseconds=1)
     start = end.replace(
         year=through.year - 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0,
@@ -121,9 +124,14 @@ def _previous_period(user, end):
         if model is Episode:
             rows = rows.filter(item__isnull=False)
             group = ("item__source",)
+            if rankings is not None:
+                rows = rows.annotate(show_key=series_report(user).title("item_id"))
+                group += ("show_key", "related_season__item_id")
         measure = Count("pk")
         if model is GameSession:
             measure = Sum("minutes")
+            if rankings is not None:
+                group = ("game__item_id",)
         elif model is ComicSession:
             measure = Sum("issues_read")
         daily = rows.order_by().values(*group, day=TruncDate(field))
@@ -132,6 +140,12 @@ def _previous_period(user, end):
             dates.add(row["day"])
             key = "youtube" if row.get("item__source") == "youtube" else model
             totals[key] += row["total"] or 0
+            if rankings is not None:
+                if model is Episode:
+                    category = "channel" if key == "youtube" else "series"
+                    rankings[category][row["show_key"] or row["related_season__item_id"]] += row["total"]
+                elif model is GameSession:
+                    rankings["game"][row["game__item_id"]] += row["total"] or 0
             durations[time_kind(model, key == "youtube")] += (row["elapsed"] or 0) * 60000
     return totals, len(dates), durations
 
@@ -163,11 +177,34 @@ def _row(label, before, now, *, duration=False):
     }
 
 
-def annual_comparison(user, end, current, active_days, daily=None):
+def _leader_changes(user, previous, current):
+    # Resolve only the winners, never the full historical catalog.
+    picks = {}
+
+    def describe(pk):
+        if pk not in picks:
+            item = display_metadata(Item.objects.get(pk=pk), user)
+            picks[pk] = {"title": item.title, "image": item.image}
+        return picks[pk]
+
+    rows = []
+    for key, kind, label, display in (
+        ("series", "tv", "TV shows", lambda n: f"{n:,} episode" + ("s" if n != 1 else "")),
+        ("channel", "youtube", "YouTube", lambda n: f"{n:,} video" + ("s" if n != 1 else "")),
+        ("game", "game", "Games", minutes_to_hhmm),
+    ):
+        row = compare_leaders(kind, label, previous[key], current[key], describe, display)
+        if row:
+            rows.append(row)
+    return rows
+
+
+def annual_comparison(user, end, current, active_days, daily=None, *, rankings=None):
     """Reuse current totals and fetch only grouped numbers for the previous year."""
     if active_days < MIN_ACTIVE_DAYS:
         return None
-    previous, previous_days, durations = _previous_period(user, end)
+    prior = defaultdict(Counter) if rankings is not None else None
+    previous, previous_days, durations = _previous_period(user, end, prior)
     if previous_days < MIN_ACTIVE_DAYS:
         return None
     rows = []
@@ -183,6 +220,7 @@ def annual_comparison(user, end, current, active_days, daily=None):
         return None
     return {
         "previous_year": through.year - 1,
+        "evolution": _leader_changes(user, prior, rankings) if rankings is not None else [],
         "time": _time_change(durations, daily, compare_music) if daily else None,
         "previous_days": previous_days,
         "through": through.strftime(

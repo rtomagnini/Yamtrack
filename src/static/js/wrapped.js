@@ -228,6 +228,16 @@
     if (month) filters.unshift(label(month.selectedOptions[0]));
     const subtitle = filters.join(' · ') || label(visible('.eyebrow')[0]);
     const title = label(scene.querySelector('h2'));
+    if (scene.matches('.evolution-story')) {
+      for (const row of visible('.evolution-grid li')) {
+        const [before, now] = row.querySelectorAll('.evolution-pick');
+        const names = [before, now].map(pick => label(pick.querySelector('strong')));
+        const values = [before, now].map(pick => label(pick.querySelector('b')));
+        add(now, names[0] === names[1] ? names[1] : names.join(' → '),
+          label(row.querySelector('h3')) + ' · ' + values.join(' → ') + ' · ' + label(row.querySelector('.evolution-heading span')));
+      }
+      return {...base, title, subtitle};
+    }
     if (scene.matches('.discovery-story')) {
       for (const row of visible('.discovery-grid li')) {
         add(row, label(row.querySelector('strong')),
@@ -799,7 +809,7 @@
 
   function chapterSeconds(slide) {
     if (slide.matches('.opening,.finale')) return 6;
-    if (slide.matches('.year-compare,.monthly-story,.sound-months,.era-story,.perfect-day') ||
+    if (slide.matches('.year-compare,.evolution-story,.monthly-story,.sound-months,.era-story,.perfect-day') ||
         slide.querySelector('table,.wrap-playlist,.atlas-lists,li:nth-child(8)')) return 15;
     if (slide.querySelector('li:nth-child(4),.show-switch,.music-tabs,details,dl > div:nth-child(4)')) return 12;
     return slide.matches('.persona-story,.streak-story,.sound-artist,.sound-card') ? 8 : 10;
@@ -822,7 +832,7 @@
     const priorities = [
       '.highlights', '.time', '.show-run', '.channel-story', '.gaming-story',
       '.cinema-story.media-story', '.music-story.media-story', '.reading-story',
-      '.discovery-story', '.obsessions', '.perfect-day', '.era-story', '.persona-story', '.best-story', '.streak-story', '.show-chart',
+      '.discovery-story', '.evolution-story', '.obsessions', '.perfect-day', '.era-story', '.persona-story', '.best-story', '.streak-story', '.show-chart',
       '.sound-ranking', '.monthly-story', '.year-compare', '.spotlight-story'
     ];
     for (const selector of priorities) {

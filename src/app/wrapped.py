@@ -434,7 +434,7 @@ def _build_summary(user, year, end, listening_sessions, quarters):
         "gaming": gaming,
         "reading_days": len(reading_dates),
         "reading_records": reading_records,
-        "comparison": annual_comparison(user, end, comparison_totals, len(days), daily_time),
+        "comparison": annual_comparison(user, end, comparison_totals, len(days), daily_time, rankings=rankings),
         "time_highlights": time_highlights(daily_time, end),
         "habits": build_habits(
             timestamps, longest_streak, len(series.get("marathons", []))

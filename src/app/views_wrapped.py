@@ -137,6 +137,17 @@ def _share_card(data, year, breakdown):
     }
 
 
+def _evolution_chapter(data):
+    comparison = data.get("comparison") or {}
+    if not comparison:
+        return []
+    rows = list(comparison.get("evolution", []))
+    artists = (data.get("music") or {}).get("artist_evolution")
+    if artists and not data.get("spotify_incomplete"):
+        rows.append(artists)
+    return rows
+
+
 def _discovery_chapter(data):
     """Combine saved counts so a music-only refresh also updates the chapter."""
     groups = list(data.get("discoveries", []))
@@ -386,6 +397,7 @@ def render_recap(request, recap, year, *, archive=None, review=None):
             "data": data,
             "share_card": _share_card(data, year, breakdown),
             "discoveries": _discovery_chapter(data),
+            "evolution": _evolution_chapter(data),
             "opening_title": _opening_title(data),
             "youtube_categories": youtube_categories_by_time(data.get("youtube_categories") or []),
             **_chapters(data),

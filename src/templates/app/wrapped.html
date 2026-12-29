@@ -307,6 +307,9 @@
             {% include "app/components/wrapped_rhythm.html" with peak=data.time_highlights split=data.habits.split only %}
           {% endif %}
           {% if data.comparison %}
+            {% if evolution %}
+              {% include "app/components/wrapped_evolution.html" with rows=evolution comparison=data.comparison year=year only %}
+            {% endif %}
             {% include "app/components/wrapped_comparison.html" with comparison=data.comparison year=year days=data.active_days only %}
           {% endif %}
           {% if data.habits.hours and data.habits.peak_hour and data.habits.peak_count %}

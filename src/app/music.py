@@ -15,6 +15,7 @@ from django.db.models import Count, Max, Min, Q, Sum
 from django.db.models.functions import Coalesce, ExtractHour, NullIf, TruncDate, TruncMonth
 from django.utils import timezone
 
+from app.wrapped_evolution import compare_leaders
 from app.wrapped_obsessions import Peaks
 from integrations.models import SpotifyListen
 
@@ -323,7 +324,15 @@ def _annual_details(user, rows, start, end, result):
     artists = [artist for group in result["quarter_artists"] for artist in group]
     rankings = {**rankings, "quarters": {"Artists": artists}}
     comparable = comparable_periods(user, start, end)
-    discovery = _artist_discoveries(user, rows, start, result) if comparable else None
+    discovery = None
+    if comparable:
+        previous = listens(user, start - relativedelta(years=1), end - relativedelta(years=1))
+        discovery = _artist_changes(user, rows, previous, start, result)
+    evolution = result.get("artist_evolution")
+    if evolution:
+        portraits = [{"name": evolution[key]["title"], "art_uri": evolution[key].pop("art_uri")}
+                     for key in ("before", "now")]
+        rankings["evolution"] = {"Artists": portraits}
     if discovery:
         rankings["discoveries"] = {"Artists": [discovery]}
     peak = (result.get("moments") or {}).get("artist_peak")
@@ -332,6 +341,9 @@ def _annual_details(user, rows, start, end, result):
         portrait = {"name": peak["title"]}
         rankings = {**rankings, "peak": {"Artists": [portrait]}}
     ranking_covers(user, rankings, recent_snapshot(user))
+    if evolution:
+        for key, portrait_row in zip(("before", "now"), portraits, strict=True):
+            evolution[key]["image"] = portrait_row.get("cover") or ""
     if discovery:
         result["artist_discovery"].update(title=discovery["name"], image=discovery.get("cover") or "")
     if peak:
@@ -360,7 +372,6 @@ def _annual_details(user, rows, start, end, result):
 
     if not comparable:
         return
-    previous = listens(user, start - relativedelta(years=1), end - relativedelta(years=1))
     totals = previous.aggregate(ms=Sum(TRACK_TIME), plays=Count("pk"))
     if totals["plays"]:
         result["previous"] = {
@@ -372,15 +383,9 @@ def _annual_details(user, rows, start, end, result):
         }
 
 
-def _artist_discoveries(user, rows, start, result):
+def _artist_totals(rows, names, uris):
     """Combine case and whitespace variants before counting and ranking artist credits."""
-    known = {name.strip().casefold() for name in listens(user, end=start).exclude(artist="")
-             .order_by().values_list("artist", flat=True).distinct().iterator() if name.strip()}
-    if not known:
-        return None
     totals = Counter()
-    names = {}
-    uris = {}
     artists = rows.exclude(artist="").values("artist").annotate(ms=Sum(TRACK_TIME), art=Max("uri"))
     for row in artists.order_by("artist").iterator():
         name = row["artist"].strip()
@@ -390,6 +395,24 @@ def _artist_discoveries(user, rows, start, result):
             names.setdefault(key, name)
             if row["art"]:
                 uris.setdefault(key, row["art"])
+    return totals
+
+
+def _artist_changes(user, rows, previous, start, result):
+    names, uris = {}, {}
+    totals = _artist_totals(rows, names, uris)
+    prior = _artist_totals(previous, names, uris)
+
+    def describe(key):
+        return {"title": names[key], "art_uri": uris.get(key)}
+
+    evolution = compare_leaders("music", "Artists", prior, totals, describe, duration)
+    if evolution:
+        result["artist_evolution"] = evolution
+    known = {name.strip().casefold() for name in listens(user, end=start).exclude(artist="")
+             .order_by().values_list("artist", flat=True).distinct().iterator() if name.strip()}
+    if not known:
+        return None
     fresh = totals.keys() - known
     leaders = nsmallest(3, fresh, key=lambda key: (-totals[key], key))
     result["discoveries"] = [{"name": names[key], "time": duration(totals[key])} for key in leaders]

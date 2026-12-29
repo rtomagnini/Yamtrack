@@ -1,0 +1,26 @@
+{% load l10n %}
+<section class="scene evolution-story" data-wrapped-slide="Insights">
+  <div>
+    <p class="eyebrow">Your favorites · {{ comparison.previous_year|unlocalize }} → {{ year|unlocalize }}</p>
+    <h2>Your evolution</h2>
+  </div>
+  <ul class="evolution-grid">
+    {% for row in rows %}
+      <li class="evolution-{{ row.kind }}">
+        <div class="evolution-heading">
+          <h3>{{ row.label }}</h3>
+          <span{% if row.retained %} class="retained"{% endif %}>{% if row.now.tied %}Joint leader{% elif row.retained %}Still #1{% elif row.before.tied %}Now #1{% else %}New #1{% endif %}</span>
+        </div>
+        <div class="evolution-pair">
+          {% include "app/components/wrapped_evolution_pick.html" with pick=row.before year=comparison.previous_year only %}
+          <span aria-hidden="true">→</span>
+          {% include "app/components/wrapped_evolution_pick.html" with pick=row.now year=year only %}
+        </div>
+        {% if row.growth %}
+          <p class="evolution-gain">Biggest gain · <strong>{{ row.growth.title }}</strong> <b>+{{ row.growth.gain }}</b></p>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  <p class="note">Jan 1 to {{ comparison.through }} in both years. Gains compare returning titles and artists only.</p>
+</section>
