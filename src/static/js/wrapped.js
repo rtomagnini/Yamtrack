@@ -692,6 +692,35 @@
     Library: 'M3 4h4v16H3zM9 4h4v16H9zM15 5l4-1 3 15-4 1z'
   };
 
+  function expressChapters(slides) {
+    if (slides.length <= 10) return [];
+    const limit = Math.min(12, Math.max(10, Math.ceil(slides.length / 2)));
+    const picks = new Set([0, slides.length - 1]);
+    // Reserve room for different formats before adding more detail from any one.
+    const priorities = [
+      '.highlights', '.time', '.show-run', '.channel-story', '.gaming-story',
+      '.cinema-story.media-story', '.music-story.media-story', '.reading-story',
+      '.persona-story', '.best-story', '.streak-story', '.show-chart',
+      '.sound-ranking', '.monthly-story', '.year-compare', '.spotlight-story'
+    ];
+    for (const selector of priorities) {
+      if (picks.size >= limit) break;
+      const i = slides.findIndex(slide => slide.matches(selector));
+      if (i !== -1) picks.add(i);
+    }
+    // Sparse and older recaps can have different chapters. Fill whole categories first.
+    const covered = new Set([...picks].map(i => slides[i].dataset.wrappedSlide));
+    for (let i = 1; i < slides.length - 1 && picks.size < limit; i++) {
+      const category = slides[i].dataset.wrappedSlide;
+      if (!covered.has(category)) {
+        picks.add(i);
+        covered.add(category);
+      }
+    }
+    for (let i = 1; i < slides.length - 1 && picks.size < limit; i++) picks.add(i);
+    return [...picks].sort((a, b) => a - b);
+  }
+
   function celebrate(slide) {
     if (!slide.querySelector('.best-total') || slide.dataset.celebrated ||
         matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off') return;
@@ -722,6 +751,7 @@
     init() {
       this.story = this.$el;
       this.slides = Array.from(this.story.querySelectorAll('[data-wrapped-slide]'));
+      this.expressChapters = expressChapters(this.slides);
       this.chapters = this.slides.map(slide => ({
         category: slide.dataset.wrappedSlide,
         title: this.heading(slide),
@@ -743,9 +773,10 @@
       }
       this.show(0);
     },
-    chapters: [], presenting: false,
+    chapters: [], presenting: false, express: false, expressChapters: [],
     playing: false, timer: null, groups: [], category: '',
     get sequence() {
+      if (this.express) return this.expressChapters;
       return this.chapters.flatMap((c, i) => !this.category || c.category === this.category ? [i] : []);
     },
     get step() { return this.sequence.indexOf(this.index); },
@@ -768,8 +799,15 @@
         this.show(this.sequence[this.step + 1], true);
       }, 10000);
     },
+    startExpress() {
+      this.$refs.chapters.close();
+      this.category = '';
+      this.express = true;
+      this.show(this.expressChapters[1]);
+    },
     choose(position, category = '') {
       this.$refs.chapters.close();
+      this.express = false;
       this.category = category;
       this.show(position);
       if (category) this.play();
@@ -814,7 +852,7 @@
       countUp(this.slides[position]);
       celebrate(current);
       if (!changed) return;
-      if (this.storageKey) {
+      if (this.storageKey && !this.express && position !== 0) {
         this.savePosition();
         this.resume = position > 0 && position < this.slides.length - 1 ? position : null;
         try {

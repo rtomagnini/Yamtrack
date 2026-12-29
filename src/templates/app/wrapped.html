@@ -101,8 +101,8 @@
             </svg>
           </button>
         </nav>
-        <button type="button" x-cloak x-show="category" class="wrap-all" @click="pause(); category = ''">
-          ← All chapters · <span x-text="category"></span>
+        <button type="button" x-cloak x-show="category || express" class="wrap-all" @click="choose(index)">
+          ← All chapters · <span x-text="express ? 'Wrapped Express' : category"></span>
         </button>
         <dialog class="wrap-index wrap-export" x-ref="export" aria-labelledby="export-heading"
                 @click.self="$el.close()" @close="exporting = false">
@@ -124,6 +124,9 @@
             <header><h2 id="wrap-index-title">Chapters</h2>
               <button type="button" aria-label="Close chapters" @click="$refs.chapters.close()">×</button>
             </header>
+            <button type="button" class="wrap-all" x-show="expressChapters.length && !express" @click="startExpress()">
+              Wrapped Express · <span x-text="expressChapters.length"></span> chapters →
+            </button>
             <template x-for="group in groups" :key="group.category">
               <section :data-palette="group.category">
                 <div class="chapter-group">
@@ -172,11 +175,17 @@
             <div class="intro-footer">
               <p><b data-count>{{ data.activity_count|intcomma }}</b> activit{{ data.activity_count|pluralize:"y,ies" }} across <b data-count>{{ data.active_days }}</b> day{{ data.active_days|pluralize }}</p>
               <div class="intro-actions" x-cloak>
-                <button class="wrap-action" type="button" x-show="resume !== null" @click="show(resume)">
+                <button class="wrap-action" type="button" x-show="resume !== null" @click="choose(resume)">
                   <span x-text="resume === null ? '' : 'Continue · ' + slides[resume].dataset.wrappedSlide"></span> →
                 </button>
-                <button class="wrap-action" type="button" :class="{restart: resume !== null}" @click="show(1)">
-                  <span x-text="resume === null ? 'Explore your year →' : 'Start over'">Explore your year →</span>
+                <button class="wrap-action" type="button" :class="{restart: resume !== null}" @click="choose(1)">
+                  <span x-text="resume !== null ? 'Start over' : expressChapters.length ? 'Full experience' : 'Explore your year →'">Explore your year →</span>
+                  <small x-show="expressChapters.length" x-text="slides.length + ' chapters'"></small>
+                </button>
+                <button class="wrap-action wrap-express" type="button" x-show="expressChapters.length" @click="startExpress()">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 5v14l10-7zm10 0v14l10-7z"/></svg>
+                  <span>Wrapped Express</span>
+                  <small x-text="expressChapters.length + ' chapters'"></small>
                 </button>
               </div>
             </div>
