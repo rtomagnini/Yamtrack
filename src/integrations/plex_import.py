@@ -23,7 +23,6 @@ def active_shows(user):
     ).exclude(status__in=BLOCKED)
 
 
-@transaction.atomic
 def _catalog_item(user, episode):
     ref = episode.series_tmdb_id
     selected = set(active_shows(user).values_list("pk", flat=True))
@@ -36,6 +35,14 @@ def _catalog_item(user, episode):
         logger.info("Plex TMDB %s: %s eligible manual series", ref, len(matches))
         return None
     show = next(iter(matches.values()))
+    result = save_episode(user, show, episode)
+    return result[0] if result else None
+
+
+@transaction.atomic
+def save_episode(user, show, episode):
+    """Save a matched episode, rechecking ownership and tracking status."""
+    ref = episode.series_tmdb_id
     eligible = TV.objects.select_for_update().exclude(status__in=BLOCKED)
     if not eligible.filter(pk=show.pk, user=user, item=show.item).exists():
         return None
@@ -65,9 +72,9 @@ def _catalog_item(user, episode):
             "air_date": episode.air_date,
         },
     )
+    changes = {}
     if not created:
         # Keep manual corrections, even on redelivery of the same notification.
-        changes = {}
         if not item.runtime and episode.runtime:
             changes["runtime"] = episode.runtime
         if not item.air_date and episode.air_date:
@@ -86,7 +93,7 @@ def _catalog_item(user, episode):
         episode.season_number,
         episode.episode_number,
     )
-    return item
+    return item, created, bool(changes)
 
 
 def import_episode(user, rating_key, server_id=None):

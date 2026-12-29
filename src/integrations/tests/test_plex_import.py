@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 import requests
+from django.core.cache import cache
 from django.urls import reverse
 from PIL import Image
 
@@ -139,7 +140,8 @@ def test_opt_in_and_pause(client, owner):
     post(client)
     assert Item.objects.get(media_type="episode").media_id == other.item.media_id
     assert not Item.objects.filter(
-        media_type="season", media_id=show.item.media_id,
+        media_type="season",
+        media_id=show.item.media_id,
     ).exists()
     client.post(url, {"shows": [other.pk]})
     prefs.refresh_from_db()
@@ -281,3 +283,124 @@ def test_indexing_retry(owner, plex):
     import_plex_episode(owner.pk, "114269")
     assert Item.objects.filter(media_type="episode").count() == 1
     assert PlexEpisodeThumbnail.objects.count() == 1
+
+
+@pytest.fixture
+def sync_url(client, owner):
+    cache.clear()
+    client.force_login(owner)
+    yield reverse("plex_sync")
+    cache.clear()
+
+
+def test_backfill(client, owner, sync_url, plex):
+    show = track(owner)
+    track(owner, key="2", ref="123")
+    PlexImportSettings.objects.filter(user=owner).update(enabled=False)
+    assert b"Sync from Plex" in client.get(reverse("integrations")).content
+    with patch(
+        "integrations.plex_library.PlexLibraryClient.request", autospec=True,
+    ) as request:
+
+        def page(api, method, path, **kwargs):
+            if path.endswith("/thumb/123"):
+                return requests.request(
+                    method, api.url + path, allow_redirects=False, timeout=5,
+                )
+            if path == "/library/sections":
+                body = {
+                    "Directory": [
+                        {"type": "movie", "key": "1"},
+                        {"type": "show", "key": "4"},
+                    ],
+                }
+            else:
+                assert path == "/library/sections/4/all"
+                params = kwargs["params"]
+                if params["type"] == 2:
+                    body = {
+                        "Metadata": [
+                            {"ratingKey": "5", "Guid": [{"id": "tmdb://6809"}]},
+                        ],
+                    }
+                elif not params["X-Plex-Container-Start"]:
+                    body = {"totalSize": 4, "Metadata": [plex]}
+                else:
+                    assert params["X-Plex-Container-Start"] == 1
+                    second = dict(
+                        plex,
+                        ratingKey="8",
+                        index=58,
+                        grandparentRatingKey="5",
+                        Media=[],
+                    )
+                    other = dict(
+                        plex,
+                        ratingKey="9",
+                        index=59,
+                        grandparentGuid="tmdb://123",
+                        Media=[],
+                    )
+                    body = {
+                        "totalSize": 4,
+                        "Metadata": [second, other, dict(plex, ratingKey="10")],
+                    }
+            response = requests.Response()
+            response.raw = BytesIO(json.dumps({"MediaContainer": body}).encode())
+            return response
+
+        request.side_effect = page
+        data = {"shows": [show.pk]}
+        result = client.post(sync_url, data, HTTP_HX_REQUEST="true")
+        assert b"2 added" in result.content
+        assert b"Sync complete" in client.get(sync_url).content
+        assert PlexEpisodeThumbnail.objects.count() == 1
+        assert not PlexImportSettings.objects.get(user=owner).enabled
+        assert not Episode.objects.exists()
+        assert not Season.objects.exists()
+        assert Item.objects.filter(media_type="episode").count() == 2
+        assert not Item.objects.filter(media_id="2", media_type="episode").exists()
+        assert (
+            b"2 unchanged"
+            in client.post(sync_url, data, HTTP_HX_REQUEST="true").content
+        )
+        Item.objects.filter(media_type="episode", episode_number=57).update(
+            runtime=None,
+        )
+        assert (
+            b"1 updated" in client.post(sync_url, data, HTTP_HX_REQUEST="true").content
+        )
+
+
+def test_sync_access_and_lock(client, owner, sync_url, django_user_model):
+    other = django_user_model.objects.create_user(username="other")
+    foreign = track(other, key="2")
+    show = track(owner)
+    with patch("integrations.tasks.sync_plex_library.delay") as queue:
+        for choices in ([], [foreign.pk], ["invalid"]):
+            assert (
+                b"alert"
+                in client.post(
+                    sync_url, {"shows": choices}, HTTP_HX_REQUEST="true",
+                ).content
+            )
+        queue.assert_not_called()
+        for _ in range(2):
+            assert client.post(sync_url, {"shows": [show.pk]}).status_code == 302
+        queue.assert_called_once()
+        assert b"Queued" in client.get(sync_url).content
+        client.force_login(other)
+        assert b"Queued" not in client.get(sync_url).content
+
+
+def test_sync_failure_is_redacted(client, owner, sync_url):
+    show = track(owner)
+    with patch(
+        "integrations.plex_library.requests.request",
+        side_effect=requests.Timeout("secret"),
+    ):
+        client.post(sync_url, {"shows": [show.pk]})
+    result = client.get(sync_url)
+    assert b"cannot connect" in result.content
+    assert b"secret" not in result.content
+    assert b"Sync from Plex" in result.content

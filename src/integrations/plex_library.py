@@ -176,8 +176,7 @@ class PlexLibraryClient:
         except (ValueError, KeyError, TypeError):
             raise PlexError("Plex: missing server identity.") from None
 
-    def section(self, library_name):
-        """Resolve exactly one library; never silently select another section."""
+    def _sections(self):
         response = self.request("GET", "/library/sections")
         try:
             payload = response.json()
@@ -188,9 +187,13 @@ class PlexLibraryClient:
             isinstance(section, dict) for section in sections
         ):
             raise PlexError("Plex: invalid library list response.")
+        return sections
+
+    def section(self, library_name):
+        """Resolve exactly one library; never silently select another section."""
         matches = [
             section
-            for section in sections
+            for section in self._sections()
             if str(section.get("title", "")).casefold() == library_name.casefold()
         ]
         if len(matches) != 1:
@@ -255,7 +258,9 @@ class PlexLibraryClient:
         key = _key(rating_key)
         if not key:
             raise PlexError("Plex: invalid episode rating key.", permanent=True)
-        item = self._item(key, "episode")
+        return self._parse_episode(key, self._item(key, "episode"))
+
+    def _parse_episode(self, key, item, shows=None):
         season = _number(item.get("parentIndex"), zero=True)
         number = _number(item.get("index"), zero=True)
         if (
@@ -294,7 +299,9 @@ class PlexLibraryClient:
                     _show_tmdb({"guid": item.get("grandparentGuid")}),
                 ),
             )
-        if not tmdb and series_key:
+        if not tmdb and series_key and shows is not None:
+            tmdb = shows.get(series_key)
+        elif not tmdb and series_key:
             show = self._item(series_key, "show")
             tmdb = _show_tmdb(show)
             series_title = series_title or _text(show.get("title"))
@@ -331,6 +338,70 @@ class PlexLibraryClient:
             resolution=_text(versions[0].get("videoResolution")) if versions else "",
             files=files,
         )
+
+    def _pages(self, section, kind):
+        offset = 0
+        seen = set()
+        while True:
+            container, items = self._metadata(
+                self.request(
+                    "GET",
+                    f"/library/sections/{section}/all",
+                    params={
+                        "type": kind,
+                        "includeMedia": 1,
+                        "includeGuids": 1,
+                        "X-Plex-Container-Start": offset,
+                        "X-Plex-Container-Size": PLEX_PAGE_SIZE,
+                    },
+                ),
+            )
+            total = _number(container.get("totalSize"), zero=True)
+            if not items:
+                if total and offset < total:
+                    raise PlexError("Plex: incomplete library response.")
+                break
+            keys = {_key(row.get("ratingKey")) for row in items}
+            if keys <= seen:
+                raise PlexError("Plex: library pagination did not advance.")
+            seen.update(keys)
+            yield items
+            offset += len(items)
+            if (total is not None and offset >= total) or (
+                total is None and len(items) < PLEX_PAGE_SIZE
+            ):
+                break
+
+    def _episode_rows(self, page, shows):
+        for row in page:
+            rating_key = _key(row.get("ratingKey"))
+            if row.get("type") != "episode" or not rating_key:
+                continue
+            try:
+                episode = self._parse_episode(rating_key, row, shows)
+            except PlexError:
+                continue
+            if episode.series_tmdb_id:
+                yield episode
+
+    def episode_pages(self):
+        """Read series GUIDs once per TV library, then resolve episodes in batches."""
+        for section in self._sections():
+            if section.get("type") != "show":
+                continue
+            key = _key(section.get("key"))
+            if not key:
+                raise PlexError("Plex: invalid TV library key.")
+            shows = {}
+            for page in self._pages(key, 2):
+                for row in page:
+                    if show_key := _key(row.get("ratingKey")):
+                        try:
+                            shows[show_key] = _show_tmdb(row)
+                        except PlexError:
+                            shows[show_key] = None
+            for page in self._pages(key, 4):
+                yield self._episode_rows(page, shows)
 
     def _matching_keys(self, items, video_id):
         found = set()

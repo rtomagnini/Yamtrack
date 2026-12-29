@@ -64,6 +64,12 @@
   {% if not request.user.is_demo %}
     {% if plex_shows or plex_enabled %}
       <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 text-sm cursor-pointer">Save import settings</button>
+      {% if service_configuration.Plex and plex_shows %}
+        <p class="text-sm text-gray-400">Sync existing episodes for the checked series once, even with auto-import off. This won't change your saved settings.</p>
+        <div id="plex-sync" aria-live="polite">
+          {% include "users/plex_sync.html" %}
+        </div>
+      {% endif %}
     {% endif %}
   {% endif %}
 </form>

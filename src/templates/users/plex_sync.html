@@ -1,0 +1,24 @@
+<div class="space-y-2 text-sm"
+     {% if plex_job.running %}hx-get="{% url 'plex_sync' %}" hx-trigger="load delay:3s" hx-target="#plex-sync"{% endif %}>
+  <button type="submit" formaction="{% url 'plex_sync' %}"
+          hx-post="{% url 'plex_sync' %}" hx-target="#plex-sync" hx-disabled-elt="this"
+          class="theme-field flex items-center gap-2 rounded-md px-4 py-2 cursor-pointer"
+          {% if plex_job.running %}disabled{% endif %}>
+    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+         class="text-indigo-400{% if plex_job.running %} animate-spin{% endif %}"
+         fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M3 12a9 9 0 0 1 15-6l3 3m0-6v6h-6M21 12a9 9 0 0 1-15 6l-3-3m0 6v-6h6"/>
+    </svg>
+    {% if plex_job.running %}Syncing…{% else %}Sync from Plex{% endif %}
+  </button>
+  {% if plex_error %}<p role="alert" class="text-amber-400">{{ plex_error }}</p>{% endif %}
+  {% if plex_job %}
+    <p class="{% if plex_job.failed or plex_job.errors %}text-amber-400{% else %}text-gray-400{% endif %}">
+      {{ plex_job.label }}{% if plex_job.finished %} · {{ plex_job.finished|date:"M j, H:i" }}{% endif %}
+    </p>
+    {% if plex_job.added != None %}
+      <p>{{ plex_job.added }} added · {{ plex_job.updated }} updated · {{ plex_job.unchanged }} unchanged{% if plex_job.errors %} · {{ plex_job.errors }} errors{% endif %}</p>
+      {% if plex_job.missing %}<p class="text-amber-400">Series without matching episodes · {{ plex_job.missing }}</p>{% endif %}
+    {% endif %}
+  {% endif %}
+</div>

@@ -18,7 +18,9 @@ from django_celery_beat.models import PeriodicTask
 from app.models import AnnualWrapped, Item, MediaTypes
 from app.music import TRACK_TIME, UNKNOWN_LENGTH, listens
 from app.series_identity import BLOCKED, manual_shows
+from integrations import plex_sync as plex_backfill
 from integrations import spotify
+from integrations.plex_library import PlexError
 from integrations.models import PlexImportSettings
 from users.forms import NotificationSettingsForm, PasswordChangeForm, ProfilePhotoForm, UserUpdateForm
 from users.models import ProfilePhoto
@@ -295,12 +297,35 @@ def integrations(request):
     return render(request, "users/integrations.html", {
         "service_configuration": services,
         "plex_enabled": prefs and prefs.enabled,
+        "plex_job": plex_backfill.status(request.user.pk),
         "plex_shows": shows,
         "plex_selected": selected,
         "plex_blocked": BLOCKED,
         "spotify_configured": spotify.configured(),
         "spotify_connected": spotify.SpotifyConnection.objects.filter(user=request.user).defer("credentials").first(),
         "spotify_intervals": spotify.SpotifyConnection.Interval.choices,
+    })
+
+
+@require_http_methods(["GET", "POST"])
+def plex_sync(request):
+    """Start an explicit sync or poll the signed-in user's progress."""
+    error = None
+    if request.method == "POST":
+        if request.user.is_demo:
+            error = "Plex imports are disabled for demo accounts."
+        else:
+            try:
+                plex_backfill.enqueue(request.user, set(request.POST.getlist("shows")))
+            except PlexError as exc:
+                error = str(exc)
+        if not request.headers.get("HX-Request"):
+            if error:
+                messages.error(request, error)
+            return redirect(reverse("integrations") + "#plex-import")
+    return render(request, "users/plex_sync.html", {
+        "plex_job": plex_backfill.status(request.user.pk),
+        "plex_error": error,
     })
 
 

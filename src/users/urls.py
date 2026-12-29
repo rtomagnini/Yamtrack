@@ -21,6 +21,7 @@ urlpatterns = [
     path("settings/appearance", views.appearance, name="appearance"),
     path("settings/sidebar", views.sidebar, name="sidebar"),
     path("settings/integrations", views.integrations, name="integrations"),
+    path("settings/integrations/plex/sync", views.plex_sync, name="plex_sync"),
     path("settings/integrations/plex", views.plex_import_settings, name="plex_import_settings"),
     path("settings/import", views.import_data, name="import_data"),
     path("settings/export", views.export_data, name="export_data"),
