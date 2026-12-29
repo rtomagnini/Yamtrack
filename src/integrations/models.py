@@ -5,6 +5,18 @@ from django.db import models
 from django.utils import timezone
 
 
+class PlexImportSettings(models.Model):
+    """Opt in to library additions independently of playback tracking."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    enabled = models.BooleanField(default=False)
+    shows = models.ManyToManyField("app.TV", blank=True)
+
+    def __str__(self):
+        """Identify the account without exposing credentials."""
+        return f"Plex imports for user {self.user_id}"
+
+
 class PlexEpisodeThumbnail(models.Model):
     """Keep the current still separate from episode and watch queries."""
 

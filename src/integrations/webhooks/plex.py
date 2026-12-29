@@ -75,6 +75,7 @@ class PlexWebhookProcessor(BaseWebhookProcessor):
 
     def _library_added(self, payload, user):
         """Queue catalog work separately from playback, including server events."""
+        from integrations.plex_import import active_shows  # noqa: PLC0415
         from integrations.tasks import import_plex_episode  # noqa: PLC0415
 
         metadata = payload.get("Metadata")
@@ -94,6 +95,8 @@ class PlexWebhookProcessor(BaseWebhookProcessor):
         if server_id is not None and not isinstance(server_id, str):
             return
         if not username and not server_id:
+            return
+        if not active_shows(user).exists():
             return
         if not settings.PLEX_SERVER_URL or not settings.PLEX_TOKEN:
             logger.warning("Skipping library.new: Plex API is not configured")

@@ -6,17 +6,20 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.core.cache import cache
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Max, Min, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django_celery_beat.models import PeriodicTask
 
 from app.models import AnnualWrapped, Item, MediaTypes
 from app.music import TRACK_TIME, UNKNOWN_LENGTH, listens
+from app.series_identity import BLOCKED, manual_shows
 from integrations import spotify
+from integrations.models import PlexImportSettings
 from users.forms import NotificationSettingsForm, PasswordChangeForm, ProfilePhotoForm, UserUpdateForm
 from users.models import ProfilePhoto
 
@@ -280,6 +283,10 @@ def sidebar(request):
 @require_GET
 def integrations(request):
     """Render the integrations settings page."""
+    prefs = PlexImportSettings.objects.filter(user=request.user).first()
+    selected = set(prefs.shows.values_list("pk", flat=True)) if prefs else set()
+    shows = sorted(manual_shows(request.user), key=lambda row: row[1].item.title.casefold())
+    selected.intersection_update(show.pk for _, show in shows)
     services = {
         "TubeArchivist": bool(settings.TUBEARCHIVIST_URL and settings.TUBEARCHIVIST_TOKEN),
         "Plex": bool(settings.PLEX_SERVER_URL and settings.PLEX_TOKEN),
@@ -287,10 +294,40 @@ def integrations(request):
     }
     return render(request, "users/integrations.html", {
         "service_configuration": services,
+        "plex_enabled": prefs and prefs.enabled,
+        "plex_shows": shows,
+        "plex_selected": selected,
+        "plex_blocked": BLOCKED,
         "spotify_configured": spotify.configured(),
         "spotify_connected": spotify.SpotifyConnection.objects.filter(user=request.user).defer("credentials").first(),
         "spotify_intervals": spotify.SpotifyConnection.Interval.choices,
     })
+
+
+@require_POST
+@transaction.atomic
+def plex_import_settings(request):
+    """Save only this user's linked manual series, retaining choices when paused."""
+    target = reverse("integrations") + "#plex-import"
+    if request.user.is_demo:
+        messages.error(request, "Plex imports are disabled for demo accounts.")
+        return redirect(target)
+    enabled = request.POST.get("enabled") == "on"
+    choices = {str(show.pk): ref for ref, show in manual_shows(request.user)}
+    selected = set(request.POST.getlist("shows"))
+    if not selected.issubset(choices):
+        messages.error(request, "The series list has changed. Check your selection.")
+    elif enabled and not selected:
+        messages.error(request, "Select a manual series to enable Plex imports.")
+    elif enabled and len({choices[key] for key in selected}) != len(selected):
+        messages.error(request, "Select only one series per TMDB ID.")
+    else:
+        prefs, _ = PlexImportSettings.objects.update_or_create(
+            user=request.user, defaults={"enabled": enabled},
+        )
+        prefs.shows.set(selected)
+        messages.success(request, "Plex episode import settings saved.")
+    return redirect(target)
 
 
 @require_GET

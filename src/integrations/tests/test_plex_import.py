@@ -13,7 +13,7 @@ from PIL import Image
 
 from app.models import TV, Episode, Item, Season, Status
 from app.providers import manual
-from integrations.models import PlexEpisodeThumbnail
+from integrations.models import PlexEpisodeThumbnail, PlexImportSettings
 from integrations.tasks import import_plex_episode
 
 pytestmark = pytest.mark.django_db
@@ -39,7 +39,13 @@ def track(owner, key="1", status=Status.IN_PROGRESS, ref="6809"):
         tmdb_id=ref,
         image="https://example.com/poster.jpg",
     )
-    return TV.objects.bulk_create([TV(user=owner, item=item, status=status)])[0]
+    show = TV.objects.bulk_create([TV(user=owner, item=item, status=status)])[0]
+    prefs, _ = PlexImportSettings.objects.get_or_create(
+        user=owner,
+        defaults={"enabled": True},
+    )
+    prefs.shows.add(show)
+    return show
 
 
 def post(client, **changes):
@@ -112,6 +118,62 @@ def test_new_episode(client, owner):
 
 
 @pytest.mark.usefixtures("plex")
+def test_opt_in_and_pause(client, owner):
+    show = track(owner)
+    other = track(owner, key="2")
+    PlexImportSettings.objects.all().delete()
+    client.force_login(owner)
+    page = reverse("integrations")
+    url = reverse("plex_import_settings")
+    html = client.get(page).content
+    assert b"Auto-import new episodes" in html
+    assert b"TMDB 6809" in html
+    with patch.object(import_plex_episode, "delay") as queue:
+        post(client)
+        queue.assert_not_called()
+    response = client.post(url, {"enabled": "on", "shows": [other.pk]})
+    assert response.url == page + "#plex-import"
+    prefs = PlexImportSettings.objects.get(user=owner)
+    assert prefs.enabled
+    assert list(prefs.shows.all()) == [other]
+    post(client)
+    assert Item.objects.get(media_type="episode").media_id == other.item.media_id
+    assert not Item.objects.filter(
+        media_type="season", media_id=show.item.media_id,
+    ).exists()
+    client.post(url, {"shows": [other.pk]})
+    prefs.refresh_from_db()
+    assert not prefs.enabled
+    assert list(prefs.shows.all()) == [other]
+    with patch("integrations.plex_library.requests.request") as http:
+        import_plex_episode(owner.pk, "114269")
+        http.assert_not_called()
+
+
+def test_reject_invalid_settings(client, owner, django_user_model):
+    show = track(owner)
+    duplicate = track(owner, key="2")
+    outsider = track(django_user_model.objects.create_user(username="other"), key="3")
+    prefs = PlexImportSettings.objects.get(user=owner)
+    prefs.shows.set([show])
+    client.force_login(owner)
+    url = reverse("plex_import_settings")
+    for selection in ([], [outsider.pk], [show.pk, duplicate.pk], ["invalid"]):
+        response = client.post(url, {"enabled": "on", "shows": selection})
+        assert response.status_code == 302
+        assert list(prefs.shows.all()) == [show]
+
+
+@pytest.mark.usefixtures("plex")
+def test_unselected_show(client, owner):
+    excluded = track(owner)
+    track(owner, key="2", ref="123")
+    PlexImportSettings.objects.get(user=owner).shows.remove(excluded)
+    assert post(client).status_code == 200
+    assert not Item.objects.filter(media_type="episode").exists()
+
+
+@pytest.mark.usefixtures("plex")
 def test_keep_manual_fields(client, owner):
     track(owner, status=Status.PLANNING)
     item = Item.objects.create(
@@ -143,8 +205,8 @@ def test_keep_manual_fields(client, owner):
         {"Server": {}},
     ],
 )
-@pytest.mark.usefixtures("owner")
-def test_ignore(client, changes):
+def test_ignore(client, owner, changes):
+    track(owner)
     with patch.object(import_plex_episode, "delay") as queue:
         assert post(client, **changes).status_code == 200
         queue.assert_not_called()

@@ -13,13 +13,24 @@ from integrations.plex_thumbnails import store_thumbnail
 logger = logging.getLogger(__name__)
 
 
+def active_shows(user):
+    """Recheck the current selection even for queued and retried events."""
+    return TV.objects.filter(
+        user=user,
+        item__source=Sources.MANUAL,
+        pleximportsettings__user=user,
+        pleximportsettings__enabled=True,
+    ).exclude(status__in=BLOCKED)
+
+
 @transaction.atomic
 def _catalog_item(user, episode):
     ref = episode.series_tmdb_id
+    selected = set(active_shows(user).values_list("pk", flat=True))
     matches = {
         show.item_id: show
         for key, show in manual_shows(user)
-        if key == ref and show.status not in BLOCKED
+        if key == ref and show.pk in selected
     }
     if len(matches) != 1:
         logger.info("Plex TMDB %s: %s eligible manual series", ref, len(matches))
@@ -80,6 +91,8 @@ def _catalog_item(user, episode):
 
 def import_episode(user, rating_key, server_id=None):
     """Fetch trusted metadata and commit the catalog before downloading artwork."""
+    if not active_shows(user).exists():
+        return
     client = PlexLibraryClient()
     if server_id and not client.matches_server(server_id):
         logger.info("Plex: ignoring event from another server")
