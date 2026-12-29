@@ -169,7 +169,7 @@
             </div>
             <div class="artwork" aria-hidden="true">
               {% for cover in covers %}
-                <div class="poster"><img src="{{ cover }}" alt="" decoding="async" @error="$el.hidden = true"></div>
+                <div class="poster" style="--slot:{{ forloop.counter0 }}"><img src="{{ cover }}" alt="" decoding="async" @error="$el.hidden = true"></div>
               {% endfor %}
             </div>
             <div class="intro-footer">
@@ -362,14 +362,15 @@
               {% endif %}
               <div class="facts">
                 {% if total_time %}<p>Combined time<strong>{{ total_time }}</strong></p>{% endif %}
-                <p>Activities<strong>{{ data.activity_count|intcomma }}</strong></p>
-                <p>Active days<strong>{{ data.active_days|intcomma }}</strong></p>
-                <p>Longest streak<strong>{{ data.longest_streak }} day{{ data.longest_streak|pluralize }}</strong></p>
+                <p>Activities<strong data-count>{{ data.activity_count|intcomma }}</strong></p>
+                <p>Active days<strong data-count>{{ data.active_days|intcomma }}</strong></p>
+                <p>Longest streak<strong><span data-count>{{ data.longest_streak }}</span> day{{ data.longest_streak|pluralize }}</strong></p>
               </div>
               {% include "app/components/wrapped_photo_option.html" %}
               {% include "app/components/wrapped_actions.html" with year=year only %}
             </div>
             <div class="final-preview">
+              <div class="wrap-signoff"><span aria-hidden="true">✦</span> That's a wrap, {{ user.first_name|default:user.username }}!</div>
               <img class="wrap-card" x-show="cardUrl" x-cloak :src="cardUrl || null"
                    alt="Wrapped {{ year|unlocalize }}{% for row in share_card.favorites %} · {{ row.label }} · {{ row.title }}{% endfor %}">
             </div>

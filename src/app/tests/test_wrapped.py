@@ -27,7 +27,7 @@ from app.models import (
 )
 from app.providers.youtube import video_categories
 from app.tasks import queue_annual_wrapped
-from app.views_wrapped import _card_favorites, _monthly_chart, _time_breakdown
+from app.views_wrapped import _card_favorites, _chapters, _monthly_chart, _time_breakdown
 from app.wrapped import generate_wrapped, recap_version
 from app.wrapped_comparison import annual_comparison, time_highlights
 from app.wrapped_habits import activity_records, build_habits, streak_calendar
@@ -1125,6 +1125,19 @@ def test_time_breakdown_handles_short_listens_and_missing_category_totals():
     assert [r["label"] for r in rows] == ["Games & reading", "Watch time", "Music"]
     assert rows[-1]["time"] == "30 s"
     assert _time_breakdown({"music": {"ms": 30000}}, 365)["total"] == "30 s"
+
+
+def test_opening_mosaic_includes_music_without_repeating_covers():
+    data = {
+        "favorites": [{"image": "poster"}],
+        "music": {"rankings": {"ms": {
+            "Artists": [{"cover": "poster"}],
+            "Albums": [{"cover": "album"}],
+        }}},
+        "counts": [{"label": "Movies watched", "top": [{"image": str(i)} for i in range(7)]}],
+    }
+    assert _chapters(data)["covers"] == ["poster", "album", "0", "1", "2", "3"]
+    assert _chapters({"music": None})["covers"] == []
 
 
 def test_card_combines_five_favorites_and_handles_sparse_years():

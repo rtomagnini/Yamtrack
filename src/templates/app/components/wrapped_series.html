@@ -8,7 +8,7 @@
         {% if star.image %}<img src="{{ star.image }}" alt="" loading="lazy" @error="$el.hidden=true">{% endif %}
         <div>
           <strong>{{ star.title }}</strong>
-          <p class="show-stat">{{ star.count }} <span>episode{{ star.count|pluralize }}</span></p>
+          <p class="show-stat"><b data-count>{{ star.count }}</b> <span>episode{{ star.count|pluralize }}</span></p>
           <p>{{ star.days }} active day{{ star.days|pluralize }}{% if star.time %} · {{ star.time }}{% endif %}</p>
         </div>
       </div>

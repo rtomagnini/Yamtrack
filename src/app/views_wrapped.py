@@ -253,6 +253,13 @@ def _chapters(data):
     for item in data.get("favorites", []):
         if item.get("image") and item["image"] not in covers:
             covers.append(item["image"])
+    rankings = (data.get("music") or {}).get("rankings", {}).get("ms", {})
+    for kind in ("Artists", "Albums", "Tracks"):
+        rows = rankings.get(kind) or []
+        artwork = rows[0].get("cover") if rows else None
+        if artwork and artwork not in covers:
+            covers.append(artwork)
+            break
     for group in data.get("counts", []):
         if group.get("reading_days"):
             reading.append(group)

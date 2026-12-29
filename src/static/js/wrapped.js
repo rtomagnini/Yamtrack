@@ -649,9 +649,33 @@
     };
   }));
 
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  function motionEnabled() {
+    return !reducedMotion.matches && document.documentElement.dataset.motion !== 'off';
+  }
+
+  function lightScene(slide) {
+    // Reuse loaded artwork. No pixel readback, extra downloads or CORS dependency.
+    if (slide.matches('.opening,.finale') || slide.querySelector('.wrap-light')) return;
+    const source = slide.querySelector('img[src]:not([hidden])');
+    if (!source) return;
+    function paint() {
+      if (slide.hidden || !source.naturalWidth || slide.querySelector('.wrap-light')) return;
+      const light = document.createElement('canvas');
+      light.width = light.height = 8;
+      light.className = 'wrap-light';
+      light.setAttribute('aria-hidden', 'true');
+      const ctx = light.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(source, 0, 0, 8, 8);
+      slide.append(light);
+    }
+    if (source.complete) paint();
+    else source.addEventListener('load', paint, {once: true});
+  }
+
   function countUp(slide) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches ||
-        document.documentElement.dataset.motion === 'off') return;
+    if (!motionEnabled()) return;
     for (const element of slide.querySelectorAll('[data-count]')) {
       if (element.dataset.count) continue;
       const total = Number(element.textContent.replaceAll(',', ''));
@@ -667,7 +691,7 @@
       const start = performance.now();
       function tick(now) {
         const progress = Math.max(0, (now - start) / 720);
-        if (progress >= 1 || slide.hidden || !slide.isConnected) {
+        if (progress >= 1 || slide.hidden || !slide.isConnected || !motionEnabled()) {
           element.textContent = fixed.textContent;
           return;
         }
@@ -722,15 +746,16 @@
   }
 
   function celebrate(slide) {
-    if (!slide.querySelector('.best-total') || slide.dataset.celebrated ||
-        matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off') return;
+    if ((!slide.matches('.finale') && !slide.querySelector('.best-total')) ||
+        slide.dataset.celebrated || !motionEnabled()) return;
     slide.dataset.celebrated = 'true';
     const burst = document.createElement('div');
     burst.className = 'record-burst';
     burst.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 24; i++) {
       const piece = document.createElement('i');
       piece.style.left = (i * 37 % 100) + '%';
+      piece.style.setProperty('--drift', (i * 17 % 11 - 5) + 'rem');
       piece.style.animationDelay = (i * 83 % 480) + 'ms';
       burst.append(piece);
     }
@@ -750,6 +775,11 @@
     story: null, index: 0, slides: [], touch: null, resume: null, storageKey: null, exporting: false,
     init() {
       this.story = this.$el;
+      for (const image of this.story.querySelectorAll('.artwork img')) {
+        const fit = () => image.classList.toggle('square-art', image.naturalWidth >= image.naturalHeight);
+        if (image.complete) fit();
+        else image.addEventListener('load', fit, {once: true});
+      }
       this.slides = Array.from(this.story.querySelectorAll('[data-wrapped-slide]'));
       this.expressChapters = expressChapters(this.slides);
       this.chapters = this.slides.map(slide => ({
@@ -849,6 +879,7 @@
       if (automatic) this.schedule();
       if (this.presenting) this.story.scrollTop = 0;
       this.slides.forEach((slide, i) => { slide.hidden = i !== position; });
+      lightScene(current);
       countUp(this.slides[position]);
       celebrate(current);
       if (!changed) return;
