@@ -235,7 +235,7 @@
 {% if music.moments.show %}
   {% include "app/components/wrapped_music_moments.html" with moments=music.moments tracks=music.tracks only %}
 {% endif %}
-<section class="scene music-story sound-card" data-wrapped-slide="Music" x-data="wrappedCard" :class="{'wide-card':wide}">
+<section class="scene music-story sound-card" data-wrapped-slide="Music" x-data="wrappedCard" :class="{'wide-card':wide}"
          data-music-card data-year="{{ year|unlocalize }}"
          data-time="{% if music.provisional %}≈ {% endif %}{{ music.time }}"
          data-plays="{{ music.plays|intcomma }}" data-tracks="{{ music.tracks|intcomma }}"

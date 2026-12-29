@@ -62,6 +62,18 @@
     ));
   }
 
+  // Fit the complete artwork into the slot, including posters and landscape stills.
+  function thumbnail(ctx, panel, image, x, y, size) {
+    const scale = size / Math.max(image.naturalWidth, image.naturalHeight);
+    const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+    const left = x + (size - w) / 2, top = y + (size - h) / 2;
+    ctx.save();
+    panel(left, top, w, h, Math.min(w, h) * .14, '#151025');
+    ctx.clip();
+    ctx.drawImage(image, left, top, w, h);
+    ctx.restore();
+  }
+
   function drawWide({ctx, text, panel}, data, images) {
     const musical = data.plays != null;
     const accent = data.accent || (musical ? '#99ffcd' : lime);
@@ -82,14 +94,6 @@
       ctx.stroke();
     }
     ctx.restore();
-    function thumbnail(image, x, y, size, radius) {
-      ctx.save();
-      panel(x, y, size, size, radius, accent);
-      ctx.clip();
-      const side = Math.min(image.naturalWidth, image.naturalHeight);
-      ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, x, y, size, size);
-      ctx.restore();
-    }
     text('Yamtrack   /   Wrapped', 86, 132, 47);
     text(data.category || (musical ? 'Music' : 'Your year in media'), 90, 275, 46, white, 700);
     text(data.year, 68, 505, 245, accent, 730, 900, true);
@@ -111,7 +115,7 @@
       const mid = y + step / 2 - 7;
       const color = row.color || accent;
       panel(860, y, 980, step - 14, 36, '#ffffff10');
-      if (images[i]) thumbnail(images[i], 888, mid - 65, 130, 24);
+      if (images[i]) thumbnail(ctx, panel, images[i], 888, mid - 65, 130);
       else text(String(i + 1).padStart(2, '0'), 905, mid + 28, 79, color);
       text(row.label || data.category, 1050, mid - 35, 29, color, 750);
       text(row.title || '—', 1050, mid + 21, 48, white, 748);
@@ -230,7 +234,7 @@
     }
     for (const row of visible('.wrap-deltas > div,.rhythm-grid > div')) {
       if (row.closest('.wrap-deltas')) {
-        add(row, label(row.querySelector('small')), label(row.querySelector('strong')) + ' · ' + label(row.querySelector('span')));
+        add(row, label(row.querySelector('small')), label(row.querySelector('strong')) + ' · ' + label(row.querySelector(':scope > span')));
       } else {
         add(row, label(row.querySelector('h3')), 'Timed activities');
       }
@@ -352,12 +356,7 @@
       panel(60, y, 960, step - 20, 42, i ? '#ffffff10' : glow);
       const img = images[i];
       if (img) {
-        ctx.save();
-        panel(92, mid - 75, 150, 150, 25, '#151025');
-        ctx.clip();
-        const scale = 150 / Math.min(img.width, img.height);
-        ctx.drawImage(img, 167 - img.width * scale / 2, mid - img.height * scale / 2, img.width * scale, img.height * scale);
-        ctx.restore();
+        thumbnail(ctx, panel, img, 92, mid - 75, 150);
       } else {
         text(String(i + 1).padStart(2, '0'), 112, mid + 27, 86, accent);
       }
@@ -867,12 +866,19 @@
       }));
       const {resume, position, revision} = this.story.dataset;
       if (resume) {
-        this.storageKey = 'yamtrack:wrapped:' + resume + ':' + this.slides.length;
+        const key = 'yamtrack:wrapped:' + resume + ':' + this.slides.length;
+        this.storageKey = key + ':' + revision + ':pending';
         const [version, count, value] = position.split(':');
         let saved = version === revision && Number(count) === this.slides.length ? Number(value) : 0;
-        if (!position) {
-          try { saved = Number(localStorage.getItem(this.storageKey)); } catch {}
-        }
+        try {
+          const local = localStorage.getItem(this.storageKey);
+          if (local !== null && Number.isInteger(Number(local)) && this.slides[Number(local)]) {
+            saved = this.unsaved = Number(local);
+            this.flushPosition();
+          } else if (!position) {
+            saved = Number(localStorage.getItem(key));
+          }
+        } catch { /* Storage may be disabled. */ }
         if (Number.isInteger(saved) && saved > 0 && saved < this.slides.length - 1) this.resume = saved;
       }
       this.show(0);
@@ -888,7 +894,7 @@
       clearTimeout(this.timer);
       this.playing = false;
     },
-    destroy() { this.pause(); },
+    destroy() { this.pause(); this.flushPosition(); },
     play() {
       if (this.playing) return this.pause();
       if (this.step === this.sequence.length - 1) this.show(this.sequence[0]);
@@ -928,13 +934,35 @@
       }
       this.$nextTick(() => this.story.scrollTop = 0);
     },
+    unsaved: null, saving: false, saveTimer: null,
     savePosition() {
+      this.unsaved = this.index;
+      try { localStorage.setItem(this.storageKey, String(this.index)); } catch {}
+      clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => this.flushPosition(), 400);
+    },
+    async flushPosition() {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+      if (this.unsaved === null || this.saving) return;
+      const index = this.unsaved;
       const {endpoint, revision, token} = this.story.dataset;
-      const body = new URLSearchParams({revision, count: this.slides.length, index: this.index});
-      // Serialize fast taps so a slower request cannot overwrite the last chapter.
-      this.pending = (this.pending || Promise.resolve()).then(() =>
-        fetch(endpoint, {method: 'POST', headers: {'X-CSRFToken': token}, body, keepalive: true})
-      ).catch(() => { /* Keep the browser copy when offline. */ });
+      const body = new URLSearchParams({revision, count: this.slides.length, index});
+      this.saving = true;
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST', headers: {'X-CSRFToken': token}, body, keepalive: true
+        });
+        // A login redirect or server error must not discard offline progress.
+        if (response.status === 204 && this.unsaved === index) {
+          this.unsaved = null;
+          if (localStorage.getItem(this.storageKey) === String(index)) localStorage.removeItem(this.storageKey);
+        }
+      } catch { /* Retry on reconnect, navigation or the next visit. */ }
+      finally {
+        this.saving = false;
+        if (this.unsaved !== null && this.unsaved !== index && !this.saveTimer) this.flushPosition();
+      }
     },
     heading(slide) {
       return slide.querySelector('h1,h2').textContent.trim();
@@ -960,10 +988,6 @@
       if (this.storageKey && !this.express && position !== 0) {
         this.savePosition();
         this.resume = position > 0 && position < this.slides.length - 1 ? position : null;
-        try {
-          if (this.resume === null) localStorage.removeItem(this.storageKey);
-          else localStorage.setItem(this.storageKey, String(position));
-        } catch { /* Navigation still works without storage. */ }
       }
       this.$nextTick(() => {
         const top = document.querySelector('.app-topbar')?.getBoundingClientRect().bottom || 0;

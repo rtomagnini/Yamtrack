@@ -178,7 +178,10 @@ def test_music_pages_and_published_recap(client, django_user_model):
         assert b"https://open.spotify.com/track/abc" in page
         assert b'Yamtrack-Music-Wrapped-2025.png' in page
         assert b'Yamtrack-Wrapped-2025.png' in page
-        assert b'data-track="Song A"' in page
+        card = page.split(b'class="scene music-story sound-card"', 1)[1].split(b">", 1)[0]
+        assert b'data-music-card' in card
+        assert 'data-time="≈ 1 min 00 s"'.encode() in card
+        assert b'data-track="Song A"' in card
         assert b"Rank monthly tracks by" in page
         recap.data = {"original": 1}
         recap.save()
