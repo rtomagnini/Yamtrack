@@ -199,7 +199,15 @@ body:has(.wrap-story.presenting, .wrap-index[open]) { overflow:hidden; }
 }
 .cover span { font-size: 4rem; font-weight: 800; color: var(--accent); }
 .cover img { position: absolute; inset: 0; }
-.channel img { object-fit: contain; background: #161222; }
+.highlights .channel:has(.highlight-art:not([hidden])) span { visibility: hidden; }
+.highlights .channel-backdrop {
+  transform: scale(1.4); filter: blur(1.25rem); opacity: .7;
+}
+.highlights .channel .highlight-art {
+  width: 84%; height: auto; aspect-ratio: 1; margin: auto;
+  object-fit: contain; border-radius: 12%; background: #161222;
+  box-shadow: 0 0 0 1px #ffffff38, 0 .6rem 1.4rem #10091f66;
+}
 .gallery p { color: #ebd8ea; font-size: .8rem; }
 .gallery strong { display: block; font-size: 1.1rem; line-height: 1.25; overflow-wrap: anywhere; margin-block: .2rem; }
 .gallery b { color: var(--accent); }

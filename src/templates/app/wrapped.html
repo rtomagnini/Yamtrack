@@ -190,7 +190,12 @@
                   <li>
                     <div class="cover{% if favorite.label == 'Most-watched channel' %} channel{% endif %}">
                       <span aria-hidden="true">{{ favorite.title|first }}</span>
-                      {% if favorite.image %}<img src="{{ favorite.image }}" alt="" decoding="async" @error="$el.hidden = true">{% endif %}
+                      {% if favorite.image %}
+                        {% if favorite.label == 'Most-watched channel' %}
+                          <img class="channel-backdrop" src="{{ favorite.image }}" alt="" decoding="async" @error="$el.hidden = true">
+                        {% endif %}
+                        <img class="highlight-art" src="{{ favorite.image }}" alt="" decoding="async" @error="$el.hidden = true">
+                      {% endif %}
                     </div>
                     <p>{{ favorite.label }}</p>
                     <strong>{{ favorite.title }}</strong>
