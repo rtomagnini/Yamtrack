@@ -53,6 +53,7 @@
     {% if data.activity_count %}
       {{ share_card|json_script:"wrapped-card-data" }}
       <div class="wrap-story" x-data="wrappedStory" @keydown.window="navigate($event)"
+           data-card-logo="{% static 'favicon/favicon-96x96.png' %}"
            @visibilitychange.document="if (document.hidden) pause()" @pagehide.window="pause()"
            @fullscreenchange.document="if (!document.fullscreenElement) presenting = false"
            :class="{'presenting': presenting}"

@@ -28,9 +28,10 @@
     canvas.width = wide ? 1920 : 1080;
     canvas.height = wide ? 1080 : 1920;
     const ctx = canvas.getContext('2d');
-    const [images, photo] = await Promise.all([
+    const [images, photo, logo] = await Promise.all([
       Promise.all(data.favorites.map(row => cover(row.image))),
-      cover(photoUrl)
+      cover(photoUrl),
+      draw === drawSummary ? cover(document.querySelector('[data-card-logo]')?.dataset.cardLogo) : null
     ]);
     if (photoUrl && !photo) throw new Error('Photo unavailable');
     function text(value, x, y, size, color = white, width = 930, weight = 800, fit = false) {
@@ -53,14 +54,15 @@
       ctx.fillStyle = color;
       ctx.fill();
     }
-    if (wide) drawWide({ctx, text, panel}, data, images, photo);
+    if (draw === drawSummary) drawSummary({ctx, text, panel}, data, images, photo, logo, wide);
+    else if (wide) drawWide({ctx, text, panel}, data, images);
     else draw({ctx, text, panel}, data, images, photo);
     return new Promise((resolve, reject) => canvas.toBlob(
       blob => blob ? resolve(blob) : reject(new Error('PNG unavailable')), 'image/png'
     ));
   }
 
-  function drawWide({ctx, text, panel}, data, images, photo) {
+  function drawWide({ctx, text, panel}, data, images) {
     const musical = data.plays != null;
     const accent = data.accent || (musical ? '#99ffcd' : lime);
     const bg = ctx.createLinearGradient(0, 0, 1700, 1080);
@@ -89,7 +91,6 @@
       ctx.restore();
     }
     text('Yamtrack   /   Wrapped', 86, 132, 47);
-    if (photo) thumbnail(photo, 664, 64, 144, 72);
     text(data.category || (musical ? 'Music' : 'Your year in media'), 90, 275, 46, white, 700);
     text(data.year, 68, 505, 245, accent, 730, 900, true);
     const headline = data.title || data.time || data.total || data.activities + ' activities';
@@ -380,130 +381,189 @@
     text(data.year, 878, 1853, 46, white, 135);
   }
 
-  function drawSummary({ctx, text, panel}, data, images, photo) {
-    const bg = ctx.createLinearGradient(0, 0, 420, 1920);
-    bg.addColorStop(0, '#301774');
-    bg.addColorStop(.24, '#632bd4');
-    bg.addColorStop(.5, '#251847');
-    bg.addColorStop(.8, '#18132d');
-    bg.addColorStop(1, '#323064');
+  function drawSummary({ctx, text, panel}, data, images, photo, logo, wide) {
+    const {width, height} = ctx.canvas;
+    const bg = ctx.createLinearGradient(0, 0, wide ? width : 350, height);
+    bg.addColorStop(0, '#5123aa');
+    bg.addColorStop(.52, '#181134');
+    bg.addColorStop(1, '#100e22');
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 1080, 1920);
+    ctx.fillRect(0, 0, width, height);
 
-    // A fan of tilted rings echoes the opening slide.
-    ctx.save();
-    ctx.translate(922, 214);
-    ctx.rotate(.55);
-    for (let i = 0; i < 16; i++) {
+    function glow(x, y, radius, color) {
+      const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      light.addColorStop(0, color);
+      light.addColorStop(1, color.slice(0, 7) + '00');
+      ctx.fillStyle = light;
+      ctx.fillRect(0, 0, width, height);
+    }
+    glow(735, 178, 640, '#ff669aab');
+    glow(28, 590, 650, '#5847ffaa');
+    glow(width, height, 700, '#5033bf77');
+
+    function spark(x, y, r, color) {
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 80 + i * 17, 162 + i * 22, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = i === 6 ? '#b1ffed' : '#cbb4ff77';
-      ctx.lineWidth = i === 6 ? 9 : 3;
+      ctx.moveTo(x, y - r);
+      for (const [dx, dy] of [[r, 0], [0, r], [-r, 0], [0, -r]]) {
+        ctx.quadraticCurveTo(x, y, x + dx, y + dy);
+      }
+      ctx.fill();
+    }
+
+    // Center on a full square for artists and channels, retaining poster proportions elsewhere.
+    function artwork(row, image, cx, cy, h, frame = false) {
+      const square = ['youtube', 'music'].includes(row.kind) ||
+        (image && image.naturalWidth >= image.naturalHeight);
+      const w = square ? h : h * 2 / 3;
+      const radius = row.kind === 'music' ? h / 2 : h * .12;
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (frame) {
+        ctx.shadowColor = '#10062499';
+        ctx.shadowBlur = 34;
+        ctx.shadowOffsetY = 18;
+        panel(-w / 2 - 5, -h / 2 - 5, w + 10, h + 10, radius + 5, white);
+        ctx.shadowColor = 'transparent';
+      }
+      panel(-w / 2, -h / 2, w, h, radius, row.color);
+      ctx.clip();
+      if (image) {
+        const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
+        const iw = image.naturalWidth * scale, ih = image.naturalHeight * scale;
+        ctx.drawImage(image, -iw / 2, -ih / 2, iw, ih);
+      } else {
+        ctx.textAlign = 'center';
+        text(Array.from(row.title.trim())[0]?.toUpperCase() || '✦', 0, h * .18, h * .52,
+          '#201638', w * .85, 900, true);
+      }
+      ctx.restore();
+    }
+
+    // Keep the identity, statistics and personal record together in landscape.
+    ctx.save();
+    if (wide) ctx.scale(.9, .9);
+    ctx.save();
+    ctx.translate(828, 234);
+    ctx.rotate(-.53);
+    for (let i = 0; i < 17; i++) {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 182 + i * 22, 126 + i * 11, 0, 0, Math.PI * 2);
+      ctx.lineWidth = i === 6 ? 6 : 2;
+      ctx.strokeStyle = i === 6 ? '#ffc5d799' : '#ffeaff45';
       ctx.stroke();
     }
     ctx.restore();
-    function spark(x, y, radius, color) {
-      ctx.beginPath();
-      ctx.moveTo(x, y - radius);
-      ctx.quadraticCurveTo(x, y, x + radius, y);
-      ctx.quadraticCurveTo(x, y, x, y + radius);
-      ctx.quadraticCurveTo(x, y, x - radius, y);
-      ctx.quadraticCurveTo(x, y, x, y - radius);
-      ctx.fillStyle = color;
-      ctx.fill();
-    }
-    if (photo) {
-      ctx.save();
-      panel(778, 105, 240, 240, 120, lime);
-      panel(786, 113, 224, 224, 112, '#301774');
-      panel(794, 121, 208, 208, 104, white);
-      ctx.clip();
-      ctx.drawImage(photo, 794, 121, 208, 208);
-      ctx.restore();
-    } else {
-      spark(902, 229, 107, lime);
-    }
-    spark(770, 120, 35, white);
-    spark(1002, 336, 46, '#ffb9cf');
-    text('Yamtrack', 70, 134, 58);
-    text('W R A P P E D', 72, 196, 33, pale);
-    text(data.year, 54, 437, 264, lime, 692, 900, true);
+    if (logo) ctx.drawImage(logo, 60, 56, 76, 76);
+    text('Yamtrack', logo ? 152 : 60, 110, 48, white);
+    text('W R A P P E D', 64, 203, 33, pale);
+    ctx.save();
+    ctx.letterSpacing = '-13px';
+    text(data.year, 46, 395, 230, lime, 470, 900, true);
+    ctx.restore();
 
-    panel(48, 504, 984, 412, 56, '#100b2bc9');
-    const total = data.total || data.activities.toLocaleString('en');
-    text(data.total ? 'COMBINED TIME' : 'ACTIVITIES LOGGED', 88, 578, 31, pale);
-    text(total, 80, 700, 126, white, 910, 850, true);
-    let left = 88;
-    for (const slice of data.slices) {
-      const width = 904 * slice.share / 100;
-      if (width > 3) panel(left, 738, width - 3, 14, 7, slice.color);
-      left += width;
+    const covers = data.favorites.map((row, i) => ({row, image: images[i]}))
+      .filter(pick => pick.image).slice(0, 3);
+    const center = wide ? 766 : 790;
+    for (let i = covers.length - 1; i >= 0; i--) {
+      const {row, image} = covers[i];
+      const side = i === 2 ? -1 : i;
+      const dx = covers.length === 2 ? (i ? 70 : -55) : side * 108;
+      ctx.save();
+      ctx.translate(center + dx, 247 + Math.abs(side) * 23);
+      ctx.rotate(i ? side * .25 : -.07);
+      const square = ['youtube', 'music'].includes(row.kind) || image.naturalWidth >= image.naturalHeight;
+      artwork(row, image, 0, 0, (i ? 258 : 314) * (square ? .74 : 1), true);
+      ctx.restore();
     }
-    if (!data.slices.length) panel(88, 738, 904, 5, 2, '#ffffff40');
+    if (!covers.length) spark(center, 241, 150, lime);
+    spark(559, 109, 39, white);
+    if (photo) artwork({kind:'music', color:lime}, photo, 925, 366, 142, true);
+    else spark(948, 396, 53, lime);
+
+    const profile = data.profile || 'My year in media';
+    text(profile, 62, 525, 72, white, 950, 850, true);
+    const total = data.total || data.activities.toLocaleString('en');
+    panel(52, 576, 976, 359, 44, '#0f0d26cd');
+    text(data.total ? 'COMBINED TIME' : 'ACTIVITIES LOGGED', 92, 638, 27, pale);
+    text(total, 86, 742, 108, white, 900, 850, true);
+    let left = 92;
+    for (const slice of data.slices) {
+      const size = 896 * slice.share / 100;
+      if (size > 4) panel(left, 777, size - 4, 12, 6, slice.color);
+      left += size;
+    }
+    if (!data.slices.length) panel(left, 777, 896, 4, 2, '#ffffff40');
     const stats = [[data.days, 'Active days'], [data.streak, 'Day streak']];
     if (data.total) stats.push([data.activities, 'Activities']);
     stats.forEach(([value, name], i) => {
-      const x = 88 + i * 930 / stats.length;
-      text(value.toLocaleString('en'), x, 832, 62, lime, 280, 800, true);
-      text(name, x, 880, 33, pale, 280, 600);
+      const x = 92 + i * 924 / stats.length;
+      text(value.toLocaleString('en'), x, 858, 58, lime, 276, 800, true);
+      text(name, x, 899, 30, pale, 276, 600);
     });
 
+    const footer = wide ? 1010 : 1772;
+    const detail = data.marathon ? data.episodes + ' episodes in a row · ' + data.marathon
+      : data.peak ? 'Peak month · ' + data.peak : 'My year in media';
+    spark(99, footer + 28, 42, lime);
+    text(data.marathon ? 'MARATHON' : 'HIGHLIGHT', 166, footer, 26, lime);
+    text(detail, 166, footer + 61, 43, white, 842, 750);
+    ctx.restore();
+
+    const x = wide ? 992 : 56;
+    const w = width - x - 56;
+    const top = wide ? 65 : 991;
+    const area = wide ? 910 : 666;
     const rows = data.favorites;
-    const step = 688 / Math.max(1, rows.length);
-    rows.forEach((row, i) => {
-      const y = 948 + i * step;
-      const size = Math.min(196, step - 38);
-      const round = row.kind === 'music' || row.kind === 'youtube';
-      const w = round ? size : size * .72;
-      const mid = y + (step - 14) / 2;
-      const x = 80 + Math.min(size, 170) / 2;
-      const accent = row.color;
-      panel(50, y, 980, step - 14, 34, accent + '17');
-      ctx.save();
-      panel(x - w / 2, mid - size / 2, w, size, round ? size / 2 : 16, accent);
-      ctx.clip();
-      const image = images[i];
-      if (image) {
-        const scale = Math.max(w / image.naturalWidth, size / image.naturalHeight);
-        const iw = image.naturalWidth * scale, ih = image.naturalHeight * scale;
-        ctx.drawImage(image, x - iw / 2, mid - ih / 2, iw, ih);
-      } else {
-        ctx.textAlign = 'center';
-        text(Array.from(row.title)[0].toUpperCase(), x, mid + 24, 72, '#18132d', w - 8);
+    text(rows.length ? 'MY FAVORITES' : 'MY YEAR', x + 5, top + 20, 29, pale);
+    panel(x + 275, top + 8, w - 275, 2, 1, '#ffffff3b');
+    if (!rows.length) {
+      // Sparse recaps still get a graphic even when there are no ranked titles.
+      const mid = top + area / 2 + 40;
+      for (let i = 0; i < 9; i++) {
+        const r = 190 - i * 13;
+        spark(x + w * .5 + (i - 4) * 64, mid + Math.sin(i * .8) * 70, r,
+          ['#795dfa', '#ffa1bd', lime][i % 3]);
       }
-      ctx.restore();
-      const tx = x + w / 2 + 32;
-      const titleWidth = 990 - tx;
-      ctx.font = '800 50px Inter, Arial, sans-serif';
-      const wrap = rows.length < 5 && ctx.measureText(row.title).width > titleWidth;
-      const labelY = mid - (wrap ? 39 : 19);
-      ctx.textAlign = 'right';
-      text(row.value, 991, labelY, 31, pale, 320, 650);
-      ctx.textAlign = 'left';
-      text(row.label.toUpperCase(), tx, labelY, 29, accent, 650 - tx, 750, true);
-      if (wrap) {
-        ctx.font = '800 40px Inter, Arial, sans-serif';
-        const words = row.title.split(/\s+/);
+      return;
+    }
+    const step = Math.min(290, area / rows.length);
+    rows.forEach((row, i) => {
+      const y = top + 56 + (area - step * rows.length) / 2 + i * step;
+      const mid = y + (step - 12) / 2;
+      const size = Math.min(step - 30, 180);
+      const tx = x + size + 42;
+      const right = x + w - 28;
+      const gradient = ctx.createLinearGradient(x, 0, x + w, 0);
+      gradient.addColorStop(0, row.color + '36');
+      gradient.addColorStop(1, '#ffffff0d');
+      panel(x, y, w, step - 12, 30, gradient);
+      artwork(row, images[i], x + size / 2 + 16, mid, size);
+      const labelY = mid - (step > 160 ? 29 : 15);
+      const valueWidth = row.value ? 280 : 0;
+      text(row.label.toUpperCase(), tx, labelY, 27, row.color, right - tx - valueWidth - 10, 750, true);
+      if (row.value) {
+        ctx.save();
+        ctx.textAlign = 'right';
+        text(row.value, right, labelY, 29, pale, valueWidth, 650, true);
+        ctx.restore();
+      }
+      const titleWidth = right - tx;
+      const sizeTitle = step > 160 ? 49 : 44;
+      ctx.font = '800 ' + sizeTitle + 'px Inter, Arial, sans-serif';
+      if (step > 160 && ctx.measureText(row.title).width > titleWidth) {
+        ctx.font = '800 39px Inter, Arial, sans-serif';
+        const words = row.title.trim().split(/\s+/);
         let line = words.shift();
         while (words.length && ctx.measureText(line + ' ' + words[0]).width <= titleWidth) {
           line += ' ' + words.shift();
         }
-        text(line, tx, mid + (words.length ? 9 : 26), 40, white, titleWidth);
-        if (words.length) text(words.join(' '), tx, mid + 55, 40, white, titleWidth);
+        text(line, tx, mid + 17, 39, white, titleWidth);
+        if (words.length) text(words.join(' '), tx, mid + 60, 39, white, titleWidth);
       } else {
-        text(row.title, tx, mid + 40, rows.length === 5 ? 46 : 50, white, titleWidth);
+        text(row.title, tx, mid + 38, sizeTitle, white, titleWidth);
       }
     });
-    if (!rows.length) {
-      spark(540, 1260, 190, lime);
-      spark(748, 1096, 62, pale);
-      spark(326, 1380, 44, '#ffb9cf');
-    }
-    spark(105, 1733, 44, lime);
-    text(data.profile || 'My year in media', 173, 1749, 68, lime, 835);
-    const footer = data.marathon ? data.episodes + ' in a row · ' + data.marathon
-      : data.peak ? 'Peak month · ' + data.peak : 'Yamtrack Wrapped · ' + data.year;
-    text(footer, 176, 1813, 36, white, 826, 600);
   }
 
   document.addEventListener('alpine:init', () => Alpine.data('wrappedCard', () => ({
