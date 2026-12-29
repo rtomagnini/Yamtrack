@@ -2,7 +2,7 @@
 # ruff: noqa: D103, S101, S105, PLR2004
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
 from unittest.mock import patch
 
@@ -10,12 +10,18 @@ import pytest
 import requests
 from django.core.cache import cache
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
 from app.models import TV, Episode, Item, Season, Status
 from app.providers import manual
 from integrations.models import PlexEpisodeThumbnail, PlexImportSettings
-from integrations.tasks import import_plex_episode
+from integrations.plex_library import PlexLibraryClient
+from integrations.tasks import (
+    import_plex_episode,
+    schedule_plex_imports,
+    sync_plex_library,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -299,13 +305,17 @@ def test_backfill(client, owner, sync_url, plex):
     PlexImportSettings.objects.filter(user=owner).update(enabled=False)
     assert b"Sync from Plex" in client.get(reverse("integrations")).content
     with patch(
-        "integrations.plex_library.PlexLibraryClient.request", autospec=True,
+        "integrations.plex_library.PlexLibraryClient.request",
+        autospec=True,
     ) as request:
 
         def page(api, method, path, **kwargs):
             if path.endswith("/thumb/123"):
                 return requests.request(
-                    method, api.url + path, allow_redirects=False, timeout=5,
+                    method,
+                    api.url + path,
+                    allow_redirects=False,
+                    timeout=5,
                 )
             if path == "/library/sections":
                 body = {
@@ -381,7 +391,9 @@ def test_sync_access_and_lock(client, owner, sync_url, django_user_model):
             assert (
                 b"alert"
                 in client.post(
-                    sync_url, {"shows": choices}, HTTP_HX_REQUEST="true",
+                    sync_url,
+                    {"shows": choices},
+                    HTTP_HX_REQUEST="true",
                 ).content
             )
         queue.assert_not_called()
@@ -404,3 +416,103 @@ def test_sync_failure_is_redacted(client, owner, sync_url):
     assert b"cannot connect" in result.content
     assert b"secret" not in result.content
     assert b"Sync from Plex" in result.content
+
+
+@pytest.mark.usefixtures("sync_url")
+def test_interval_preferences(client, owner):
+    show = track(owner)
+    prefs = PlexImportSettings.objects.get(user=owner)
+    assert prefs.interval == 0 and prefs.next_sync is None
+    url = reverse("plex_import_settings")
+    data = {"enabled": "on", "shows": [show.pk], "interval": "6"}
+    before = timezone.now()
+    client.post(url, data)
+    prefs.refresh_from_db()
+    assert (
+        before + timedelta(hours=6)
+        <= prefs.next_sync
+        <= timezone.now() + timedelta(hours=6)
+    )
+    due = prefs.next_sync
+    html = client.get(reverse("integrations")).content
+    assert b"Every 6 hours" in html and b"Next check" in html
+    client.post(url, data)
+    client.post(url, {**data, "interval": "-1"})
+    prefs.refresh_from_db()
+    assert prefs.interval == 6 and prefs.next_sync == due
+    client.post(url, {"shows": [show.pk], "interval": "6"})
+    prefs.refresh_from_db()
+    assert prefs.next_sync is None and prefs.interval == 6
+    client.post(url, {**data, "interval": "0"})
+    prefs.refresh_from_db()
+    assert prefs.enabled and prefs.next_sync is None
+
+
+def make_due(owner):
+    show = track(owner)
+    PlexImportSettings.objects.filter(user=owner).update(
+        interval=1, next_sync=timezone.now(),
+    )
+    return show
+
+
+@pytest.mark.usefixtures("plex")
+def test_scheduled_backfill(client, owner, sync_url):
+    show = make_due(owner)
+    track(owner, key="2", ref="123", status=Status.PAUSED)
+    episode = PlexLibraryClient().episode(114269)
+    with patch.object(
+        PlexLibraryClient, "episode_pages", return_value=[[episode]],
+    ) as scan:
+        schedule_plex_imports()
+        schedule_plex_imports()
+        scan.assert_called_once()
+    item = Item.objects.get(media_type="episode")
+    assert item.media_id == show.item.media_id
+    assert not Episode.objects.exists()
+    assert b"Scheduled" in client.get(sync_url).content
+    assert PlexImportSettings.objects.get(user=owner).next_sync > timezone.now()
+
+
+@pytest.mark.parametrize(
+    "reason", ["paused", "disabled", "off", "future", "unconfigured"],
+)
+def test_not_due(owner, settings, reason):
+    show = make_due(owner)
+    if reason == "paused":
+        TV.objects.filter(pk=show.pk).update(status=Status.PAUSED)
+    elif reason == "unconfigured":
+        settings.PLEX_TOKEN = ""
+    else:
+        changes = {
+            "disabled": {"enabled": False},
+            "off": {"interval": 0},
+            "future": {"next_sync": timezone.now() + timedelta(days=1)},
+        }
+        PlexImportSettings.objects.filter(user=owner).update(**changes[reason])
+    with patch.object(sync_plex_library, "delay") as queue:
+        schedule_plex_imports()
+        queue.assert_not_called()
+
+
+def test_queued_schedule_cancelled(owner, client, sync_url):
+    make_due(owner)
+    with patch.object(sync_plex_library, "delay") as queue:
+        schedule_plex_imports()
+        schedule_plex_imports()
+        queue.assert_called_once()
+    PlexImportSettings.objects.filter(user=owner).update(interval=0)
+    with patch("integrations.plex_library.requests.request") as http:
+        sync_plex_library(*queue.call_args.args)
+        http.assert_not_called()
+    assert b"Skipped" in client.get(sync_url).content
+
+
+def test_manual_run_defers_scheduled_check(owner, client, sync_url):
+    show = make_due(owner)
+    with patch.object(sync_plex_library, "delay") as queue:
+        client.post(sync_url, {"shows": [show.pk]})
+        schedule_plex_imports()
+        queue.assert_called_once()
+    due = PlexImportSettings.objects.get(user=owner).next_sync
+    assert timezone.now() < due < timezone.now() + timedelta(minutes=6)

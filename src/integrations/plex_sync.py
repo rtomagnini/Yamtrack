@@ -1,14 +1,17 @@
-"""On-demand Plex backfill for explicitly selected manual shows."""
+"""Manual and scheduled Plex backfill for explicitly selected manual shows."""
 
 import logging
+from datetime import timedelta
 from time import monotonic
 from uuid import uuid4
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.utils import timezone
 
 from app.series_identity import BLOCKED, manual_shows
+from integrations.models import PlexImportSettings
 from integrations.plex_import import save_episode
 from integrations.plex_library import PlexError, PlexLibraryClient
 from integrations.plex_thumbnails import store_thumbnail
@@ -47,16 +50,21 @@ def status(user_id):
     return cache.get(key) or cache.get(key + ":last")
 
 
-def enqueue(user, ids):
+def enqueue(user, ids, *, scheduled=False):
     """Schedule one run per account without saving automatic import preferences."""
     from integrations.tasks import sync_plex_library  # noqa: PLC0415
 
     targets = selection(user, ids)
     PlexLibraryClient()  # Check configuration before queueing.
     key = _key(user.pk)
-    job = {"id": uuid4().hex, "running": True, "label": "Queued"}
+    job = {
+        "id": uuid4().hex,
+        "running": True,
+        "label": "Queued",
+        "scheduled": scheduled,
+    }
     if not cache.add(key, job, timeout=LEASE):
-        return
+        return False
     try:
         sync_plex_library.delay(
             user.pk,
@@ -67,6 +75,55 @@ def enqueue(user, ids):
         cache.delete(key)
         msg = "Could not queue Plex sync. Please try again."
         raise PlexError(msg) from exc
+    return True
+
+
+def _scheduled_ids(user):
+    selected = set(
+        PlexImportSettings.objects.filter(
+            user=user,
+            enabled=True,
+            interval__gt=0,
+        ).values_list("shows", flat=True),
+    )
+    return {
+        str(show.pk)
+        for _, show in manual_shows(user)
+        if show.pk in selected and show.status not in BLOCKED
+    }
+
+
+def schedule_due():
+    """Claim each due time once, even when two Beat ticks overlap."""
+    if not settings.PLEX_SERVER_URL or not settings.PLEX_TOKEN:
+        return
+    now = timezone.now()
+    due = PlexImportSettings.objects.filter(
+        enabled=True,
+        interval__gt=0,
+        next_sync__lte=now,
+        user__is_active=True,
+        user__is_demo=False,
+    ).select_related("user")
+    for prefs in due:
+        following = now + timedelta(hours=prefs.interval)
+        claim = PlexImportSettings.objects.filter(
+            pk=prefs.pk,
+            enabled=True,
+            interval=prefs.interval,
+        )
+        if not claim.filter(next_sync=prefs.next_sync).update(next_sync=following):
+            continue
+        ids = _scheduled_ids(prefs.user)
+        if not ids:
+            continue
+        try:
+            if enqueue(prefs.user, ids, scheduled=True):
+                continue
+        except PlexError as exc:
+            logger.warning("Plex check for account %s: %s", prefs.user_id, exc)
+        # A manual run may cover a different selection. Retry once it clears.
+        claim.filter(next_sync=following).update(next_sync=now + timedelta(minutes=5))
 
 
 def _scan(user, selected, job, key):
@@ -120,6 +177,11 @@ def run_sync(user_id, job_id, selected):
         return
     try:
         user = get_user_model().objects.get(pk=user_id, is_active=True, is_demo=False)
+        if job.get("scheduled") and _scheduled_ids(user) != {
+            str(pk) for pk in selected.values()
+        }:
+            job["label"] = "Skipped after import settings changed"
+            return
         _scan(user, selected, job, key)
     except PlexError as exc:
         job.update(label=str(exc), failed=True)

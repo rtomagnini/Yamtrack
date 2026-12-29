@@ -535,6 +535,11 @@ DAILY_DIGEST_HOUR = config(
     cast=int,
 )
 CELERY_BEAT_SCHEDULE = {
+    "schedule_plex_imports": {
+        "task": "Schedule Plex library checks",
+        "schedule": 60,
+        "options": {"expires": 60},
+    },
     "refresh_spotify_recent": {
         "task": "Refresh Spotify recent tracks",
         "schedule": 60,

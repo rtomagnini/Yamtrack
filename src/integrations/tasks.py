@@ -27,6 +27,14 @@ logger = logging.getLogger(__name__)
 ERROR_TITLE = "\n\n\n Couldn't import the following media: \n\n"
 
 
+@shared_task(name="Schedule Plex library checks", ignore_result=True)
+def schedule_plex_imports():
+    """Dispatch only due library checks, one per account."""
+    from integrations.plex_sync import schedule_due  # noqa: PLC0415
+
+    schedule_due()
+
+
 @shared_task(name="Sync selected manual series from Plex")
 def sync_plex_library(user_id, job_id, selected):
     """Run a manual catalog backfill outside the web request."""

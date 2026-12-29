@@ -1,5 +1,6 @@
 import logging
 import uuid
+from datetime import timedelta
 
 import apprise
 from django.conf import settings
@@ -12,6 +13,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django_celery_beat.models import PeriodicTask
 
@@ -297,6 +299,8 @@ def integrations(request):
     return render(request, "users/integrations.html", {
         "service_configuration": services,
         "plex_enabled": prefs and prefs.enabled,
+        "plex_prefs": prefs,
+        "plex_intervals": PlexImportSettings.Interval.choices,
         "plex_job": plex_backfill.status(request.user.pk),
         "plex_shows": shows,
         "plex_selected": selected,
@@ -338,18 +342,27 @@ def plex_import_settings(request):
         messages.error(request, "Plex imports are disabled for demo accounts.")
         return redirect(target)
     enabled = request.POST.get("enabled") == "on"
+    interval = request.POST.get("interval", "0")
     choices = {str(show.pk): ref for ref, show in manual_shows(request.user)}
     selected = set(request.POST.getlist("shows"))
-    if not selected.issubset(choices):
+    if interval not in {str(value) for value in PlexImportSettings.Interval.values}:
+        messages.error(request, "Select a valid Plex sync interval.")
+    elif not selected.issubset(choices):
         messages.error(request, "The series list has changed. Check your selection.")
     elif enabled and not selected:
         messages.error(request, "Select a manual series to enable Plex imports.")
     elif enabled and len({choices[key] for key in selected}) != len(selected):
         messages.error(request, "Select only one series per TMDB ID.")
     else:
-        prefs, _ = PlexImportSettings.objects.update_or_create(
-            user=request.user, defaults={"enabled": enabled},
-        )
+        prefs, _ = PlexImportSettings.objects.select_for_update().get_or_create(user=request.user)
+        hours = int(interval)
+        if not enabled or not hours:
+            prefs.next_sync = None
+        elif hours != prefs.interval or not prefs.next_sync:
+            prefs.next_sync = timezone.now() + timedelta(hours=hours)
+        prefs.enabled = enabled
+        prefs.interval = hours
+        prefs.save(update_fields=["enabled", "interval", "next_sync"])
         prefs.shows.set(selected)
         messages.success(request, "Plex episode import settings saved.")
     return redirect(target)

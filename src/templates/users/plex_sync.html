@@ -14,7 +14,7 @@
   {% if plex_error %}<p role="alert" class="text-amber-400">{{ plex_error }}</p>{% endif %}
   {% if plex_job %}
     <p class="{% if plex_job.failed or plex_job.errors %}text-amber-400{% else %}text-gray-400{% endif %}">
-      {{ plex_job.label }}{% if plex_job.finished %} · {{ plex_job.finished|date:"M j, H:i" }}{% endif %}
+      {% if plex_job.scheduled %}Scheduled · {% endif %}{{ plex_job.label }}{% if plex_job.finished %} · {{ plex_job.finished|date:"M j, H:i" }}{% endif %}
     </p>
     {% if plex_job.added != None %}
       <p>{{ plex_job.added }} added · {{ plex_job.updated }} updated · {{ plex_job.unchanged }} unchanged{% if plex_job.errors %} · {{ plex_job.errors }} errors{% endif %}</p>

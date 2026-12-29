@@ -63,6 +63,20 @@
   {% endif %}
   {% if not request.user.is_demo %}
     {% if plex_shows or plex_enabled %}
+      <div class="flex flex-wrap gap-2 items-center justify-between">
+        <label for="plex-interval" class="text-sm font-medium">Scheduled library check</label>
+        <select id="plex-interval" name="interval" class="theme-field rounded-md px-3 py-2 text-sm">
+          {% for hours, label in plex_intervals %}
+            <option value="{{ hours }}" {% if plex_prefs.interval == hours %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <p class="text-sm text-gray-400">
+        Checks for episodes missed by the webhook while auto-import is on.
+        {% if plex_prefs.next_sync and service_configuration.Plex %}
+          <span class="block text-indigo-400">Next check · {{ plex_prefs.next_sync|date:"M j, H:i" }}</span>
+        {% endif %}
+      </p>
       <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 text-sm cursor-pointer">Save import settings</button>
       {% if service_configuration.Plex and plex_shows %}
         <p class="text-sm text-gray-400">Sync existing episodes for the checked series once, even with auto-import off. This won't change your saved settings.</p>

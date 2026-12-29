@@ -8,8 +8,19 @@ from django.utils import timezone
 class PlexImportSettings(models.Model):
     """Opt in to library additions independently of playback tracking."""
 
+    class Interval(models.IntegerChoices):
+        """Hours between full library checks."""
+
+        OFF = 0, "Off"
+        HOURLY = 1, "Every hour"
+        SIX_HOURS = 6, "Every 6 hours"
+        TWELVE_HOURS = 12, "Every 12 hours"
+        DAILY = 24, "Every 24 hours"
+
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     enabled = models.BooleanField(default=False)
+    interval = models.PositiveSmallIntegerField(choices=Interval.choices, default=Interval.OFF)
+    next_sync = models.DateTimeField(null=True, blank=True, db_index=True)
     shows = models.ManyToManyField("app.TV", blank=True)
 
     def __str__(self):
