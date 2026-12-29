@@ -1,3 +1,16 @@
+## [0.26.15.RT] - 2026-12-29
+
+### Yamtrack Wrapped
+- Wrapped Express ofrece un recorrido breve. La reproducción automática adapta el tiempo a cada capítulo y conserva el progreso si falla la conexión.
+- Se añaden los picos de actividad, los favoritos por trimestre, el día más variado, los descubrimientos y la evolución de los favoritos frente al año anterior.
+- Your media twins estima cuánto tiempo de juego y lectura coincidió con música de Spotify sin modificar los totales.
+- El cierre animado reúne las portadas del año. Se rediseñan las tarjetas para compartir y se corrigen las exportaciones de música y de la comparativa anual.
+- Para incorporar los nuevos cálculos a ediciones ya publicadas, hay que recalcular la edición completa.
+
+### Plex
+- Las series manuales seleccionadas pueden importar episodios, duración y miniaturas desde Plex sin marcarlos como vistos.
+- Se puede importar el catálogo existente en segundo plano y programar comprobaciones periódicas. Se incluyen las migraciones 0009 a 0011 de integrations.
+
 ## [0.26.14.RT] - 2026-12-29
 
 ### Yamtrack Wrapped
