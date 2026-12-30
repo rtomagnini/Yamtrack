@@ -1,3 +1,10 @@
+## [0.26.16.RT] - 2026-12-30
+
+### Metadatos de episodios
+- Ya se pueden guardar cambios en episodios con miniaturas locales de Plex sin introducir una URL externa.
+- La fecha de emisión de episodios manuales y de TMDB se puede corregir por usuario. La corrección se conserva al sincronizar y se aplica a los pendientes de Home.
+- La migración 0081 de app añade la fecha de emisión a las correcciones personales.
+
 ## [0.26.15.RT] - 2026-12-29
 
 ### Yamtrack Wrapped
