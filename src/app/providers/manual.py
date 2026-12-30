@@ -136,6 +136,7 @@ def episode(media_id, season_number, episode_number):
                 "title": season_metadata["title"],
                 "season_title": season_metadata["season_title"],
                 "episode_title": episode["title"],
+                "air_date": episode.get("air_date"),
                 "image": episode["image"],
                 "runtime": episode.get("runtime"),
             }

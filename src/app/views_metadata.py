@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
-from app.forms import ItemMetadataForm
+from app.forms import EpisodeMetadataForm, ItemMetadataForm
 from app.models import Item, ItemMetadataOverride, MediaTypes, Movie, Season, Sources
 from app.providers import services
 
@@ -66,6 +66,11 @@ def edit_metadata(request, source, media_type, media_id):
     }
     if original["runtime"] is None and item is not None and item.runtime is not None:
         original["runtime"] = item.runtime
+    form_class = ItemMetadataForm
+    if media_type == MediaTypes.EPISODE.value:
+        form_class = EpisodeMetadataForm
+        raw_date = metadata.get("air_date") or getattr(item, "air_date", None)
+        original["air_date"] = Item._meta.get_field("air_date").to_python(raw_date)
     correction = ItemMetadataOverride.objects.filter(user=request.user, item=item).first() if item else None
     initial = {
         field: getattr(correction, field) if correction and getattr(correction, field) is not None else value
@@ -76,7 +81,14 @@ def edit_metadata(request, source, media_type, media_id):
     if not url_has_allowed_host_and_scheme(next_url, {request.get_host()}, require_https=request.is_secure()):
         next_url = reverse("home")
 
-    form = ItemMetadataForm(request.POST if request.method == "POST" else None, initial=initial)
+    # Plex serves a versioned local path. It belongs in the preview, never in a URL input.
+    if initial["image"].startswith("/"):
+        initial["image"] = ""
+    payload = request.POST if request.method == "POST" else None
+    if payload is not None and original["image"].startswith("/") and payload.get("image") == original["image"]:
+        payload = payload.copy()
+        payload["image"] = ""
+    form = form_class(payload, initial=initial)
     if request.method == "POST":
         if request.POST.get("action") == "reset":
             if correction:
@@ -91,9 +103,10 @@ def edit_metadata(request, source, media_type, media_id):
             with transaction.atomic():
                 # Refresh originals too, so accepting a known provider duration
                 # fills a missing catalog runtime used by the statistics.
-                if item is not None or any(value is not None for value in values.values()):
+                has_changes = any(value is not None for value in values.values())
+                if source != Sources.MANUAL.value and (item is not None or has_changes):
                     item = Item.objects.update_or_create(**identity, defaults=original)[0]
-                if any(value is not None for value in values.values()):
+                if has_changes:
                     ItemMetadataOverride.objects.update_or_create(user=request.user, item=item, defaults=values)
                 elif correction:
                     correction.delete()

@@ -4,7 +4,7 @@
 <div class="max-w-2xl mx-auto theme-surface rounded-lg p-6">
   {% include "app/components/module_banner.html" with module="settings" heading="Edit metadata" only %}
   <p class="text-gray-400 mb-6">Your changes are kept when metadata is synced. Leave a field empty to use its original value.</p>
-  <form method="post" class="space-y-6" x-data="{ image: '{{ form.image.value|default_if_none:''|escapejs }}' }">
+  <form method="post" class="space-y-6" x-data="{ image: '{{ form.image.value|default_if_none:''|escapejs }}', originalImage: '{{ original.image|escapejs }}' }">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ next_url }}">
     {{ form.non_field_errors }}
@@ -12,10 +12,12 @@
       <div>
         <label for="{{ field.id_for_label }}" class="block text-sm font-medium mb-2">{{ field.label }}</label>
         {{ field }}
-        {% if field.name == 'image' %}<img x-show="image" :src="image" alt="Cover preview" class="mt-2 h-48 rounded-lg object-contain" x-cloak>{% endif %}
+        {% if field.name == 'image' %}
+          <img :src="image || originalImage" alt="Cover preview" class="mt-2 h-48 max-w-full rounded-lg object-contain" x-cloak>
+        {% endif %}
         {% for error in field.errors %}<p class="text-red-400 text-sm mt-1">{{ error }}</p>{% endfor %}
         <p class="text-sm text-gray-400 mt-1">Original:
-          {% if field.name == 'title' %}{{ original.title }}{% elif field.name == 'image' %}<a href="{{ original.image }}" target="_blank" rel="noopener noreferrer" class="text-indigo-400 break-all">View original image</a>{% else %}{{ original.runtime|default_if_none:"Unknown" }}{% if original.runtime %} min{% endif %}{% endif %}
+          {% if field.name == 'title' %}{{ original.title }}{% elif field.name == 'image' %}<a href="{{ original.image }}" target="_blank" rel="noopener noreferrer" class="text-indigo-400 break-all">View original image</a>{% elif field.name == 'air_date' %}{{ original.air_date|date:"j M Y"|default:"Unknown" }}{% else %}{{ original.runtime|default_if_none:"Unknown" }}{% if original.runtime %} min{% endif %}{% endif %}
         </p>
       </div>
     {% endfor %}

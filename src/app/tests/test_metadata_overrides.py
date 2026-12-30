@@ -15,6 +15,7 @@ from app.forms import SeasonForm, TvForm, YoutubeForm
 from app.metadata import display_metadata, runtime_expression
 from app.models import TV, BasicMedia, Episode, Item, ItemMetadataOverride, Movie, Season
 from app.providers import tmdb
+from integrations.models import PlexEpisodeThumbnail
 from users.models import MediaStatusChoices
 
 
@@ -104,6 +105,73 @@ def test_untracked_episode_can_be_corrected_before_tracking(client, user, provid
     assert item.runtime == 42
     assert ItemMetadataOverride.objects.get(user=user, item=item).runtime == 55
     assert not Episode.objects.exists()
+
+
+def test_plex_episode_retains_local_thumbnail_and_personal_air_date(client, user, settings):
+    fields = {"source": "manual", "media_id": "94", "title": "Show"}
+    tv = Item.objects.create(media_type="tv", **fields)
+    show = TV.objects.bulk_create([TV(user=user, item=tv)])[0]
+    season_item = Item.objects.create(media_type="season", season_number=1, **fields)
+    season = Season.objects.bulk_create([
+        Season(user=user, related_tv=show, item=season_item, status="In progress"),
+    ])[0]
+    episode = Item.objects.create(
+        media_type="episode", season_number=1, episode_number=348, runtime=31,
+        air_date=date(2025, 1, 1), image=settings.IMG_NONE, **fields,
+    )
+    thumb = PlexEpisodeThumbnail.objects.create(item=episode, jpeg=b"jpeg", source_hash="a" * 64)
+    path = reverse("plex_thumbnail", args=[thumb.version])
+    url = edit_url("episode", "manual", "94") + "?season_number=1&episode_number=348"
+    client.force_login(user)
+    page = client.get(url)
+    assert page.context["form"]["image"].value() == ""
+    assert path.encode() in page.content
+    assert b'type="date" name="air_date" value="2025-01-01"' in page.content
+    tomorrow = timezone.localdate() + timedelta(days=1)
+    payload = {"title": "Renamed", "runtime": 32, "image": "", "air_date": tomorrow.isoformat()}
+    assert client.post(url, payload).status_code == 302
+    episode.refresh_from_db()
+    assert episode.image == settings.IMG_NONE
+    assert episode.air_date == date(2025, 1, 1)
+    correction = ItemMetadataOverride.objects.get(item=episode, user=user)
+    assert (correction.image, correction.air_date, correction.runtime) == (None, tomorrow, 32)
+    season.item.prefetched_events = []
+    BasicMedia.objects.annotate_max_progress([season], "season", local_seasons=True)
+    assert season.pending_episode_numbers == []
+    assert season.next_event.content_number == 348
+    episode.air_date = date(2025, 2, 1)
+    episode.save(update_fields=["air_date"])
+    assert display_metadata(episode, user).air_date == tomorrow
+    assert display_metadata(episode, get_user_model().objects.create_user(username="other")).air_date == episode.air_date
+    assert client.get(url).context["form"]["air_date"].value() == tomorrow
+    assert client.post(url, {**payload, "air_date": "2025-02-31"}).status_code == 200
+    assert client.post(url, {**payload, "image": path, "air_date": ""}).status_code == 302
+    correction.refresh_from_db()
+    assert correction.air_date is None and correction.image is None
+    BasicMedia.objects.annotate_max_progress([season], "season", local_seasons=True)
+    assert season.pending_episode_numbers == [348]
+    assert not Episode.objects.exists()
+    assert client.post(url, {**payload, "image": "https://example.com/image.jpg"}).status_code == 302
+    assert client.get(url).context["form"]["image"].value() == "https://example.com/image.jpg"
+    assert client.post(url, {"action": "reset"}).status_code == 302
+    assert client.get(url).context["original"]["image"] == path
+    assert not ItemMetadataOverride.objects.exists()
+
+
+def test_tmdb_episode_dates_use_iso_and_do_not_affect_movies(client, user, provider):
+    client.force_login(user)
+    assert "air_date" not in client.get(edit_url()).context["form"].fields
+    provider.return_value = {"title": "Show", "episode_title": "Pilot", "air_date": "2025-01-01"}
+    url = edit_url("episode") + "?season_number=1&episode_number=1"
+    assert client.post(url, {"air_date": "2025-01-01"}).status_code == 302
+    assert not ItemMetadataOverride.objects.exists()
+    assert client.post(url, {"air_date": "2025-02-02"}).status_code == 302
+    item = Item.objects.get(media_type="episode")
+    assert item.air_date == date(2025, 1, 1)
+    source = {"source": "tmdb", "media_id": "123", "media_type": "episode",
+              "episode_number": 1, "season_number": 1, "air_date": "2025-01-01"}
+    assert display_metadata(source, user)["air_date"] == "2025-02-02"
+    assert source["air_date"] == "2025-01-01"
 
 
 def test_unchanged_fields_follow_provider_and_blank_fields_restore(client, user, movie_item, provider):

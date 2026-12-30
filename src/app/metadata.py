@@ -58,7 +58,7 @@ def save_artwork_overrides(item, user, form):
         overrides.update_or_create(user=user, item=item, defaults=changes)
     else:
         overrides.update(**changes)
-        overrides.filter(title=None, runtime=None, image=None, backdrop_url=None).delete()
+        overrides.filter(title=None, runtime=None, image=None, backdrop_url=None, air_date=None).delete()
     if hasattr(user, "_item_metadata_overrides"):
         del user._item_metadata_overrides
 
@@ -99,11 +99,11 @@ def display_metadata(item, user, *, series_image=None):
     if correction is None and image == poster:
         return item
     result = deepcopy(item) if isinstance(item, dict) else copy(item)
-    for field in ("title", "image", "runtime", "backdrop_url"):
+    for field in ("title", "image", "runtime", "backdrop_url", "air_date"):
         value = poster if field == "image" else getattr(correction, field, None)
         if value is not None:
             if isinstance(result, dict):
-                result[field] = value
+                result[field] = value.isoformat() if field == "air_date" else value
             else:
                 setattr(result, field, value)
     if isinstance(result, dict) and correction and correction.runtime is not None and "details" in result:

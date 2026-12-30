@@ -288,6 +288,15 @@ class ItemMetadataForm(forms.Form):
         return value
 
 
+class EpisodeMetadataForm(ItemMetadataForm):
+    """Keep the episode date out of the movie tracking form."""
+
+    air_date = forms.DateField(
+        label="Air date", required=False,
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+    )
+
+
 class MediaForm(forms.ModelForm):
     """Base form for all media types."""
 

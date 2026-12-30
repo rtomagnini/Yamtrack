@@ -304,6 +304,7 @@ class ItemMetadataOverride(models.Model):
     image = models.URLField(null=True, blank=True)
     backdrop_url = models.URLField(max_length=2048, null=True, blank=True)
     runtime = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1)])
+    air_date = models.DateField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -806,6 +807,14 @@ class MediaManager(models.Manager):
         self, season_list, current_datetime, *, local_only=False,
     ):
         """Count watched and available episodes and identify pending ones."""
+        dates = {}
+        corrections = ItemMetadataOverride.objects.filter(
+            user_id__in={season.user_id for season in season_list},
+            item__media_type=MediaTypes.EPISODE.value, air_date__isnull=False,
+        ).values_list("user_id", "item__source", "item__media_id", "item__season_number",
+                      "item__episode_number", "air_date")
+        for owner, source, media_id, season_number, number, day in corrections:
+            dates.setdefault((owner, source, media_id, season_number), {})[number] = day
         local_releases = (
             self._get_local_season_releases(season_list, current_datetime)
             if local_only else {}
@@ -831,6 +840,24 @@ class MediaManager(models.Manager):
                 available, catalog = self._get_local_available_episodes(
                     season, current_datetime,
                 )
+
+            item = season.item
+            overrides = dates.get((season.user_id, item.source, item.media_id, item.season_number))
+            if overrides:
+                # Apply personal dates without modifying shared calendar events.
+                if local_only:
+                    upcoming = [event for event in upcoming if event.content_number not in overrides]
+                broadcast = season.broadcast_time if item.source == Sources.TMDB.value else None
+                for number, day in overrides.items():
+                    if catalog is not None and number not in catalog:
+                        continue
+                    release = self._scheduled_episode(number, day, broadcast)
+                    if release.datetime <= current_datetime:
+                        available.add(number)
+                    else:
+                        available.discard(number)
+                        if local_only:
+                            upcoming.append(release)
 
             skipped = season.skipped_episode_numbers - watched
             season.pending_episode_numbers = sorted(available - watched - skipped)

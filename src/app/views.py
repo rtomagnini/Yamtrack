@@ -727,6 +727,8 @@ def season_details(request, source, media_id, title, season_number):  # noqa: AR
             episode["local_air_date"] = parse_date(str(episode.get("air_date"))[:10])
         except ValueError:
             episode["local_air_date"] = None
+        if source == Sources.MANUAL.value and episode["local_air_date"]:
+            episode["air_date"] = episode["local_air_date"].isoformat()
 
     pending = [row["episode_number"] for row in season_metadata["episodes"]
                if not row.get("history") and not row["skipped"]]
